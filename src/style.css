@@ -446,8 +446,11 @@ body {
 .timer {
   position: absolute;
   top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 24px;
+  /* Grows through the last 10 seconds: main.ts sets --timer-scale from 1 to 2. */
+  transform: scale(var(--timer-scale, 1));
+  transform-origin: top left;
+  transition: transform 0.4s ease-out;
   font-size: clamp(2.5rem, 8vh, 5.5rem);
   font-weight: 700;
   line-height: 1;
@@ -690,7 +693,15 @@ body {
 }
 
 .dash-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 24px;
   margin: 6px 0 0;
+}
+
+.dash-stat {
+  white-space: nowrap;
 }
 
 .dash-headline strong {
@@ -1373,4 +1384,9 @@ body.drawer-shown .transport {
 .history-storage {
   margin: 0 0 16px;
   font-size: 0.75rem;
+}
+
+.history-table button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
 }

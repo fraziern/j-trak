@@ -80,6 +80,8 @@ export interface Settings {
   arcadePopups: boolean;
   /** Keep the arc of each scored throw on screen during a round (SPEC 8.1); off by default. */
   visibleTrails: boolean;
+  /** A low thud for each scored miss; off by default. */
+  missSound: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -106,6 +108,7 @@ export const defaultSettings: Settings = {
   metronomeTail: true,
   arcadePopups: true,
   visibleTrails: false,
+  missSound: false,
 };
 
 export function serializeSettings(settings: Settings): string {
@@ -193,5 +196,6 @@ export function parseSettings(text: string | null): Settings {
     metronomeTail: raw.metronomeTail !== false,
     arcadePopups: raw.arcadePopups !== false,
     visibleTrails: raw.visibleTrails === true,
+    missSound: raw.missSound === true,
   };
 }

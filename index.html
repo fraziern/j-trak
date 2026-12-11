@@ -139,15 +139,27 @@
             title="Show the two targets (Suggest targets makes them). Drag either circle to move both, or its edge to resize them; Shift-drag anywhere shifts both across the screen. Switch the pattern box off to drag"
             ><input id="targets-toggle" type="checkbox" /><span>Targets</span></label
           >
-          <button
-            id="targets-reset-button"
-            type="button"
-            class="icon-button"
-            title="Reset targets to their default place and size"
-            aria-label="Reset targets"
-          >
-            ↺
-          </button>
+          <div class="buttons">
+            <button
+              id="targets-reset-button"
+              type="button"
+              class="icon-button"
+              title="Reset targets to their default place and size"
+              aria-label="Reset targets"
+            >
+              ↺
+            </button>
+            <button
+              id="auto-correct-toggle"
+              type="button"
+              class="icon-button"
+              aria-pressed="true"
+              title="Auto-correct targets (on): early in each round or untimed run (once, not after a drop), shift both targets to fit where your throws peak, and score those throws again"
+              aria-label="Auto-correct targets"
+            >
+              A
+            </button>
+          </div>
         </div>
         <label class="switch"
           ><input id="mirror-toggle" type="checkbox" checked /><span>Mirror</span></label
@@ -157,7 +169,7 @@
           <select id="trail-select"></select>
         </label>
         <label class="switch" title="Draw a fading arc for each scored throw during a round"
-          ><input id="visible-trails-toggle" type="checkbox" /><span>Visible trails</span></label
+          ><input id="visible-trails-toggle" type="checkbox" /><span>Visible arcs</span></label
         >
         <label
           class="row"
@@ -226,13 +238,6 @@
           ><input id="box-toggle" type="checkbox" /><span>Pattern box</span></label
         >
         <label
-          class="switch"
-          title="Early in each round or untimed run, and again after a drop (2 s without a throw), shift both targets to fit where your throws peak, and score those throws again"
-          ><input id="auto-correct-toggle" type="checkbox" checked /><span
-            >Auto-correct targets</span
-          ></label
-        >
-        <label
           class="row stack"
           title="Target radius, in percent of the pattern box width. Usually you resize by dragging a circle's edge"
         >
@@ -291,6 +296,11 @@
           ><input id="metronome-tail-toggle" type="checkbox" checked /><span
             >Reverb tail</span
           ></label
+        >
+        <label
+          class="switch"
+          title="Play a sound for each scored miss (follows the Sound switch)"
+          ><input id="miss-sound-toggle" type="checkbox" /><span>Miss sound</span></label
         >
 
         <h2>Detection</h2>

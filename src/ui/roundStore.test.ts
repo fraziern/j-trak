@@ -33,6 +33,16 @@ describe('RoundStore', () => {
     expect(await store.getDetail(99)).toBeNull();
   });
 
+  it('removes one round with its detail', async () => {
+    const store = await open();
+    await store.put({ record: sampleRecord(1), detail: sampleDetail() });
+    await store.put({ record: sampleRecord(2), detail: sampleDetail() });
+    await store.remove(1);
+    const { records, withDetail } = await store.loadAll();
+    expect(records.map((r) => r.endedAtMs)).toEqual([2]);
+    expect([...withDetail]).toEqual([2]);
+  });
+
   it('replaces a round saved again with the same end time', async () => {
     const store = await open();
     await store.put({ record: sampleRecord(1), detail: sampleDetail() });

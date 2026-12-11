@@ -9,6 +9,7 @@ import {
   type Tempo,
 } from '../../game/roundMetrics';
 import type { RoundThrow } from '../../game/roundLog';
+import { analyzeRound } from '../../game/roundAnalysis';
 import type { ScoreMode, SideSummary, StatsSummary } from '../../game/stats';
 import { scoreboardText } from '../statsPanel';
 import { el } from './dom';
@@ -67,9 +68,19 @@ function block(title: string, ...children: Node[]): HTMLElement {
 function scoreBlock(data: MetricsData): HTMLElement {
   const { summary, mode, sides } = data;
   const headline = el('p', undefined, 'dash-headline');
-  headline.append(
-    el('strong', String(scoreboardText(summary, mode, data.mirrored).value)),
-    el('span', mode === 'hits' ? ' hits' : ' points', 'muted'),
+  // The big numbers share a row: the score, the scored throws and the drops (2 s or more without one).
+  const stat = (value: number | string, label: string, title?: string): void => {
+    const node = el('span', undefined, 'dash-stat');
+    if (title !== undefined) node.title = title;
+    node.append(el('strong', String(value)), el('span', ` ${label}`, 'muted'));
+    headline.append(node);
+  };
+  stat(scoreboardText(summary, mode, data.mirrored).value, mode === 'hits' ? 'hits' : 'points');
+  stat(summary.scored, 'throws', 'Scored throws in the round');
+  stat(
+    analyzeRound(data.throws, data.endSec).drops,
+    'drops',
+    'Stretches of 2 s or more without a scored throw',
   );
   const line = el(
     'p',

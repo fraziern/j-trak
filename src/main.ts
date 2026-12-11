@@ -190,11 +190,14 @@ let trackerHeightPx = 0;
 /** Peaks (SPEC 3.1) are scored against the targets and shown as feedback (3.5). */
 let peakDetector = new PeakDetector();
 const feedback = new FeedbackLog();
-/** The arcs of a round's scored throws, kept on screen when Visible trails is on (SPEC 8.1). */
+/** The arcs of a round's scored throws, kept on screen when Visible arcs is on (SPEC 8.1). */
 const arcStore = new ArcStore();
 const audio = new AudioFeedback();
 const metronome = new Metronome(audio);
-const soundPack = new SoundPack(audio);
+const soundPack = new SoundPack(
+  audio,
+  import.meta.env.DEV ? new URLSearchParams(location.search).get('sounds') : null, // dev: ?sounds=alt tries public/sounds/alt/ first
+);
 const arcade = new ArcadeTracker();
 const arcadePopups = new ArcadePopups(byId('arcade', HTMLElement), (popup) => {
   soundPack.play(popup.kind);
@@ -211,7 +214,7 @@ let stats = emptyStats();
 /** The scored throws behind `stats`, for the round dashboard (SPEC 5.8); cleared with them. */
 let roundThrows: RoundThrow[] = [];
 const roundTimeline = new RoundTimeline();
-/** Shifts the targets to fit the throws early in a run and after a drop (SPEC 5.9). */
+/** Shifts the targets to fit the throws early in a run, once (SPEC 5.9). */
 const autoCorrector = new AutoCorrector();
 /** The track log's record of each of the run's peaks, to rewrite when they are scored again. */
 const runLogRecords = new Map<RunPeak['peak'], LogRecord>();
@@ -228,6 +231,9 @@ visibleTrailsToggle.addEventListener('change', () => {
   videoCanvas.draw(); // only the drawing: the round's arcs are kept either way, for the dashboard
   persistSoon();
 });
+const missSoundToggle = byId('miss-sound-toggle', HTMLInputElement);
+missSoundToggle.checked = saved.missSound;
+missSoundToggle.addEventListener('change', persistSoon);
 const trailSelect = byId('trail-select', HTMLSelectElement);
 for (const s of trailStyles) trailSelect.add(new Option(trailStyleLabels[s], String(s)));
 trailSelect.value = String(trailStyle);
@@ -288,6 +294,26 @@ function showHistory(): void {
     hasDetail: (r) => detailIds.has(r.endedAtMs),
     open: (r) => {
       void openPastRound(r);
+    },
+    remove: (r) => {
+      const when = new Date(r.endedAtMs).toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      const text =
+        r.throws === 0
+          ? `The round of ${when} has no throws (probably started by mistake). Delete it?`
+          : `Delete the round of ${when}, with its saved dashboard?`;
+      if (!window.confirm(text)) return;
+      history = history.filter((h) => h.endedAtMs !== r.endedAtMs);
+      detailIds.delete(r.endedAtMs);
+      if (roundStore === null) saveHistory(history);
+      else {
+        void roundStore.remove(r.endedAtMs).catch(() => {
+          toast.show('The round could not be deleted from the device');
+        });
+      }
+      showHistory();
     },
   });
   void storageStatus().then((text) => {
@@ -571,7 +597,7 @@ videoCanvas.addOverlay((ctx, view) => {
     metronomePulseToggle.checked ? metronome.pulse() : 0,
   );
 });
-// The visible trails (SPEC 8.1): the arcs of the last few seconds' scored throws, fading, in the throwing hand's color.
+// The visible arcs (SPEC 8.1): the arcs of the last few seconds' scored throws, fading, in the throwing hand's color.
 videoCanvas.addOverlay((ctx, view) => {
   if (visibleTrailsToggle.checked) drawThrowArcs(ctx, view, arcStore.visible(lastFrameSec));
 });
@@ -689,6 +715,7 @@ function currentSettings(): Settings {
     metronomeTail: metronomeTailToggle.checked,
     arcadePopups: arcadeToggle.checked,
     visibleTrails: visibleTrailsToggle.checked,
+    missSound: missSoundToggle.checked,
   };
 }
 /** Saves the setup shortly after the last change: a drag changes it every pointer move. */
@@ -714,9 +741,23 @@ radiusSlider.addEventListener('input', () => {
   videoCanvas.draw();
   persistSoon();
 });
-const autoCorrectToggle = byId('auto-correct-toggle', HTMLInputElement);
-autoCorrectToggle.checked = saved.autoCorrect;
-autoCorrectToggle.addEventListener('change', () => {
+const autoCorrectButton = byId('auto-correct-toggle', HTMLButtonElement);
+const autoCorrectHelp = autoCorrectButton.title.replace(/^Auto-correct targets \(on\): /, '');
+/** The "A" button next to Reset targets: whether targets shift to fit the throws (SPEC 5.9). */
+const autoCorrectToggle = {
+  checked: saved.autoCorrect,
+};
+function syncAutoCorrectButton(): void {
+  autoCorrectButton.setAttribute('aria-pressed', String(autoCorrectToggle.checked));
+  autoCorrectButton.title = `Auto-correct targets (${autoCorrectToggle.checked ? 'on' : 'off'}): ${autoCorrectHelp}`;
+}
+syncAutoCorrectButton();
+autoCorrectButton.addEventListener('click', () => {
+  autoCorrectToggle.checked = !autoCorrectToggle.checked;
+  syncAutoCorrectButton();
+  toast.show(
+    autoCorrectToggle.checked ? 'Enabled target auto-correct' : 'Disabled target auto-correct',
+  );
   if (!autoCorrectToggle.checked) autoCorrector.disarm(); // back on takes effect next run
   persistSoon();
 });
@@ -938,6 +979,7 @@ function cancelDrill(): void {
   glide = null;
   timerEl.hidden = true;
   timerEl.classList.remove('low');
+  timerEl.style.removeProperty('--timer-scale');
   drillSummaryEl.hidden = true;
   dashboard.clear();
   fadeRingsTo(1);
@@ -1168,6 +1210,11 @@ function beginDrill(): void {
     timerEl.textContent = formatClock(state.secondsLeft);
     timerEl.hidden = false;
     timerEl.classList.toggle('low', state.secondsLeft <= 10);
+    // Bigger each second of the last 10: 1x at 10 s left, 2x at 0.
+    timerEl.style.setProperty(
+      '--timer-scale',
+      String(1 + (10 - Math.min(10, state.secondsLeft)) / 10),
+    );
     if (state.changed && state.secondsLeft <= drillBeepFromSec) {
       audio.playCountdownBeep();
     }
@@ -1552,13 +1599,13 @@ const loggedTarget = (result: HitResult | null) =>
       };
 
 /**
- * When due (early in a run, and again after a drop), shifts the targets to fit the throws and
+ * When due (early in a run, once), shifts the targets to fit the throws and
  * scores those throws again against them (SPEC 5.9).
  */
 function autoCorrectTargets(tSec: number): void {
   if (practiceToggle.checked || !targetsToggle.checked || boxToggle.checked) return;
   if (targets.dragging) return; // not from under the pointer
-  if (autoCorrector.checkDrop(roundTimeline.elapsedSec)) toast.show('Auto-correct active again');
+  autoCorrector.checkDrop(roundTimeline.elapsedSec);
   const due = autoCorrector.take(roundTimeline.elapsedSec);
   if (due === null) return;
   const radiusPx = targets.circles?.right.radiusPx;
@@ -1591,7 +1638,7 @@ function autoCorrectTargets(tSec: number): void {
 }
 
 /**
- * Keeps the arc of a scored peak (SPEC 8.1) whether or not Visible trails is on, since the
+ * Keeps the arc of a scored peak (SPEC 8.1) whether or not Visible arcs is on, since the
  * dashboard shows them; `counted` is whether the peak is a hit or a miss, and auto-correct can
  * score it again.
  */
@@ -1670,7 +1717,10 @@ function scorePeaks(tSec: number): { tSec: number }[] {
     }
     roundThrows.push(roundThrow(result, roundTimeline));
     renderStats();
-    if (result.hit && !metronome.running) audio.playHit(result.score); // the ticks are the sound
+    if (!result.hit) {
+      // misses.wav, or the synthesized thud while it loads or if the file is missing.
+      if (missSoundToggle.checked && !soundPack.play('misses')) audio.playMiss();
+    } else if (!metronome.running) audio.playHit(result.score); // the ticks are the sound
     // The side as drawn: the mirrored display swaps the video-space sides.
     const shownSide = screenSide(result.side, videoCanvas.mirrored);
     lastResultText = result.hit

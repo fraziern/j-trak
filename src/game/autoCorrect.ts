@@ -1,11 +1,11 @@
 /**
- * Auto-correcting the targets early in a round and after a drop (SPEC 5.9). Pure: no DOM, no clock; times are
+ * Auto-correcting the targets early in a round (SPEC 5.9). Pure: no DOM, no clock; times are
  * seconds of footage on the round timeline, positions unmirrored video pixels.
  *
  * `windowSec` after the first scored throw of a run (or as soon after as there are enough throws),
  * both targets are shifted together by how far the throws peaked from them, and the peaks measured
- * are scored again against the shifted targets. After a drop (`drop.ts`) it
- * does the same once more, from the next throw; the throws from before the drop keep their scores.
+ * are scored again against the shifted targets. That happens once per run: a drop (`drop.ts`) before
+ * the correction is taken starts the measurement over, but after it nothing more is corrected.
  */
 import type { Peak } from '../track/peakDetector';
 import { median } from '../util/median';
@@ -109,15 +109,15 @@ export interface Correction {
 /** Collects a run's peaks and says when and how far to move the targets. */
 export class AutoCorrector {
   private on = false;
-  /** Measuring toward a correction; false once it is taken, until a drop. */
+  /** Measuring toward a correction; false once it is taken. */
   private measuring = false;
+  /** The run's one correction has been taken: nothing more is measured. */
+  private corrected = false;
   private peaks: RunPeak[] = [];
   /** Index of the first peak of the current measurement. */
   private from = 0;
   /** The last scored throw since the run began or the last drop; null if none. */
   private lastThrowSec: number | null = null;
-  /** A drop turned correcting back on and `checkDrop` has not said so yet. */
-  private unsaid = false;
 
   /** A run begins. */
   arm(): void {
@@ -137,12 +137,12 @@ export class AutoCorrector {
     this.peaks = [];
     this.from = 0;
     this.lastThrowSec = null;
-    this.unsaid = false;
+    this.corrected = false;
   }
 
-  /** On for this run, whether measuring or waiting for a drop: its peaks are to be `add`ed. */
+  /** On for this run and not yet corrected: its peaks are to be `add`ed. */
   get active(): boolean {
-    return this.on;
+    return this.on && !this.corrected;
   }
 
   add(peak: RunPeak): void {
@@ -155,23 +155,16 @@ export class AutoCorrector {
     this.peaks.push(peak);
   }
 
-  /**
-   * At round time `nowSec`, notices a drop: the measurement starts over with the next throw. True,
-   * once, if a drop turned correcting back on (a correction had been taken): worth saying.
-   */
-  checkDrop(nowSec: number): boolean {
+  /** At round time `nowSec`, notices a drop before the correction: the measurement starts over. */
+  checkDrop(nowSec: number): void {
     if (this.lastThrowSec !== null && nowSec - this.lastThrowSec >= dropSec + peakLagSec) {
       this.startOver();
       this.lastThrowSec = null;
     }
-    const say = this.unsaid;
-    this.unsaid = false;
-    return say;
   }
 
   private startOver(): void {
-    if (!this.measuring) this.unsaid = true;
-    this.measuring = true;
+    if (this.corrected) return;
     this.from = this.peaks.length;
   }
 
@@ -188,6 +181,7 @@ export class AutoCorrector {
     const shift = correctionShift(results);
     if (shift === null) return null;
     this.measuring = false;
+    this.corrected = true;
     return { shift, from: this.from };
   }
 

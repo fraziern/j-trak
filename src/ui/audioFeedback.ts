@@ -6,7 +6,7 @@ const toneSec = 0.14;
 /**
  * The hit tone (WebAudio). Browsers keep audio off until the page has had a user gesture, so the
  * context is made in `unlock()`, which main.ts calls from the first click or key press; until
- * then, and while `enabled` is false, `playHit` does nothing. A miss makes no sound.
+ * then, and while `enabled` is false, `playHit` does nothing. A miss is a low thud.
  */
 export class AudioFeedback {
   enabled = true;
@@ -33,6 +33,24 @@ export class AudioFeedback {
   /** A short tone whose pitch rises with the score. */
   playHit(score: number): void {
     this.blip(toneFrequencyHz(score));
+  }
+
+  /** A low thud for a miss: a short triangle wave that drops in pitch, so it sounds dull next to the hit tones. */
+  playMiss(): void {
+    const ctx = this.ctx;
+    if (!this.enabled || ctx?.state !== 'running') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle'; // its overtones carry the thud on speakers that cannot play deep notes
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(120, now + 0.18);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.5, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
   }
 
   /** A countdown beep: a plain one each second, a higher one when the countdown ends (SPEC 5.2). */

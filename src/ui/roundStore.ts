@@ -120,6 +120,14 @@ export class RoundStore {
     return out;
   }
 
+  /** Deletes one round and its detail. */
+  async remove(endedAtMs: number): Promise<void> {
+    const tx = this.db.transaction(['rounds', 'details'], 'readwrite');
+    tx.objectStore('rounds').delete(endedAtMs);
+    tx.objectStore('details').delete(endedAtMs);
+    await done(tx);
+  }
+
   async clear(): Promise<void> {
     const tx = this.db.transaction(['rounds', 'details'], 'readwrite');
     tx.objectStore('rounds').clear();

@@ -1,5 +1,5 @@
 /**
- * Visible trails (SPEC 8.1). Pure: no DOM, no clock. When a throw's peak is scored, its whole arc,
+ * Visible arcs (SPEC 8.1). Pure: no DOM, no clock. When a throw's peak is scored, its whole arc,
  * launch to catch, is rebuilt from the peak's parabola and kept so the player can see where the
  * round's throws went. Everything is in unmirrored video pixels, as the tracker's positions are.
  *

@@ -134,7 +134,7 @@ describe('AutoCorrector', () => {
     keepThrowing(a, 4, 7);
     expect(a.take(2 + windowSec - 0.1)).toBeNull();
     expect(a.take(2 + windowSec)).toEqual({ shift: { dxPx: 0, dyPx: 20 }, from: 0 });
-    expect(a.active).toBe(true); // still collecting, for the drop
+    expect(a.active).toBe(false); // corrected: nothing more is collected
     expect(a.take(100)).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe('AutoCorrector', () => {
     expect(a.take(26)).not.toBeNull();
   });
 
-  it('turns back on after a drop, measuring and rescoring only the throws since', () => {
+  it('does not correct again after a drop: once per run', () => {
     const a = new AutoCorrector();
     a.arm();
     throws(a, 0);
@@ -155,51 +155,20 @@ describe('AutoCorrector', () => {
     expect(first).not.toBeNull();
     if (first === null) return;
     a.apply(first);
-    expect(a.checkDrop(1.5 + dropSec)).toBe(false); // the next peak may still be on its way
-    expect(a.checkDrop(1.5 + dropSec + peakLagSec)).toBe(true);
-    expect(a.checkDrop(30)).toBe(false); // said once per drop
-    expect(a.take(30)).toBeNull(); // the window waits for the next throw
+    expect(a.active).toBe(false); // nothing more to collect
+    a.checkDrop(1.5 + dropSec + peakLagSec);
+    a.add(runPeak(400, 280, 40)); // ignored once corrected
     throws(a, 40, -30);
     keepThrowing(a, 42, 45, -30);
-    expect(a.take(40 + windowSec - 0.1)).toBeNull();
-    const second = a.take(40 + windowSec);
-    // Measured against the targets as they were thrown at (the same pair here), 30 px high.
-    expect(second).toEqual({ shift: { dxPx: 0, dyPx: -30 }, from: 4 });
-    if (second === null) return;
-    const { before, after, run } = a.apply(second);
-    expect(before).toHaveLength(after.length);
-    expect(run).toHaveLength(4 + after.length);
-    expect(after.map((p) => p.result?.dyPx)).toEqual(after.map(() => 0));
-    expect(run[0]?.result?.dyPx).toBe(0); // as the first correction left it
-    expect(rebuildRun(run, new RoundTimeline()).stats.hits).toBe(run.length);
+    expect(a.take(40 + windowSec)).toBeNull();
+    expect(a.take(100)).toBeNull();
   });
 
-  it('goes by the apexes when a throw is found around the drop length', () => {
-    const corrected = (): AutoCorrector => {
-      const a = new AutoCorrector();
-      a.arm();
-      throws(a, 0);
-      const first = a.take(windowSec);
-      if (first !== null) a.apply(first);
-      return a;
-    };
-    // Apex just short of a drop, found after the drop length: no drop.
-    const short = corrected();
-    expect(short.checkDrop(1.5 + dropSec + 0.1)).toBe(false);
-    short.add(runPeak(400, 320, 1.5 + dropSec - 0.1));
-    expect(short.checkDrop(1.5 + dropSec + 0.2)).toBe(false);
-    // Apex a full drop later, found before the clock alone would call it: a drop, said once.
-    const long = corrected();
-    long.add(runPeak(400, 320, 1.5 + dropSec));
-    expect(long.checkDrop(1.5 + dropSec + 0.2)).toBe(true);
-    expect(long.checkDrop(1.5 + dropSec + 0.3)).toBe(false);
-  });
-
-  it('starts the first window over, silently, after a drop before it was taken', () => {
+  it('starts the first window over after a drop before it was taken', () => {
     const a = new AutoCorrector();
     a.arm();
     throws(a, 0);
-    expect(a.checkDrop(1.5 + dropSec + peakLagSec)).toBe(false);
+    a.checkDrop(1.5 + dropSec + peakLagSec);
     expect(a.take(20)).toBeNull();
     throws(a, 20);
     keepThrowing(a, 22, 25);
@@ -211,7 +180,7 @@ describe('AutoCorrector', () => {
     a.arm();
     throws(a, 0);
     a.add(runPeak(400, 900, 3));
-    expect(a.checkDrop(1.5 + dropSec + peakLagSec)).toBe(false);
+    a.checkDrop(1.5 + dropSec + peakLagSec);
     expect(a.take(20)).toBeNull(); // the drop started the measurement over
   });
 
@@ -223,11 +192,11 @@ describe('AutoCorrector', () => {
     throws(a, 0);
     a.clear();
     expect(a.take(10)).toBeNull();
-    expect(a.checkDrop(10)).toBe(false);
+    a.checkDrop(10);
     expect(a.active).toBe(true);
     throws(a, 10);
     a.disarm();
-    expect(a.checkDrop(30)).toBe(false);
+    a.checkDrop(30);
     expect(a.take(30)).toBeNull();
   });
 });

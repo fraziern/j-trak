@@ -12,7 +12,7 @@ export const directionColors: Record<ArcDirection, string> = {
 };
 
 /**
- * Draws the visible trails (SPEC 8.1): each recent arc as one thin smooth curve in the color of its
+ * Draws the visible arcs (SPEC 8.1): each recent arc as one thin smooth curve in the color of its
  * direction, over a darker line so it reads on any background, fading as it ages. A VideoCanvas
  * overlay in unmirrored video pixels; the canvas clips whatever lies above the frame.
  */

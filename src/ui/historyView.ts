@@ -382,6 +382,8 @@ export interface PastRounds {
   /** Whether the round's throws, arcs and still were kept. */
   hasDetail: (record: RoundRecord) => boolean;
   open: (record: RoundRecord) => void;
+  /** Deletes the round from the history (the caller asks first). */
+  remove: (record: RoundRecord) => void;
 }
 
 /** Which rounds the history shows: a round length and a ball count, each null for all. */
@@ -576,6 +578,18 @@ function renderFiltered(
         past.open(r);
       });
       openCell.append(open);
+    }
+    if (past !== null) {
+      const empty = r.throws === 0;
+      const del = el('button', 'Delete', empty ? 'danger' : undefined);
+      del.type = 'button';
+      del.title = empty
+        ? 'No throws in this round (probably started by mistake): delete it'
+        : 'Delete this round';
+      del.addEventListener('click', () => {
+        past.remove(r);
+      });
+      openCell.append(del);
     }
   }
   wrap.append(table);

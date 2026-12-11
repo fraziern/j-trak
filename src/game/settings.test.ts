@@ -26,6 +26,7 @@ const full: Settings = {
   metronomeTail: false,
   arcadePopups: false,
   visibleTrails: true,
+  missSound: true,
 };
 
 describe('settings', () => {
@@ -54,7 +55,13 @@ describe('settings', () => {
     expect(got.radiusFrac).toBe(0.12);
   });
 
-  it('has visible trails off unless they were saved on', () => {
+  it('has the miss sound off unless it was saved on', () => {
+    expect(parseSettings(JSON.stringify({ version: 2 })).missSound).toBe(false);
+    expect(parseSettings(JSON.stringify({ version: 2, missSound: 'yes' })).missSound).toBe(false);
+    expect(parseSettings(JSON.stringify({ version: 2, missSound: true })).missSound).toBe(true);
+  });
+
+  it('has visible arcs off unless they were saved on', () => {
     expect(parseSettings(JSON.stringify({ version: 2 })).visibleTrails).toBe(false);
     expect(parseSettings(JSON.stringify({ version: 2, visibleTrails: 'yes' })).visibleTrails).toBe(
       false,
