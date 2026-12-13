@@ -883,10 +883,11 @@ for (const button of modeButtons) {
       roundBpm = bpmNow();
       metronome.start(roundBpm);
     }
-    updateSniperScale();
+    if (drillEndTimer === null) updateSniperScale();
     videoCanvas.draw();
-    if (mode === 'sniper' && drillSec() === 0)
-      say('Sniper needs a timed round: pick a Round length');
+    // The running round's length, or else the menu's.
+    const roundSec = roundRunning() ? roundPlannedSec : drillSec();
+    if (mode === 'sniper' && roundSec === 0) say('Sniper needs a timed round: pick a Round length');
     persistSoon();
   });
 }
