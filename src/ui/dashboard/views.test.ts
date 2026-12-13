@@ -17,7 +17,11 @@ const at = (tSec: number, segment = 0): RoundThrow => ({
 
 describe('offsetPoints', () => {
   it('orders by time and breaks the line at a long gap and at a loop', () => {
-    const points = offsetPoints([at(2), at(1), at(9), at(10, 1), at(11, 1)], (t) => t.upRadii);
+    const points = offsetPoints(
+      [at(2), at(1), at(9), at(10, 1), at(11, 1)],
+      (t) => t.upRadii,
+      'left',
+    );
     expect(points.map((p) => p.value)).toEqual([1, 2, 9, 10, 11]);
     expect(points.map((p) => p.run)).toEqual([0, 0, 1, 2, 2]);
   });
@@ -26,7 +30,7 @@ describe('offsetPoints', () => {
 describe('offsetPoints and drops', () => {
   it('breaks a line across a drop, but not at a gap of that length on one side only', () => {
     const own = [at(1), at(4), at(7)];
-    const points = offsetPoints(own, (t) => t.upRadii, [{ fromSec: 4.5, toSec: 6.8 }]);
+    const points = offsetPoints(own, (t) => t.upRadii, 'left', [{ fromSec: 4.5, toSec: 6.8 }]);
     expect(points.map((p) => p.run)).toEqual([0, 0, 1]);
   });
 });
@@ -61,6 +65,17 @@ describe('offsetCharts', () => {
     ]);
     expect(charts[0]?.series[0]?.points.map((p) => p.value)).toEqual([0.5]);
     expect(charts[1]?.series[1]?.points.map((p) => p.value)).toEqual([0.3]);
+  });
+
+  it('draws sideways as screen right being positive, for both circles', () => {
+    // `outRadii` is away from the center line: leftward for the circle on the left.
+    const sideways = (sides: readonly ['left', 'right'] | readonly ['right', 'left']) =>
+      offsetCharts({ ...data, sides }, [], 'direction')[1]?.series.map((s) =>
+        s.points.map((p) => p.value),
+      );
+    expect(sideways(['left', 'right'])).toEqual([[-0.1], [0.3]]);
+    // Mirrored: the video-space right circle is drawn on the left.
+    expect(sideways(['right', 'left'])).toEqual([[-0.3], [0.1]]);
   });
 
   it('splits by side: a chart per circle with a height and a sideways line', () => {

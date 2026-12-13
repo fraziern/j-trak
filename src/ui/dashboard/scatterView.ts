@@ -4,6 +4,7 @@
  * unmirrored video pixels; mirroring is one transform on the drawn group.
  */
 import { formatClock } from '../../game/drill';
+import type { Side } from '../../game/hits';
 import type { RoundThrow } from '../../game/roundLog';
 import type { TargetPair } from '../../game/targets';
 import { screenDirection, type Arc, type ArcDirection } from '../../game/throwArcs';
@@ -34,9 +35,20 @@ export interface ScatterData {
   arcs: readonly Arc[];
 }
 
-export const offsetText = (t: RoundThrow): string =>
-  `${Math.abs(t.upRadii).toFixed(1)} ${t.upRadii >= 0 ? 'high' : 'low'}, ` +
-  `${Math.abs(t.outRadii).toFixed(1)} ${t.outRadii >= 0 ? 'wide' : 'narrow'} (radii)`;
+/**
+ * The sideways offset from the target as seen on screen, in target radii: right of it is positive.
+ * `leftSide` is the video-space side of the circle drawn on the left.
+ */
+export const rightRadii = (t: RoundThrow, leftSide: Side): number =>
+  t.side === leftSide ? -t.outRadii : t.outRadii;
+
+export const offsetText = (t: RoundThrow, leftSide: Side): string => {
+  const right = rightRadii(t, leftSide);
+  return (
+    `${Math.abs(t.upRadii).toFixed(1)} ${t.upRadii >= 0 ? 'high' : 'low'}, ` +
+    `${Math.abs(right).toFixed(1)} ${right >= 0 ? 'right' : 'left'} (radii)`
+  );
+};
 
 const directionLabels: Record<ArcDirection, string> = {
   ltr: 'left to right',
@@ -108,7 +120,7 @@ function plot(data: ScatterData, view: ScatterView): SVGSVGElement {
         'title',
         {},
         `${formatClock(Math.floor(t.tSec))} · ${screenSide(t.side, mirrored)} · ` +
-          `${t.hit ? `hit ${String(t.score)}` : 'miss'} · ${offsetText(t)}`,
+          `${t.hit ? `hit ${String(t.score)}` : 'miss'} · ${offsetText(t, screenSide('left', mirrored))}`,
       ),
     );
     group.append(dot);

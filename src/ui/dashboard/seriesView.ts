@@ -11,7 +11,7 @@ import { onTempoTolerance } from '../../game/metronome';
 import type { Tempo } from '../../game/roundMetrics';
 import { offsetExtent, timeTicks } from './chartMath';
 import { el, svgEl } from './dom';
-import { offsetText } from './scatterView';
+import { offsetText, rightRadii } from './scatterView';
 
 /** A circle's line also breaks after this long without a throw to it. */
 const lineBreakSec = 4;
@@ -38,6 +38,7 @@ export interface Chart {
 export function offsetPoints(
   throws: readonly RoundThrow[],
   value: (t: RoundThrow) => number,
+  leftSide: Side,
   drops: readonly Period[] = [],
 ): Point[] {
   let run = 0;
@@ -55,7 +56,7 @@ export function offsetPoints(
         tSec: t.tSec,
         value: value(t),
         run,
-        title: `${formatClock(Math.floor(t.tSec))} · ${t.hit ? 'hit' : 'miss'} · ${offsetText(t)}`,
+        title: `${formatClock(Math.floor(t.tSec))} · ${t.hit ? 'hit' : 'miss'} · ${offsetText(t, leftSide)}`,
       };
     });
 }
@@ -88,16 +89,18 @@ export function offsetCharts(
   const base = { yMin: -extent, yMax: extent, rules: offsetRules, empty: 'no throws' };
   const own = data.sides.map((side) => data.throws.filter((t) => t.side === side));
   const sideClass = ['dash-left', 'dash-right'] as const;
+  const leftSide = data.sides[0];
+  const right = (t: RoundThrow): number => rightRadii(t, leftSide);
   if (split === 'direction') {
     return [
       ['Height (+ above target)', (t: RoundThrow) => t.upRadii],
-      ['Sideways (+ away from center line)', (t: RoundThrow) => t.outRadii],
+      ['Sideways (+ right, − left)', right],
     ].map(([label, value]): Chart => ({
       ...base,
       label: label as string,
       series: own.map((throws, i) => ({
         className: sideClass[i] ?? 'dash-left',
-        points: offsetPoints(throws, value as (t: RoundThrow) => number, drops),
+        points: offsetPoints(throws, value as (t: RoundThrow) => number, leftSide, drops),
       })),
     }));
   }
@@ -105,8 +108,8 @@ export function offsetCharts(
     ...base,
     label: i === 0 ? 'Left circle' : 'Right circle',
     series: [
-      { className: 'dash-up', points: offsetPoints(throws, (t) => t.upRadii, drops) },
-      { className: 'dash-out', points: offsetPoints(throws, (t) => t.outRadii, drops) },
+      { className: 'dash-up', points: offsetPoints(throws, (t) => t.upRadii, leftSide, drops) },
+      { className: 'dash-out', points: offsetPoints(throws, right, leftSide, drops) },
     ],
   }));
 }
@@ -292,7 +295,7 @@ export function renderSeries(root: HTMLElement, data: SeriesData): () => void {
           ] as const)
         : ([
             ['dash-up', 'height (+ above target)'],
-            ['dash-out', 'sideways (+ away from center line)'],
+            ['dash-out', 'sideways (+ right, − left)'],
           ] as const);
     for (const [className, text] of items) {
       const item = el('span');
