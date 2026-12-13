@@ -313,7 +313,7 @@ function showHistory(): void {
         r.throws === 0
           ? `The round of ${when} has no throws (probably started by mistake). Delete it?`
           : `Delete the round of ${when}, with its saved dashboard?`;
-      if (!window.confirm(text)) return;
+      if (!window.confirm(text)) return history;
       history = history.filter((h) => h.endedAtMs !== r.endedAtMs);
       detailIds.delete(r.endedAtMs);
       if (roundStore === null) saveHistory(history);
@@ -322,7 +322,7 @@ function showHistory(): void {
           toast.show('The round could not be deleted from the device');
         });
       }
-      showHistory();
+      return history;
     },
     edit: (r, change) => {
       const edited = editRound(r, change);
@@ -479,7 +479,7 @@ patternInput.addEventListener('change', () => {
     ballCountSelect.dispatchEvent(new Event('change'));
     toast.show(`Balls set to ${String(balls)}`);
   } else {
-    toast.show(`${patternInput.value} takes ${String(balls)} balls; Balls goes from 3 to 5`);
+    toast.show(`Balls goes from 3 to 5, so not set for ${patternInput.value} (${String(balls)})`);
   }
 });
 // Suggests the patterns already in the history, so one pattern is not saved under two spellings.

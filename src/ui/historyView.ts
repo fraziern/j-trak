@@ -396,8 +396,8 @@ export interface PastRounds {
   /** Whether the round's throws, arcs and still were kept. */
   hasDetail: (record: RoundRecord) => boolean;
   open: (record: RoundRecord) => void;
-  /** Deletes the round from the history (the caller asks first). */
-  remove: (record: RoundRecord) => void;
+  /** Asks, deletes the round, and returns the history (unchanged if the player declined). */
+  remove: (record: RoundRecord) => readonly RoundRecord[];
   /** Saves the change and returns the history with it. */
   edit: (record: RoundRecord, change: RoundEdit) => readonly RoundRecord[];
 }
@@ -698,7 +698,7 @@ function renderView(
         ? 'No throws in this round (probably started by mistake): delete it'
         : 'Delete this round';
       del.addEventListener('click', () => {
-        past.remove(r);
+        redraw({}, past.remove(r)); // the filters and "Show all" stay as they were
       });
       const edit = el('button', 'Edit');
       edit.type = 'button';
