@@ -81,7 +81,7 @@ export class FeedbackLog {
       peakYPx: result.peak.yPx,
       targetXPx: result.peak.xPx - result.dxPx,
       targetYPx: result.peak.yPx - result.dyPx,
-      radiusPx: result.radiusPx,
+      radiusPx: result.hitRadiusPx, // the circle as it was drawn (smaller in a sniper round)
       ...(onTempo ? { onTempo } : {}),
     };
     this.entries.push(entry);

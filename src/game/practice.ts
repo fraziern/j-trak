@@ -213,6 +213,11 @@ export class Countdown {
     if (this.endMs !== null && ms > 0) this.endMs += ms;
   }
 
+  /** The milliseconds left at `nowMs`, never below 0; null when not running. */
+  leftMs(nowMs: number): number | null {
+    return this.endMs === null ? null : Math.max(0, this.endMs - nowMs);
+  }
+
   cancel(): void {
     this.endMs = null;
     this.lastShown = null;

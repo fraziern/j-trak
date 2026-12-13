@@ -34,6 +34,8 @@ export interface RunPeak {
   peak: Peak;
   /** The targets it was scored against. */
   targets: TargetPair;
+  /** The share of their radius it was judged against (a sniper round); 1 if not set. */
+  radiusScale?: number;
   /** The apex on the round timeline, and the timeline's segment (see `RoundThrow`). */
   tSec: number;
   segment: number;
@@ -79,7 +81,8 @@ export function translatePair(pair: TargetPair, shift: Shift): TargetPair {
 export function rescore(peaks: readonly RunPeak[], shift: Shift): RunPeak[] {
   return peaks.map((p) => {
     const targets = translatePair(p.targets, shift);
-    return { ...p, targets, result: evaluatePeak(p.peak, targets) };
+    const radiusScale = p.radiusScale ?? 1;
+    return { ...p, targets, result: evaluatePeak(p.peak, targets, { radiusScale }) };
   });
 }
 

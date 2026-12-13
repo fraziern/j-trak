@@ -12,6 +12,7 @@ import type { PatternBox } from './patternBox';
 import { clampBpm, defaultBpm } from './metronome';
 import { clampFadeSec, defaultFadeSec } from './practice';
 import { clampRadiusFrac, defaultRadiusFrac } from './targets';
+import { isRoundMode, type RoundMode } from './roundMode';
 
 /**
  * Bump this when the default of a key advanced tracking or detection setting changes and users
@@ -70,8 +71,8 @@ export interface Settings {
   trailFadeSec: number;
   /** The targets are shifted to fit the throws early in each run (SPEC 5.9). */
   autoCorrect: boolean;
-  /** The metronome ticks while scoring and rewards a throw rate close to its BPM (SPEC 5.10). */
-  metronomeOn: boolean;
+  /** Basic, beat (the metronome, SPEC 5.10) or sniper (shrinking targets, SPEC 5.12). */
+  roundMode: RoundMode;
   bpm: number;
   /** Targets and trails pulse with each tick. */
   metronomePulse: boolean;
@@ -105,7 +106,7 @@ export const defaultSettings: Settings = {
   colorSearch: false,
   trailFadeSec: defaultFadeSec,
   autoCorrect: true,
-  metronomeOn: false,
+  roundMode: 'basic',
   bpm: defaultBpm,
   metronomePulse: true,
   metronomeRipple: true,
@@ -194,7 +195,12 @@ export function parseSettings(text: string | null): Settings {
     colorSearch: raw.colorSearch === true,
     trailFadeSec: finite(raw.trailFadeSec) ? clampFadeSec(raw.trailFadeSec) : defaultFadeSec,
     autoCorrect: raw.autoCorrect !== false,
-    metronomeOn: raw.metronomeOn === true,
+    // Saves from before the modes had a metronome switch: on is beat mode.
+    roundMode: isRoundMode(raw.roundMode)
+      ? raw.roundMode
+      : raw.metronomeOn === true
+        ? 'beat'
+        : 'basic',
     bpm: finite(raw.bpm) ? clampBpm(raw.bpm) : defaultBpm,
     metronomePulse: raw.metronomePulse !== false,
     metronomeRipple: raw.metronomeRipple !== false,

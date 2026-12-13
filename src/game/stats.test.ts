@@ -23,6 +23,7 @@ const result = (side: Side, hit: boolean, score: number, dyPx = 0): HitResult =>
   dyPx,
   distPx: Math.abs(dyPx),
   radiusPx: 40,
+  hitRadiusPx: 40,
 });
 
 const run = (results: HitResult[]): SessionStats =>

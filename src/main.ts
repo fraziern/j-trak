@@ -41,7 +41,14 @@ import { loadSettings, saveSettings } from './ui/settingsStore';
 import { PatternBoxInput } from './ui/patternBoxInput';
 import { drawPatternBox, drawTrackingZone } from './ui/patternBoxOverlay';
 import { activeZone, detectionsInZone, inZone, parseZoneParam } from './game/trackingZone';
-import { TargetEditor, maxRadiusFrac, minRadiusFrac, type TargetPair } from './game/targets';
+import {
+  TargetEditor,
+  maxRadiusFrac,
+  minRadiusFrac,
+  scalePair,
+  type TargetPair,
+} from './game/targets';
+import { isRoundMode, sniperScaleAt, sniperShrinkSec, type RoundMode } from './game/roundMode';
 import { TargetInput } from './ui/targetInput';
 import { drawTargets } from './ui/targetOverlay';
 import { PeakDetector, peakOptionsForFrame, type Peak } from './track/peakDetector';
@@ -754,7 +761,7 @@ function currentSettings(): Settings {
     radiusFrac: targets.radiusFrac,
     trailFadeSec,
     autoCorrect: autoCorrectToggle.checked,
-    metronomeOn: metronomeToggle.checked,
+    roundMode,
     bpm: bpmNow(),
     metronomePulse: metronomePulseToggle.checked,
     metronomeRipple: metronomeRippleToggle.checked,
@@ -807,7 +814,6 @@ autoCorrectButton.addEventListener('click', () => {
   if (!autoCorrectToggle.checked) autoCorrector.disarm(); // back on takes effect next run
   persistSoon();
 });
-const metronomeToggle = byId('metronome-toggle', HTMLInputElement);
 const bpmSlider = byId('bpm-slider', HTMLInputElement);
 const bpmLabel = byId('bpm-label', HTMLSpanElement);
 const matchBpmButton = byId('match-bpm-button', HTMLButtonElement);
@@ -829,7 +835,6 @@ arcadeToggle.addEventListener('change', () => {
   arcadePopups.enabled = arcadeToggle.checked;
   persistSoon();
 });
-metronomeToggle.checked = saved.metronomeOn;
 metronomePulseToggle.checked = saved.metronomePulse;
 metronomeRippleToggle.checked = saved.metronomeRipple;
 metronomeTailToggle.checked = saved.metronomeTail;
@@ -849,15 +854,42 @@ matchBpmButton.addEventListener('click', () => {
   persistSoon();
   say(`Tempo set to ${String(bpm)} BPM from your throws`);
 });
-metronomeToggle.addEventListener('change', () => {
-  // On mid-round it starts now; off, it stops.
-  if (!metronomeToggle.checked) metronome.stop();
-  else if (roundRunning()) {
-    roundBpm = bpmNow();
-    metronome.start(roundBpm);
-  }
-  persistSoon();
-});
+/** Basic, beat or sniper (SPEC 5.12): the drawer's three buttons. */
+let roundMode: RoundMode = saved.roundMode;
+const modeButtons = [...byId('mode-buttons', HTMLElement).querySelectorAll('button')];
+const modeBadge = byId('mode-badge', HTMLElement);
+/** The targets' radius now, as a share of their set size: under 1 late in a sniper round. */
+let sniperScale = 1;
+function updateSniperScale(): void {
+  const leftMs = drillClock.leftMs(performance.now());
+  sniperScale = roundMode === 'sniper' && leftMs !== null ? sniperScaleAt(leftMs / 1000) : 1;
+}
+/** The pressed button, and the icon in the corner for beat and sniper. */
+function syncRoundMode(): void {
+  for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === roundMode));
+  modeBadge.hidden = roundMode === 'basic';
+  modeBadge.setAttribute('aria-label', `${roundMode === 'beat' ? 'Beat' : 'Sniper'} mode`);
+  modeBadge.querySelector('use')?.setAttribute('href', `#icon-${roundMode}`);
+}
+for (const button of modeButtons) {
+  button.addEventListener('click', () => {
+    const mode = button.dataset.mode;
+    if (!isRoundMode(mode) || mode === roundMode) return;
+    roundMode = mode;
+    syncRoundMode();
+    // Mid-round it takes effect now.
+    if (mode !== 'beat') metronome.stop();
+    else if (roundRunning()) {
+      roundBpm = bpmNow();
+      metronome.start(roundBpm);
+    }
+    updateSniperScale();
+    videoCanvas.draw();
+    if (mode === 'sniper' && drillSec() === 0)
+      say('Sniper needs a timed round: pick a Round length');
+    persistSoon();
+  });
+}
 metronomePulseToggle.addEventListener('change', persistSoon);
 metronomeRippleToggle.addEventListener('change', persistSoon);
 metronomeTailToggle.addEventListener('change', () => {
@@ -891,7 +923,7 @@ videoCanvas.addOverlay((ctx, view) => {
     drawTargets(
       ctx,
       view,
-      glided(pair),
+      scalePair(glided(pair), sniperScale),
       !boxToggle.checked,
       ringAlphaNow(),
       metronomePulseToggle.checked ? metronome.pulse() : 0,
@@ -1020,6 +1052,7 @@ function cancelDrill(): void {
   drillTimerId = null;
   drillOver = false;
   untimedRun = false;
+  sniperScale = 1;
   autoCorrector.disarm();
   runLogRecords.clear();
   glide = null;
@@ -1036,7 +1069,9 @@ function endDrill(fullSec?: number): void {
   // The round's length when its clock ran out, else how long it ran before a click ended it.
   roundTotalSec = fullSec ?? (performance.now() - roundStartMs) / 1000;
   roundEndSec = roundTimeline.elapsedSec;
+  const endScale = sniperScale;
   cancelDrill();
+  sniperScale = endScale; // the last throws, still to be scored, are judged at the size it ended at
   audio.playEnd();
   drillEndTimer = setTimeout(showDrillSummary, drillGraceMs);
 }
@@ -1250,6 +1285,7 @@ function beginDrill(): void {
       drillClock.extend(nowMs - drillLastStepMs);
     }
     drillLastStepMs = nowMs;
+    updateSniperScale(); // before the tick, which stops a finished clock
     const state = drillClock.tick(nowMs);
     if (state === null) return;
     if (state.finished) {
@@ -1379,10 +1415,16 @@ function startScoring(): void {
       practiceMarks.clear();
       resetStats();
       resetPeakCounts();
-      say('Scoring');
+      say(
+        roundMode === 'sniper' && drillSec() === 0
+          ? 'Scoring (targets only shrink in a timed round)'
+          : roundMode === 'sniper'
+            ? `Scoring: targets shrink in the last ${String(sniperShrinkSec)} s`
+            : 'Scoring',
+      );
       audio.playTick(true);
       beginDrill();
-      roundBpm = metronomeToggle.checked ? bpmNow() : 0;
+      roundBpm = roundMode === 'beat' ? bpmNow() : 0;
       if (roundBpm > 0) metronome.start(roundBpm);
     } else {
       countdownLeft = state.secondsLeft;
@@ -1479,6 +1521,7 @@ window.addEventListener(
 canvas.addEventListener('pointercancel', () => {
   press = null;
 });
+syncRoundMode();
 // Last, so the feedback is drawn over the targets.
 videoCanvas.addOverlay((ctx, view) => {
   drawFeedback(
@@ -1643,7 +1686,7 @@ const loggedTarget = (result: HitResult | null) =>
     : {
         xPx: result.peak.xPx - result.dxPx,
         yPx: result.peak.yPx - result.dyPx,
-        radiusPx: result.radiusPx,
+        radiusPx: result.hitRadiusPx,
         distPx: result.distPx,
       };
 
@@ -1736,7 +1779,7 @@ function scorePeaks(tSec: number): { tSec: number }[] {
       trackLog.peak(peak, 'off');
       continue;
     }
-    const result = evaluatePeak(peak, pair);
+    const result = evaluatePeak(peak, pair, { radiusScale: sniperScale });
     keepArc(peak, result !== null);
     peakCounts[outcomeOf(result)]++;
     const record = trackLog.peak(peak, outcomeOf(result), loggedTarget(result));
@@ -1753,7 +1796,15 @@ function scorePeaks(tSec: number): { tSec: number }[] {
     const bonus = popups.reduce((sum, p) => sum + p.points, 0);
     if (autoCorrector.active) {
       const at = { tSec: roundTimeline.timeOf(peak.tSec), segment: roundTimeline.segment };
-      autoCorrector.add({ peak, targets: pair, result, ...at, tempo, bonus });
+      autoCorrector.add({
+        peak,
+        targets: pair,
+        radiusScale: sniperScale,
+        result,
+        ...at,
+        tempo,
+        bonus,
+      });
       runLogRecords.set(peak, record);
     }
     if (result === null) continue; // a low pass
@@ -1774,7 +1825,7 @@ function scorePeaks(tSec: number): { tSec: number }[] {
     const shownSide = screenSide(result.side, videoCanvas.mirrored);
     lastResultText = result.hit
       ? `hit ${shownSide} ${String(result.score)} (dx ${result.dxPx.toFixed(0)}, dy ${result.dyPx.toFixed(0)} px)`
-      : `miss ${shownSide} (${result.distPx.toFixed(0)} px out of ${result.radiusPx.toFixed(0)})`;
+      : `miss ${shownSide} (${result.distPx.toFixed(0)} px out of ${result.hitRadiusPx.toFixed(0)})`;
     scored.push(peak);
   }
   return scored;

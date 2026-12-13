@@ -412,6 +412,11 @@ Each step is small, self-contained, and ends with a **Done when** check that can
   *Built (2026-12-07):* `game/arcade.ts` (pure; tests), `ui/arcadePopups.ts`, `ui/soundPack.ts`, `.arcade` styles, `arcadePopups` in settings. Marked checked live by the user (2026-12-07).
   *Done when:* each trigger shows its popup and plays its sound, the switch turns both off, and nothing breaks with no sound files.
 
+- **5.12 Round modes and sniper rounds (*requested 2026-12-13; experiment on branch `experiment/round-modes`*).** Three buttons in the drawer's Practice group choose **Basic**, **Beat** (the metronome, 5.10) or **Sniper**; beat and sniper show an icon in a bottom corner of the screen. In sniper mode the targets slowly get smaller in the last 20 s of a round.
+  *Defaults chosen:* the Beat button replaces the Metronome switch (a saved switch-on becomes beat mode); the radius falls evenly to half (`sniperMinScale`, `game/roundMode.ts`); hit and score use the radius at the time of scoring, while the low-pass line and the "target radii" of the analysis and dashboard use the full radius; an untimed run does not shrink; the icon is bottom-right, above "Practice Mode"; history does not record the mode.
+  *Built (2026-12-13):* `game/roundMode.ts` (pure; tests), `radiusScale` in `evaluatePeak` and `RunPeak`, `roundMode` in settings.
+  *Done when:* each button switches the mode and survives a reload, the icon follows it, and in a sniper round the targets visibly shrink over the last 20 s with hits judged against what is drawn.
+
 ### M6 — Clean UI (*requested 2026-12-04*)
 
 Goal: while juggling the screen shows only the video, the targets and their feedback, a large score in a corner, and (once 5.4 exists) the drill countdown. Everything else is out of the way until needed. Decisions (2026-12-04): a dark UI only (a video app; the picture is the focus) built on CSS tokens; system fonts (no font downloads: nothing leaves the device); one amber accent that also marks the practice dots; no app title.

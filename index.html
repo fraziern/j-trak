@@ -11,6 +11,30 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <svg hidden xmlns="http://www.w3.org/2000/svg">
+      <symbol id="icon-basic" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8" />
+      </symbol>
+      <symbol id="icon-beat" viewBox="0 0 24 24">
+        <path
+          d="M9 3h6l4 18H5zM12 16l6-10M7 16h10"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="icon-sniper" viewBox="0 0 24 24">
+        <path
+          d="M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v7M12 15v7M2 12h7M15 12h7"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </symbol>
+    </svg>
     <main id="stage" class="stage">
       <canvas id="video-canvas" hidden></canvas>
       <pre id="hud" class="hud mono" hidden></pre>
@@ -20,6 +44,9 @@
         <div id="score-sub" class="score-sub mono"></div>
       </div>
       <div id="practice-label" class="practice-label" hidden>Practice Mode</div>
+      <div id="mode-badge" class="mode-badge" role="img" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use /></svg>
+      </div>
       <div id="timer" class="timer mono" hidden></div>
       <div id="arcade" class="arcade" aria-hidden="true"></div>
       <div
@@ -104,6 +131,28 @@
             title="Count down 5 s to get back in position, then stop practice and start scoring"
           >
             Start
+          </button>
+        </div>
+        <div id="mode-buttons" class="mode-buttons" role="group" aria-label="Round mode">
+          <button type="button" data-mode="basic" title="Basic: score your throws">
+            <svg width="22" height="22" aria-hidden="true"><use href="#icon-basic" /></svg>
+            Basic
+          </button>
+          <button
+            type="button"
+            data-mode="beat"
+            title="Beat: a metronome ticks while you score, with points for a steady throw rate close to its tempo (tempo and effects are under Advanced)"
+          >
+            <svg width="22" height="22" aria-hidden="true"><use href="#icon-beat" /></svg>
+            Beat
+          </button>
+          <button
+            type="button"
+            data-mode="sniper"
+            title="Sniper: in the last 20 seconds of a timed round the targets slowly shrink to half size"
+          >
+            <svg width="22" height="22" aria-hidden="true"><use href="#icon-sniper" /></svg>
+            Sniper
           </button>
         </div>
         <label class="row" title="Start runs a timed round of this length, then shows a summary">
@@ -277,11 +326,6 @@
         </div>
 
         <h2>Metronome</h2>
-        <label
-          class="switch"
-          title="Ticks while you score. Points for a steady throw rate close to its tempo; the throws do not have to land on the beats"
-          ><input id="metronome-toggle" type="checkbox" /><span>Metronome</span></label
-        >
         <label class="row stack" title="The metronome's tempo, in beats (throws) per minute">
           <span>Tempo <span id="bpm-label" class="mono muted">120 BPM</span></span>
           <input id="bpm-slider" type="range" min="40" max="420" step="1" value="120" />

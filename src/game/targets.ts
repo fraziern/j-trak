@@ -67,6 +67,12 @@ export function targetCircles(box: PatternBox, target: Target): TargetPair {
   };
 }
 
+/** Both circles at `scale` times their radius, about the same centers (a sniper round, SPEC 5.12). */
+export function scalePair(pair: TargetPair, scale: number): TargetPair {
+  const resize = (c: Circle): Circle => ({ ...c, radiusPx: c.radiusPx * scale });
+  return { left: resize(pair.left), right: resize(pair.right) };
+}
+
 /** Whether (x, y) is inside the circle, or within `tolPx` of its edge. */
 export function insideCircle(c: Circle, x: number, y: number, tolPx = 0): boolean {
   return Math.hypot(x - c.xPx, y - c.yPx) <= c.radiusPx + tolPx;

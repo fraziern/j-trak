@@ -33,6 +33,7 @@ const result = (over: Partial<HitResult> & { detectedSec?: number } = {}): HitRe
     dyPx: -10,
     distPx: Math.hypot(10, 10),
     radiusPx: 40,
+    hitRadiusPx: 40,
     ...rest,
   };
 };

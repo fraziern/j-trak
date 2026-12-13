@@ -22,6 +22,7 @@ const result = (side: 'left' | 'right', hit: boolean, score: number, dyPx = 0): 
   dyPx,
   distPx: 0,
   radiusPx: 40,
+  hitRadiusPx: 40,
 });
 
 describe('screenSide', () => {

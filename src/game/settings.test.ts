@@ -20,7 +20,7 @@ const full: Settings = {
   colorSearch: false,
   trailFadeSec: 45,
   autoCorrect: false,
-  metronomeOn: true,
+  roundMode: 'sniper',
   bpm: 150,
   metronomePulse: false,
   metronomeRipple: false,
@@ -82,7 +82,7 @@ describe('settings', () => {
   it('has the metronome off at 120 BPM with its effects on, and clamps the BPM', () => {
     const got = parseSettings(JSON.stringify({ version: 2 }));
     expect(got).toMatchObject({
-      metronomeOn: false,
+      roundMode: 'basic',
       bpm: 120,
       metronomePulse: true,
       metronomeRipple: true,
@@ -90,6 +90,15 @@ describe('settings', () => {
     });
     expect(parseSettings(JSON.stringify({ version: 2, bpm: 9999 })).bpm).toBe(maxBpm);
     expect(parseSettings(JSON.stringify({ version: 2, bpm: 'fast' })).bpm).toBe(120);
+  });
+
+  it('reads the metronome switch of an older save as beat mode', () => {
+    const mode = (saved: object) =>
+      parseSettings(JSON.stringify({ version: 2, ...saved })).roundMode;
+    expect(mode({ metronomeOn: true })).toBe('beat');
+    expect(mode({ metronomeOn: false })).toBe('basic');
+    expect(mode({ metronomeOn: true, roundMode: 'sniper' })).toBe('sniper');
+    expect(mode({ roundMode: 'zen' })).toBe('basic');
   });
 
   it('rejects a box with a missing or non-positive frame or a non-finite number', () => {

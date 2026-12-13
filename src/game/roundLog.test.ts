@@ -46,6 +46,7 @@ describe('roundThrow', () => {
     dyPx,
     distPx: Math.hypot(dxPx, dyPx),
     radiusPx: 20,
+    hitRadiusPx: 20,
   });
 
   it('measures up as above the target and out as away from the center line, in radii', () => {

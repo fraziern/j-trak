@@ -19,6 +19,12 @@ export interface HitOptions {
    * is a low pass or a carry and is ignored, one between the target and that line is a miss.
    */
   belowTargetRadii?: number;
+  /**
+   * Judges the hit and its score against this share of the targets' radius (a sniper round's
+   * shrunken targets, SPEC 5.12). The lowest peak that counts stays that of the full-size target,
+   * so a shrinking target turns hits into misses, not into low passes.
+   */
+  radiusScale?: number;
 }
 
 export interface HitResult {
@@ -27,14 +33,17 @@ export interface HitResult {
   /** The target the peak is attributed to: the side of the center line it is on. */
   side: Side;
   hit: boolean;
-  /** 0 for a miss; for a hit `round(100 × (1 − distPx / radiusPx))`, so 100 at the center. */
+  /** 0 for a miss; for a hit `round(100 × (1 − distPx / hitRadiusPx))`, so 100 at the center. */
   score: number;
   /** The peak's signed offset from the target's center (peak − target), for consistency stats. */
   dxPx: number;
   dyPx: number;
   /** Distance from the target's center. */
   distPx: number;
+  /** The target's full radius: offsets in "target radii" are measured in this. */
   radiusPx: number;
+  /** The radius the hit was judged against: `radiusPx`, or less in a sniper round. */
+  hitRadiusPx: number;
 }
 
 /**
@@ -54,6 +63,10 @@ export function evaluatePeak(
   const belowRadii = options.belowTargetRadii ?? 1;
   if (!(belowRadii >= 0) || !Number.isFinite(belowRadii)) {
     throw new RangeError('belowTargetRadii must be zero or positive');
+  }
+  const radiusScale = options.radiusScale ?? 1;
+  if (!(radiusScale > 0) || !Number.isFinite(radiusScale)) {
+    throw new RangeError('radiusScale must be positive');
   }
   const { left, right } = targets;
   for (const c of [left, right]) {
@@ -76,15 +89,17 @@ export function evaluatePeak(
   const dxPx = peak.xPx - target.xPx;
   const dyPx = peak.yPx - target.yPx;
   const distPx = Math.hypot(dxPx, dyPx);
-  const hit = distPx <= target.radiusPx;
+  const hitRadiusPx = target.radiusPx * radiusScale;
+  const hit = distPx <= hitRadiusPx;
   return {
     peak,
     side,
     hit,
-    score: hit ? Math.round(100 * (1 - distPx / target.radiusPx)) : 0,
+    score: hit ? Math.round(100 * (1 - distPx / hitRadiusPx)) : 0,
     dxPx,
     dyPx,
     distPx,
     radiusPx: target.radiusPx,
+    hitRadiusPx,
   };
 }
