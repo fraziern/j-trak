@@ -6,6 +6,24 @@
 export const historyVersion = 1;
 /** The most rounds kept; the oldest are dropped. */
 export const maxRecords = 1000;
+/** The longest pattern name kept (SPEC 8.4). */
+export const maxPatternLength = 24;
+
+/**
+ * The player's name for what was juggled, such as "552" or "Mills Mess" (SPEC 8.4): trimmed, runs
+ * of spaces made one, cut to `maxPatternLength`. Empty for none, or for anything but a string.
+ */
+export function parsePattern(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  return v.replace(/\s+/g, ' ').trim().slice(0, maxPatternLength).trimEnd();
+}
+
+/** The pattern names in the rounds, each once, in alphabetical (numbers: numeric) order. */
+export function patternsOf(records: readonly RoundRecord[]): string[] {
+  return [...new Set(records.flatMap((r) => (r.pattern === undefined ? [] : [r.pattern])))].sort(
+    (a, b) => a.localeCompare(b, 'en', { numeric: true }),
+  );
+}
 
 /**
  * What a round's throws say about consistency and endurance (SPEC 8.2), worked out when the round
@@ -53,8 +71,32 @@ export interface RoundRecord {
   metronome?: { bpm: number; onTempo: number; fast: number; slow: number };
   /** Rounds saved before SPEC 8.2 have none. */
   analysis?: RoundAnalysis;
-  /** The Balls setting when the round began (SPEC 8.3); rounds saved before it have none. */
+  /**
+   * The ball count (SPEC 8.3): the pattern's if it is a siteswap, else found from the ball colors;
+   * the player can change it (8.4). Rounds saved before it was kept have none.
+   */
   balls?: number;
+  /** The Pattern setting when the round ended, or as edited since (SPEC 8.4); none if empty. */
+  pattern?: string;
+}
+
+/** What the player can change on a saved round (SPEC 8.4). */
+export interface RoundEdit {
+  /** Undefined: no ball count. */
+  balls: number | undefined;
+  /** Empty: no pattern. */
+  pattern: string;
+}
+
+/** A copy of the round with the edit made; everything else is as it was. */
+export function editRound(record: RoundRecord, edit: RoundEdit): RoundRecord {
+  const out: RoundRecord = { ...record };
+  delete out.balls;
+  delete out.pattern;
+  if (edit.balls !== undefined) out.balls = edit.balls;
+  const pattern = parsePattern(edit.pattern);
+  if (pattern !== '') out.pattern = pattern;
+  return out;
 }
 
 export interface HistoryFile {
@@ -114,6 +156,8 @@ export function parseRound(v: unknown): RoundRecord | null {
     record.metronome = { bpm: m.bpm, onTempo: m.onTempo, fast: m.fast, slow: m.slow };
   if (typeof v.balls === 'number' && Number.isInteger(v.balls) && v.balls >= 1 && v.balls <= 9)
     record.balls = v.balls;
+  const pattern = parsePattern(v.pattern);
+  if (pattern !== '') record.pattern = pattern;
   const analysis = parseAnalysis(v.analysis);
   if (analysis !== null) record.analysis = analysis;
   return record;

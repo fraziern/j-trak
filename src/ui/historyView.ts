@@ -1,10 +1,14 @@
 import { formatClock } from '../game/drill';
 import {
   accuracyOf,
+  maxPatternLength,
+  patternsOf,
   summarizeHistory,
   type RoundAnalysis,
+  type RoundEdit,
   type RoundRecord,
 } from '../game/history';
+import { maxSiteswapBalls, siteswapBalls } from '../game/siteswap';
 
 /** How many of the newest rounds the table shows. */
 export const shownRounds = 30;
@@ -374,7 +378,17 @@ export function renderHistory(
   records: readonly RoundRecord[],
   past: PastRounds | null = null,
 ): void {
-  renderFiltered(root, records, { lengthSec: null, balls: null }, past);
+  const filter = { lengthSec: null, balls: null, pattern: null };
+  renderView(root, records, { filter, showAll: false, editingMs: null }, past);
+}
+
+/** What the player has chosen in the history, kept while it is redrawn. */
+interface ViewState {
+  filter: HistoryFilter;
+  /** The table lists every round, not only the newest `shownRounds`. */
+  showAll: boolean;
+  /** The round being edited, by its end time. */
+  editingMs: number | null;
 }
 
 /** Reopening a saved round's dashboard (SPEC 8.3). */
@@ -384,12 +398,15 @@ export interface PastRounds {
   open: (record: RoundRecord) => void;
   /** Deletes the round from the history (the caller asks first). */
   remove: (record: RoundRecord) => void;
+  /** Saves the change and returns the history with it. */
+  edit: (record: RoundRecord, change: RoundEdit) => readonly RoundRecord[];
 }
 
-/** Which rounds the history shows: a round length and a ball count, each null for all. */
+/** Which rounds the history shows: a round length, ball count and pattern, each null for all. */
 export interface HistoryFilter {
   lengthSec: number | null;
   balls: number | null;
+  pattern: string | null;
 }
 
 /** The ball counts in the history, fewest first; rounds saved before the count was kept have none. */
@@ -407,38 +424,118 @@ export function filterRounds(
   return records.filter(
     (r) =>
       (filter.lengthSec === null || r.plannedSec === filter.lengthSec) &&
-      (filter.balls === null || r.balls === filter.balls),
+      (filter.balls === null || r.balls === filter.balls) &&
+      (filter.pattern === null || r.pattern === filter.pattern),
   );
 }
 
-function renderFiltered(
+/** The filter without the choices that no round has any more (after an edit). */
+function usableFilter(all: readonly RoundRecord[], filter: HistoryFilter): HistoryFilter {
+  const { lengthSec, balls, pattern } = filter;
+  return {
+    lengthSec: lengthSec !== null && roundLengths(all).includes(lengthSec) ? lengthSec : null,
+    balls: balls !== null && ballCounts(all).includes(balls) ? balls : null,
+    pattern: pattern !== null && patternsOf(all).includes(pattern) ? pattern : null,
+  };
+}
+
+/** Turns a row's balls and pattern cells into inputs, with Save and Cancel in its last cell. */
+function editRow(
+  row: HTMLTableRowElement,
+  record: RoundRecord,
+  patterns: readonly string[],
+  save: (change: RoundEdit) => void,
+  cancel: () => void,
+): HTMLInputElement {
+  const [ballsCell, patternCell] = [row.cells[2], row.cells[3]];
+  const actions = row.cells[row.cells.length - 1];
+  const balls = el('select');
+  balls.setAttribute('aria-label', 'Balls');
+  balls.add(new Option('–', ''));
+  for (let n = 1; n <= maxSiteswapBalls; n++) balls.add(new Option(String(n)));
+  balls.value = record.balls === undefined ? '' : String(record.balls);
+  const pattern = el('input');
+  pattern.type = 'text';
+  pattern.maxLength = maxPatternLength;
+  pattern.value = record.pattern ?? '';
+  pattern.autocomplete = 'off';
+  pattern.spellcheck = false;
+  pattern.setAttribute('aria-label', 'Pattern');
+  pattern.setAttribute('list', 'history-pattern-list');
+  const list = el('datalist');
+  list.id = 'history-pattern-list';
+  list.append(...patterns.map((p) => new Option(p)));
+  // A siteswap sets the ball count, once for each pattern typed: a count chosen after it stays.
+  let seen = pattern.value;
+  const applySiteswap = (): void => {
+    if (pattern.value === seen) return;
+    seen = pattern.value;
+    const n = siteswapBalls(seen);
+    if (n !== null) balls.value = String(n);
+  };
+  const submit = (): void => {
+    applySiteswap(); // Enter comes before the input's `change`
+    save({
+      balls: balls.value === '' ? undefined : Number(balls.value),
+      pattern: pattern.value,
+    });
+  };
+  pattern.addEventListener('change', applySiteswap);
+  for (const input of [balls, pattern] as HTMLElement[]) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation(); // Escape leaves the edit, not the history
+      if (e.key === 'Enter') submit();
+      else cancel();
+    });
+  }
+  ballsCell?.replaceChildren(balls);
+  patternCell?.replaceChildren(pattern, list);
+  const ok = el('button', 'Save');
+  ok.type = 'button';
+  ok.addEventListener('click', submit);
+  const no = el('button', 'Cancel');
+  no.type = 'button';
+  no.addEventListener('click', cancel);
+  actions?.replaceChildren(ok, no);
+  return pattern;
+}
+
+function renderView(
   root: HTMLElement,
   all: readonly RoundRecord[],
-  filter: HistoryFilter,
+  view: ViewState,
   past: PastRounds | null,
 ): void {
   root.replaceChildren();
+  const filter = usableFilter(all, view.filter);
+  /** Draws again with the change. */
+  const redraw = (next: Partial<ViewState>, records: readonly RoundRecord[] = all): void => {
+    renderView(root, records, { ...view, filter, ...next }, past);
+  };
   if (all.length === 0) {
     root.append(el('p', 'No rounds yet. Finish a round and it is saved here.', 'muted'));
     return;
   }
   const lengths = roundLengths(all);
   const counts = ballCounts(all);
+  const patterns = patternsOf(all);
   const filters = el('div', undefined, 'history-filters');
   /** A row of buttons, one pressed: "All" (null) or one of the values. */
-  const choices = (
+  const choices = <T extends number | string>(
     title: string,
-    options: { text: string; value: number; enabled: boolean }[],
-    current: number | null,
-    apply: (value: number | null) => HistoryFilter,
+    options: { text: string; value: T; enabled: boolean }[],
+    current: T | null,
+    apply: (value: T | null) => HistoryFilter,
   ): void => {
     const group = el('div', undefined, 'history-choice');
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', title);
     group.append(el('span', title, 'history-choice-title'));
-    const buttons: [string, number | null, boolean][] = [
+    const buttons: [string, T | null, boolean][] = [
       ['All', null, true],
-      ...options.map((o): [string, number | null, boolean] => [o.text, o.value, o.enabled]),
+      ...options.map((o): [string, T | null, boolean] => [o.text, o.value, o.enabled]),
     ];
     for (const [text, value, enabled] of buttons) {
       const button = el('button', text);
@@ -446,7 +543,7 @@ function renderFiltered(
       button.disabled = !enabled;
       button.setAttribute('aria-pressed', String(value === current));
       button.addEventListener('click', () => {
-        renderFiltered(root, all, apply(value), past);
+        redraw({ filter: apply(value), editingMs: null });
       });
       group.append(button);
     }
@@ -463,9 +560,20 @@ function renderFiltered(
   if (counts.length > 0) {
     choices(
       'Balls',
-      [3, 4, 5].map((n) => ({ text: String(n), value: n, enabled: counts.includes(n) })),
+      // 3, 4 and 5 always; others only when a round has them.
+      [...new Set([3, 4, 5, ...counts])]
+        .sort((a, b) => a - b)
+        .map((n) => ({ text: String(n), value: n, enabled: counts.includes(n) })),
       filter.balls,
       (balls) => ({ ...filter, balls }),
+    );
+  }
+  if (patterns.length > 0) {
+    choices(
+      'Pattern',
+      patterns.map((p) => ({ text: p, value: p, enabled: true })),
+      filter.pattern,
+      (pattern) => ({ ...filter, pattern }),
     );
   }
   if (filters.childElementCount > 0) root.append(filters);
@@ -516,7 +624,8 @@ function renderFiltered(
   const columns: [string, string][] = [
     ['when', ''],
     ['length', ''],
-    ['balls', 'The Balls setting when the round began'],
+    ['balls', 'How many balls were juggled'],
+    ['pattern', 'What was juggled, from the Pattern field'],
     ['points', 'Points scored'],
     ['hit', 'Hits of the scored throws'],
     ['throws', 'Scored throws'],
@@ -535,7 +644,8 @@ function renderFiltered(
     head.append(th);
   }
   const body = table.createTBody();
-  const firstShown = Math.max(0, records.length - shownRounds);
+  const firstShown = view.showAll ? 0 : Math.max(0, records.length - shownRounds);
+  let editing: HTMLInputElement | null = null;
   for (let index = records.length - 1; index >= firstShown; index--) {
     const r = records[index];
     if (r === undefined) continue;
@@ -554,6 +664,7 @@ function renderFiltered(
         ? `${formatClock(Math.round(r.durationSec))} (open)`
         : formatClock(r.plannedSec),
       r.balls === undefined ? '–' : String(r.balls),
+      r.pattern ?? '–',
       String(r.points),
       `${String(r.hits)}/${String(r.throws)} ${pct(acc)}`,
       String(r.throws),
@@ -589,11 +700,44 @@ function renderFiltered(
       del.addEventListener('click', () => {
         past.remove(r);
       });
-      openCell.append(del);
+      const edit = el('button', 'Edit');
+      edit.type = 'button';
+      edit.title = 'Change this round’s ball count and pattern';
+      edit.addEventListener('click', () => {
+        redraw({ editingMs: r.endedAtMs });
+      });
+      openCell.append(edit, del);
+      if (view.editingMs === r.endedAtMs) {
+        editing = editRow(
+          row,
+          r,
+          patternsOf(all),
+          (change) => {
+            redraw({ editingMs: null }, past.edit(r, change));
+          },
+          () => {
+            redraw({ editingMs: null });
+          },
+        );
+      }
     }
   }
   wrap.append(table);
   root.append(wrap);
+  editing?.focus({ preventScroll: true });
+  if (records.length > shownRounds) {
+    const more = el(
+      'button',
+      view.showAll
+        ? `Show the newest ${String(shownRounds)} only`
+        : `Show all ${String(records.length)} rounds`,
+    );
+    more.type = 'button';
+    more.addEventListener('click', () => {
+      redraw({ showAll: !view.showAll });
+    });
+    root.append(more);
+  }
   // Rolling over a point or a row marks that round in every chart and in the table.
   const mark = (round: string | null): void => {
     for (const node of root.querySelectorAll('.hl')) node.classList.remove('hl');

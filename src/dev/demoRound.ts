@@ -140,6 +140,7 @@ export function demoHistory(): RoundRecord[] {
       hits,
       throws,
       balls: 3 + (i % 3),
+      ...(i % 3 === 1 ? { pattern: i % 2 === 0 ? '552' : 'Fountain' } : {}),
       bestStreak: 6 + Math.round(i * 0.8 + wobble * 4),
       analysis: {
         spreadTargetRadii: 1.5 - i * 0.02 + wobble * 0.15,

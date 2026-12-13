@@ -5,6 +5,7 @@
  */
 import { defaultBallCount, isBallCount, type BallCount } from './ballCount';
 import { defaultDrillSec, parseDrillSec } from './drill';
+import { parsePattern } from './history';
 import { defaultTrailStyle, isTrailStyle, type TrailStyle } from './trailShape';
 import { isScoreMode, type ScoreMode } from './stats';
 import type { PatternBox } from './patternBox';
@@ -61,6 +62,8 @@ export interface Settings {
   hudVisible: boolean;
   /** How many balls the player juggles (SPEC 7.1): the tracker is stricter about new tracks once it knows this many. */
   ballCount: BallCount;
+  /** The pattern saved with each round, such as "552"; empty for none (SPEC 8.4). */
+  pattern: string;
   /** The color search refines each ball's position between detections (SPEC 2.5); off (the default), only the detector measures: on, it cost peaks on dim and washed-out clips (SPEC 3.9). */
   colorSearch: boolean;
   /** How long a practice dot stays, in seconds (SPEC 5.2). */
@@ -98,6 +101,7 @@ export const defaultSettings: Settings = {
   scoreMode: 'points',
   hudVisible: false,
   ballCount: defaultBallCount,
+  pattern: '',
   colorSearch: false,
   trailFadeSec: defaultFadeSec,
   autoCorrect: true,
@@ -186,6 +190,7 @@ export function parseSettings(text: string | null): Settings {
     scoreMode: isScoreMode(raw.scoreMode) ? raw.scoreMode : defaultSettings.scoreMode,
     hudVisible: raw.hudVisible === true,
     ballCount: isBallCount(raw.ballCount) ? raw.ballCount : defaultBallCount,
+    pattern: parsePattern(raw.pattern),
     colorSearch: raw.colorSearch === true,
     trailFadeSec: finite(raw.trailFadeSec) ? clampFadeSec(raw.trailFadeSec) : defaultFadeSec,
     autoCorrect: raw.autoCorrect !== false,

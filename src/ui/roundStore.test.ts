@@ -53,6 +53,14 @@ describe('RoundStore', () => {
     expect(withDetail.size).toBe(0);
   });
 
+  it('saves a changed record without touching its detail', async () => {
+    const store = await open();
+    await store.put({ record: sampleRecord(1), detail: sampleDetail() });
+    await store.putRecord({ ...sampleRecord(1), pattern: '552' });
+    expect((await store.loadAll()).records[0]?.pattern).toBe('552');
+    expect(await store.getDetail(1)).toEqual(sampleDetail());
+  });
+
   it('drops the oldest rounds and their details past the limit', async () => {
     const store = await open();
     for (let i = 1; i <= maxRecords + 2; i++) {

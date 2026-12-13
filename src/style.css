@@ -1128,6 +1128,16 @@ select {
   cursor: pointer;
 }
 
+input[type='text'] {
+  width: 11rem;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  font: inherit;
+  color: var(--text);
+}
+
 select option {
   background: var(--surface-solid);
   color: var(--text);
@@ -1384,6 +1394,15 @@ body.drawer-shown .transport {
 .history-storage {
   margin: 0 0 16px;
   font-size: 0.75rem;
+}
+
+.history-table input[type='text'] {
+  width: 9rem;
+  text-align: right;
+}
+
+.history-table td button + button {
+  margin-left: 6px;
 }
 
 .history-table button.danger {

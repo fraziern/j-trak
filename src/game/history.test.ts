@@ -9,6 +9,9 @@ import {
   summarizeHistory,
   trendWindow,
   type RoundRecord,
+  editRound,
+  parsePattern,
+  patternsOf,
 } from './history';
 
 const round = (over: Partial<RoundRecord> = {}): RoundRecord => ({
@@ -190,5 +193,45 @@ describe('metronome rounds', () => {
     const parsed = parseHistory(serializeHistory([base, withM]));
     expect(parsed[0]?.metronome).toBeUndefined();
     expect(parsed[1]?.metronome).toEqual({ bpm: 120, onTempo: 3, fast: 1, slow: 0 });
+  });
+});
+
+describe('pattern names', () => {
+  it('trims, joins spaces, limits the length and takes anything else as none', () => {
+    expect(parsePattern('  552 ')).toBe('552');
+    expect(parsePattern('Mills   Mess')).toBe('Mills Mess');
+    expect(parsePattern('x'.repeat(40))).toHaveLength(24);
+    expect(parsePattern(552)).toBe('');
+    expect(parsePattern(undefined)).toBe('');
+  });
+
+  it('is kept by a saved round only when not empty', () => {
+    const read = (pattern: unknown) =>
+      parseHistory(JSON.stringify({ version: 1, records: [{ ...round(), pattern }] }))[0];
+    expect(read('552')?.pattern).toBe('552');
+    expect(read('  ')).not.toHaveProperty('pattern');
+    expect(read(7)).not.toHaveProperty('pattern');
+  });
+
+  it('lists each pattern once, numbers in numeric order', () => {
+    const list = ['744', '51', '744'].map((pattern) => ({ ...round(), pattern }));
+    expect(patternsOf([...list, round()])).toEqual(['51', '744']);
+  });
+});
+
+describe('editRound', () => {
+  it('changes only the ball count and pattern', () => {
+    const before = { ...round(), balls: 3 };
+    const after = editRound(before, { balls: 4, pattern: ' 552 ' });
+    expect(after).toEqual({ ...before, balls: 4, pattern: '552' });
+    expect(before.balls).toBe(3);
+  });
+
+  it('removes what is left empty', () => {
+    const after = editRound(
+      { ...round(), balls: 4, pattern: '552' },
+      { balls: undefined, pattern: ' ' },
+    );
+    expect(after).toEqual(round());
   });
 });

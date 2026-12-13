@@ -23,6 +23,7 @@ import {
   BallColorCounter,
   BallCountWatch,
   ballCountText,
+  isBallCount,
   parseBallCount,
   type BallCount,
 } from './game/ballCount';
@@ -63,7 +64,14 @@ import {
   suggestSetup,
 } from './game/practice';
 import { drillLabel, drillLengthsSec, formatClock, parseDrillSec } from './game/drill';
-import { addRecord, maxRecords, type RoundRecord } from './game/history';
+import {
+  addRecord,
+  maxRecords,
+  type RoundRecord,
+  editRound,
+  parsePattern,
+  patternsOf,
+} from './game/history';
 import { analyzeRound } from './game/roundAnalysis';
 import { RoundTimeline, roundThrow, type RoundThrow } from './game/roundLog';
 import { Dashboard } from './ui/dashboard/dashboardView';
@@ -83,6 +91,7 @@ import {
 } from './game/roundDetail';
 import { registerOfflineSupport } from './ui/offline';
 import { renderHistory } from './ui/historyView';
+import { siteswapBalls } from './game/siteswap';
 import {
   addBonus,
   addResult,
@@ -315,6 +324,17 @@ function showHistory(): void {
       }
       showHistory();
     },
+    edit: (r, change) => {
+      const edited = editRound(r, change);
+      history = history.map((h) => (h.endedAtMs === r.endedAtMs ? edited : h));
+      if (roundStore === null) saveHistory(history);
+      else {
+        void roundStore.putRecord(edited).catch(() => {
+          toast.show('The change could not be saved on the device');
+        });
+      }
+      return history;
+    },
   });
   void storageStatus().then((text) => {
     historyStorageEl.textContent = text;
@@ -446,12 +466,37 @@ hudToggle.addEventListener('change', () => {
   videoCanvas.draw(); // the tracker trails follow it
   persistSoon();
 });
+const patternInput = byId('pattern-input', HTMLInputElement);
+patternInput.value = saved.pattern;
+patternInput.addEventListener('input', persistSoon);
+patternInput.addEventListener('change', () => {
+  patternInput.value = parsePattern(patternInput.value);
+  // A siteswap says how many balls it takes. On `change`, not while typing: "5" is one too.
+  const balls = siteswapBalls(patternInput.value);
+  if (balls === null || balls === ballCount) return;
+  if (isBallCount(balls)) {
+    ballCountSelect.value = String(balls);
+    ballCountSelect.dispatchEvent(new Event('change'));
+    toast.show(`Balls set to ${String(balls)}`);
+  } else {
+    toast.show(`${patternInput.value} takes ${String(balls)} balls; Balls goes from 3 to 5`);
+  }
+});
+// Suggests the patterns already in the history, so one pattern is not saved under two spellings.
+patternInput.addEventListener('focus', () => {
+  byId('pattern-list', HTMLDataListElement).replaceChildren(
+    ...patternsOf(history).map((p) => new Option(p)),
+  );
+});
 const ballCountSelect = byId('ball-count-select', HTMLSelectElement);
 ballCountSelect.value = String(ballCount);
 ballCountSelect.addEventListener('change', () => {
   ballCount = parseBallCount(ballCountSelect.value);
   tracker.setExpectedBalls(ballCount);
   ballCountWatch.reset();
+  // A siteswap for another number of balls no longer applies; a pattern's name stays.
+  const patternBalls = siteswapBalls(patternInput.value);
+  if (patternBalls !== null && patternBalls !== ballCount) patternInput.value = '';
   persistSoon();
 });
 // The color search refines positions between detections; on washed-out balls it can mislead the
@@ -696,6 +741,7 @@ function currentSettings(): Settings {
     scoreMode: scoreModeNow(),
     hudVisible: hudToggle.checked,
     ballCount,
+    pattern: parsePattern(patternInput.value),
     colorSearch: colorSearchToggle.checked,
     source: lastSourceKind,
     boxVisible: boxToggle.checked,
@@ -1080,6 +1126,7 @@ function persistRound(round: StoredRound): void {
 }
 function recordRound(summary: StatsSummary, detail: RoundDetail): void {
   if (summary.scored === 0) return; // nothing was thrown: nothing to keep
+  const pattern = parsePattern(patternInput.value);
   const record: RoundRecord = {
     endedAtMs: Date.now(), // labels the record only; no physics uses it
     durationSec: roundTotalSec,
@@ -1088,7 +1135,9 @@ function recordRound(summary: StatsSummary, detail: RoundDetail): void {
     hits: summary.hits,
     throws: summary.scored,
     bestStreak: summary.bestStreak,
-    balls: ballColors.detected(ballCount),
+    // A siteswap is certain; the colors can be misread.
+    balls: siteswapBalls(pattern) ?? ballColors.detected(ballCount),
+    ...(pattern === '' ? {} : { pattern }),
     analysis: analyzeRound(
       roundThrows,
       Math.max(1, roundEndSec, ...roundThrows.map((t) => t.tSec)),
@@ -1172,7 +1221,7 @@ async function openPastRound(record: RoundRecord): Promise<void> {
     return;
   }
   viewingPast = true;
-  dashTitle.textContent = `Round of ${new Date(record.endedAtMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
+  dashTitle.textContent = `Round of ${new Date(record.endedAtMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}${record.pattern === undefined ? '' : ` · ${record.pattern}`}`;
   dashAgain.hidden = true;
   byId('drill-close', HTMLButtonElement).focus();
 }

@@ -16,6 +16,7 @@ const full: Settings = {
   scoreMode: 'hits',
   hudVisible: true,
   ballCount: 5,
+  pattern: '552',
   colorSearch: false,
   trailFadeSec: 45,
   autoCorrect: false,

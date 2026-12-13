@@ -97,6 +97,13 @@ export class RoundStore {
     await done(tx);
   }
 
+  /** Saves a changed record, leaving the round's detail as it is. */
+  async putRecord(record: RoundRecord): Promise<void> {
+    const tx = this.db.transaction('rounds', 'readwrite');
+    tx.objectStore('rounds').put(record);
+    await done(tx);
+  }
+
   /** The detail of a round, or null when it was not kept or does not read. */
   async getDetail(endedAtMs: number): Promise<RoundDetail | null> {
     const tx = this.db.transaction('details', 'readonly');

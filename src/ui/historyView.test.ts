@@ -86,7 +86,8 @@ describe('ballCounts / filterRounds', () => {
     bestStreak: 0,
     ...(balls === undefined ? {} : { balls }),
   });
-  const list = [r(60, 3), r(60, 4), r(120, 4), r(60)];
+  const list = [r(60, 3), r(60, 4), { ...r(120, 4), pattern: '552' }, r(60)];
+  const all = { lengthSec: null, balls: null, pattern: null };
 
   it('lists the ball counts kept, fewest first, ignoring rounds without one', () => {
     expect(ballCounts(list)).toEqual([3, 4]);
@@ -94,10 +95,15 @@ describe('ballCounts / filterRounds', () => {
   });
 
   it('filters by length and by ball count, either or both', () => {
-    expect(filterRounds(list, { lengthSec: null, balls: null })).toHaveLength(4);
-    expect(filterRounds(list, { lengthSec: null, balls: 4 })).toHaveLength(2);
-    expect(filterRounds(list, { lengthSec: 60, balls: 4 })).toEqual([list[1]]);
-    expect(filterRounds(list, { lengthSec: 60, balls: null })).toHaveLength(3);
-    expect(filterRounds(list, { lengthSec: null, balls: 5 })).toEqual([]);
+    expect(filterRounds(list, all)).toHaveLength(4);
+    expect(filterRounds(list, { ...all, balls: 4 })).toHaveLength(2);
+    expect(filterRounds(list, { ...all, lengthSec: 60, balls: 4 })).toEqual([list[1]]);
+    expect(filterRounds(list, { ...all, lengthSec: 60 })).toHaveLength(3);
+    expect(filterRounds(list, { ...all, balls: 5 })).toEqual([]);
+  });
+
+  it('filters by pattern, leaving out rounds without one', () => {
+    expect(filterRounds(list, { ...all, pattern: '552' })).toEqual([list[2]]);
+    expect(filterRounds(list, { ...all, lengthSec: 60, pattern: '552' })).toEqual([]);
   });
 });

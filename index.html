@@ -121,6 +121,22 @@
             <option value="5">5</option>
           </select>
         </label>
+        <label
+          class="row"
+          title="Optional name for what you are juggling, such as 552. It is saved with each round, and Round history can show one pattern’s rounds. Set Balls to the number of balls (4 for a 552)"
+        >
+          <span>Pattern</span>
+          <input
+            id="pattern-input"
+            type="text"
+            list="pattern-list"
+            maxlength="24"
+            placeholder="e.g. 552"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <datalist id="pattern-list"></datalist>
+        </label>
         <p id="practice-status" class="status muted"></p>
         <button
           id="history-button"
@@ -297,9 +313,7 @@
             >Reverb tail</span
           ></label
         >
-        <label
-          class="switch"
-          title="Play a sound for each scored miss (follows the Sound switch)"
+        <label class="switch" title="Play a sound for each scored miss (follows the Sound switch)"
           ><input id="miss-sound-toggle" type="checkbox" /><span>Miss sound</span></label
         >
 
