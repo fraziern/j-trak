@@ -1118,6 +1118,16 @@ button.icon-button[aria-pressed='true'],
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* Practice and Suggest targets share a row; Start has the one below, full width. */
+.buttons.wide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.buttons.wide #start-button {
+  grid-column: 1 / -1;
+}
+
 /* Basic | Beat | Sniper. */
 .mode-buttons {
   display: grid;
