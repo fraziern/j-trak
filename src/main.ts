@@ -1837,6 +1837,18 @@ function scorePeaks(tSec: number): { tSec: number }[] {
   return scored;
 }
 
+/** The live camera's real settings (label, size, fps), to see what a phone's front camera gives. */
+function cameraHudText(video: HTMLVideoElement): string {
+  const stream = video.srcObject;
+  if (!(stream instanceof MediaStream)) return '–';
+  const track = stream.getVideoTracks()[0];
+  if (track === undefined) return '–';
+  const s = track.getSettings();
+  const size = `${String(s.width ?? video.videoWidth)}x${String(s.height ?? video.videoHeight)}`;
+  const fps = s.frameRate === undefined ? '?' : s.frameRate.toFixed(0);
+  return `${size} @ ${fps} (${s.facingMode ?? '?'}) ${track.label}`;
+}
+
 /** frameIndex is null when filling the HUD without a frame callback (e.g. a paused clip). */
 function updateHud(mediaTimeSec: number, frameIndex: number | null): void {
   const video = activeSource?.video;
@@ -1844,6 +1856,7 @@ function updateHud(mediaTimeSec: number, frameIndex: number | null): void {
   const frame = frameStats.snapshot();
   hud.set('version', appVersion); // first, so it stays on top
   hud.set('capture', video.paused ? 'paused' : `${frame.captureFps.toFixed(1)} fps`);
+  hud.set('camera', cameraHudText(video));
   hud.set('clip', frame.clipFps > 0 ? `${frame.clipFps.toFixed(2)} fps` : '–');
   hud.set('missed', `${String(frame.missedFrames)} frames`);
   hud.set('decoder drops', String(video.getVideoPlaybackQuality().droppedVideoFrames));
