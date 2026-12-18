@@ -34,3 +34,4 @@ Screenshot*.png
 
 # Android fps test app build output and debug key (tools/android-fps)
 tools/android-fps/build/
+tools/android-detect/build/
