@@ -1112,7 +1112,8 @@ button.icon-button {
   line-height: 1.3;
 }
 
-button.icon-button[aria-pressed='true'] {
+button.icon-button[aria-pressed='true'],
+#practice-button[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }

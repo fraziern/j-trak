@@ -983,6 +983,10 @@ function fadeRingsTo(alpha: number): void {
 }
 // Practice mode (SPEC 5.2): apex dots that fade, and the countdown to scoring.
 const practiceToggle = byId('practice-toggle', HTMLInputElement);
+const practiceButton = byId('practice-button', HTMLButtonElement);
+practiceButton.addEventListener('click', () => {
+  practiceToggle.click(); // flips the state and fires `change`
+});
 const fadeSlider = byId('fade-slider', HTMLInputElement);
 const fadeLabel = byId('fade-label', HTMLSpanElement);
 const practiceStatus = byId('practice-status', HTMLParagraphElement);
@@ -1350,6 +1354,7 @@ const practiceLabel = byId('practice-label', HTMLElement);
 /** The large "Practice Mode" label on the stage, shown while practice is on. */
 function showPracticeLabel(): void {
   practiceLabel.hidden = !practiceToggle.checked;
+  practiceButton.setAttribute('aria-pressed', String(practiceToggle.checked));
 }
 practiceToggle.addEventListener('change', () => {
   showPracticeLabel();

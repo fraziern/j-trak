@@ -111,12 +111,17 @@
     <aside id="settings" class="drawer" aria-label="Settings">
       <section class="group">
         <h2>Practice</h2>
-        <label
-          class="switch"
-          title="Practice: throws are not scored; each apex leaves a dot that fades, to see where your throws peak (key: P)"
-          ><input id="practice-toggle" type="checkbox" /><span>Practice</span></label
-        >
+        <!-- The state behind the Practice button (and the P key). -->
+        <input id="practice-toggle" type="checkbox" hidden />
         <div class="buttons">
+          <button
+            id="practice-button"
+            type="button"
+            aria-pressed="false"
+            title="Practice: throws are not scored; each apex leaves a dot that fades, to see where your throws peak (key: P)"
+          >
+            Practice
+          </button>
           <button
             id="suggest-button"
             type="button"
