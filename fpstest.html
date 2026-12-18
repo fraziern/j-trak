@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- Dev-only (like labeler.html; `vite build` only bundles index.html): measures the camera's real
+     frame-callback rate under several constraints, to see what a phone's front camera delivers (SPEC 9.2). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Camera fps test</title>
+    <style>
+      body {
+        font: 14px monospace;
+        background: #111;
+        color: #eee;
+        margin: 8px;
+      }
+      button {
+        font-size: 18px;
+        padding: 10px 16px;
+      }
+      video {
+        width: 160px;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="go">Run (about 25 s)</button>
+    <video id="v" muted playsinline></video>
+    <pre id="out"></pre>
+    <script type="module">
+      const out = document.getElementById('out');
+      const v = document.getElementById('v');
+      const log = (s) => {
+        out.textContent += s + '\n';
+      };
+      const cases = [
+        [
+          'ideal 1280x720 @60 (the app)',
+          { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+        ],
+        [
+          'exact 60 fps',
+          { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { exact: 60 } },
+        ],
+        [
+          'min 50 fps',
+          { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { min: 50, ideal: 60 } },
+        ],
+        [
+          '640x480 @60',
+          { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
+        ],
+        [
+          '1920x1080 @60',
+          { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+        ],
+      ];
+      async function measure(name, video) {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: 'user', ...video },
+          });
+        } catch (e) {
+          log(`${name}: FAILED ${e.name}`);
+          return;
+        }
+        v.srcObject = stream;
+        await v.play();
+        const s = stream.getVideoTracks()[0].getSettings();
+        let n = 0;
+        let first = 0;
+        let last = 0;
+        let stop = false;
+        const cb = (now, meta) => {
+          if (first === 0) first = meta.mediaTime;
+          last = meta.mediaTime;
+          n++;
+          if (!stop) v.requestVideoFrameCallback(cb);
+        };
+        v.requestVideoFrameCallback(cb);
+        await new Promise((r) => setTimeout(r, 4000));
+        stop = true;
+        const fps = last > first ? (n - 1) / (last - first) : 0;
+        log(
+          `${name}: settings ${s.width}x${s.height} @${s.frameRate}; measured ${fps.toFixed(1)} fps (${n} frames)`,
+        );
+        stream.getTracks().forEach((t) => t.stop());
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      document.getElementById('go').onclick = async () => {
+        out.textContent = '';
+        log(navigator.userAgent);
+        for (const [name, video] of cases) await measure(name, video);
+        log('done');
+      };
+    </script>
+  </body>
+</html>
