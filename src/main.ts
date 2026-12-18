@@ -1277,6 +1277,13 @@ function beginDrill(): void {
   if (seconds === 0) {
     untimedRun = true;
     syncStartButton();
+    // Counts up, in the timed round's style (without its low-time growth).
+    const showElapsed = (): void => {
+      timerEl.textContent = formatClock(Math.floor((performance.now() - roundStartMs) / 1000));
+      timerEl.hidden = false;
+    };
+    showElapsed();
+    drillTimerId = setInterval(showElapsed, 100);
     return;
   }
   drillClock.start(performance.now(), seconds);
