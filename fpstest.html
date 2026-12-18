@@ -62,7 +62,13 @@
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             audio: false,
-            video: { facingMode: 'user', ...video },
+            video: {
+              facingMode:
+                new URLSearchParams(location.search).get('facing') === 'environment'
+                  ? 'environment'
+                  : 'user',
+              ...video,
+            },
           });
         } catch (e) {
           log(`${name}: FAILED ${e.name}`);
@@ -94,6 +100,7 @@
       document.getElementById('go').onclick = async () => {
         out.textContent = '';
         log(navigator.userAgent);
+        log('facing: ' + new URLSearchParams(location.search).get('facing'));
         for (const [name, video] of cases) await measure(name, video);
         log('done');
       };

@@ -13,6 +13,19 @@ export const cameraConstraints: MediaStreamConstraints = {
   },
 };
 
+/**
+ * Dev-only: `?facing=environment` asks for the back camera (SPEC 9.2: does it give 60 fps on a
+ * phone where the front camera gives 30?). Anything else is the front camera, `cameraConstraints`.
+ */
+function constraintsForPage(): MediaStreamConstraints {
+  if (typeof location === 'undefined') return cameraConstraints;
+  if (new URLSearchParams(location.search).get('facing') !== 'environment')
+    return cameraConstraints;
+  const video = cameraConstraints.video;
+  if (typeof video !== 'object') return cameraConstraints;
+  return { ...cameraConstraints, video: { ...video, facingMode: 'environment' } };
+}
+
 const defaultGetUserMedia: GetUserMedia = (constraints) => {
   // navigator.mediaDevices is undefined outside a secure context (https or localhost).
   if (typeof navigator.mediaDevices === 'undefined') {
@@ -64,7 +77,7 @@ export class CameraSource implements FrameSource {
     const generation = this.generation;
     let stream: MediaStream;
     try {
-      stream = await this.getUserMedia(cameraConstraints);
+      stream = await this.getUserMedia(constraintsForPage());
     } catch (err) {
       if (generation !== this.generation) throw new LoadSupersededError('camera');
       throw new Error(cameraErrorMessage(err), { cause: err });
