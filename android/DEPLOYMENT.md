@@ -1,0 +1,80 @@
+# Deploying JTrack for Android
+
+How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
+
+> **Status (2026-12-18): the app does not exist yet.** Only two dev-only measurement spikes are built today (section 2). Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
+
+## 1. What ships
+
+**Planned.** One signed APK (or an Android App Bundle) containing:
+
+- the app code (Kotlin, Compose) and its dependencies;
+- the ONNX Runtime for Android native libraries for `arm64-v8a` (the library is about 36 MB; other ABIs are left out);
+- the detector models `ball-416.onnx` (the default) and `ball-320.onnx` (the fast fallback), about 10 MB each, copied from `public/models/` at build time, so the web app and the Android app share one copy;
+- the arcade sound effects, copied from `public/sounds/` at build time.
+
+The real sizes are measured and written here in N10. Nothing is downloaded at run time.
+
+## 2. Building
+
+### Today: the spikes (debug builds, no Gradle)
+
+Prerequisites: the Android SDK (Android Studio installs it; build-tools and one platform), JDK 21, `adb` on the PATH, a phone with USB debugging on.
+
+```bash
+tools/android-fps/build.sh --install      # Camera2 frame-rate measurement
+tools/android-detect/build.sh --install   # Camera2 into the ball-416 model with ONNX Runtime
+```
+
+Both write their APK and a debug signing key under `tools/<name>/build/` (git-ignored; never commit the key). `tools/android-detect/build.sh` downloads the ONNX Runtime AAR (MIT license) from Maven Central once, into `tools/android-detect/build/deps/`, and bundles `public/models/ball-416.onnx`. These apps are for measuring (web SPEC 9.2); they are not the product and are never distributed.
+
+### Planned: the app
+
+Prerequisites as above. From `android/`:
+
+```bash
+./gradlew :core:test                 # the pure logic, on the PC, no device
+./gradlew :app:assembleDebug         # a debug APK
+./gradlew :app:assembleRelease       # a signed release APK (needs the signing setup in section 3)
+```
+
+`docs/android.md` (written in N1) has the contributor setup, including how to use `adb reverse` and a device.
+
+## 3. Signing
+
+**Planned.** The release keystore lives outside the repository (never commit a keystore, its passwords or `keystore.properties`). `android/` reads its location and passwords from an uncommitted file or from environment variables. This file will say how to create one and how to keep it safe; losing it means users cannot upgrade in place. Debug builds use the SDK's auto-generated debug key.
+
+## 4. Install and distribution
+
+**Planned.**
+
+- **Sideload:** `adb install -r app-release.apk`, or share the APK file and allow "install unknown apps" on the phone.
+- **A store:** undecided (SPEC section 10). A store listing would also need a privacy policy; the answer there is short, because the app has no network permission.
+
+## 5. Hosting requirements
+
+None. There is no server, no HTTPS requirement and no special headers: the web app's HTTPS, WebGPU and WASM notes do not apply to the Android app. The camera needs a runtime permission, which the app asks for on first use.
+
+## 6. Models and sounds
+
+**Planned.** A Gradle task copies `public/models/ball-*.onnx` (and their `.json` class names) and `public/sounds/` into the app's assets at build time. To ship a retrained model, replace the files in `public/models/` as described in [../DEPLOYMENT.md](../DEPLOYMENT.md) and rebuild both apps; there is no second copy to update. The model's color check on the phone's camera path (N2) is recorded in SPEC.md.
+
+## 7. Privacy
+
+**Planned.** The app declares no `INTERNET` permission, so Android itself prevents any network use: no video, frames, logs or history leave the device. Round history, settings and detector logs stay in the app's own storage, and Export writes a file only where the user chooses.
+
+## 8. AGPL-3.0 obligations for a distributed APK
+
+The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.0 too. Whoever distributes the APK must let its users get the corresponding source:
+
+- **Planned:** an About screen links the source repository at the exact commit the APK was built from, and shows the version.
+- Keep `LICENSE` with the source; ship the license and notice texts for third-party components in the app (About screen).
+- **ONNX Runtime** is MIT-licensed. **Kotlin, AndroidX, Compose, Room, DataStore** are Apache-2.0, which is compatible with AGPL-3.0. Any other dependency is checked against CLAUDE.md before it is added.
+- The fine-tuned weights ship with the app and are covered by the AGPL; the private training footage stays private (web SPEC D12).
+
+## 9. Never ship
+
+- `fixtures-private/`, recorded clips, labels or logs (git-ignored; the Android build must not include them).
+- `training/weights/` (`.pt` files) and the pretrained `yolo*` models.
+- Any keystore, `keystore.properties`, `CLAUDE.local.md` or `.env*` files.
+- The debug-only spike apps (`tools/android-fps`, `tools/android-detect`).

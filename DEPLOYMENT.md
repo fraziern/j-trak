@@ -86,3 +86,7 @@ The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.
 - `training/weights/` (`.pt` files). They aren't needed at runtime.
 - `labeler.html` and its dev-server API (`tools/labelerPlugin.ts`). They're development tools that read and write `fixtures-private/`; `vite build` only bundles `index.html`, so neither is in `dist/`.
 - `CLAUDE.local.md`, `.env*` or other local files.
+
+## 6. Android app
+
+A separate native Android app is planned beside this web app (it does not replace it). Its build, signing, distribution and licensing notes are in [android/DEPLOYMENT.md](android/DEPLOYMENT.md), and its design in [android/SPEC.md](android/SPEC.md). Nothing in this file changes for it: the web build (`npm run build`) ignores `android/`, and the models in `public/models/` stay the single copy both apps use.

@@ -37,7 +37,10 @@ public/models/         # .onnx model files
 fixtures-private/      # GITIGNORED: recorded clips in train/ and test/ (test-only), labels, peak logs, datasets (never commit)
 test/synth/            # synthetic trajectory generator for public unit tests
 training/              # Python fine-tuning scripts (not shipped)
+android/               # native Android app (Kotlin): its own SPEC.md and DEPLOYMENT.md; does NOT replace the PWA
 ```
+
+- **Native Android app:** work in `android/` follows **`android/SPEC.md`** (source of truth: milestones N1 to N11, decisions, touch-first UX) and **`android/DEPLOYMENT.md`**, with the same workflow as below (one milestone at a time, update those docs after each step, run the `code-reviewer` agent once per step). The web app is not replaced or changed by it; the web app stays the reference for tracking and scoring behavior, and a change there is mirrored in Kotlin. The Kotlin code in `android/` is not part of `npm run build|test`; `npm run lint` only checks its Markdown.
 
 ## Architecture rules
 
