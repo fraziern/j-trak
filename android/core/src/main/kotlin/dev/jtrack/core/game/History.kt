@@ -326,8 +326,6 @@ fun addRecord(
 /** hits / throws in 0-1, or null before the first throw. */
 fun accuracyOf(record: RoundRecord): Double? = if (record.throws > 0) record.hits.toDouble() / record.throws else null
 
-private fun mean(xs: List<Double>) = if (xs.isEmpty()) null else xs.fold(0.0) { a, b -> a + b } / xs.size
-
 /** How many of the newest rounds make the "recent" side of the trend, and as many before them. */
 const val TREND_WINDOW = 5
 
@@ -351,13 +349,13 @@ fun summarizeHistory(records: List<RoundRecord>): HistorySummary? {
     val accuracies = records.mapNotNull { accuracyOf(it) }
     val recent = points.takeLast(TREND_WINDOW)
     val before = points.dropLast(TREND_WINDOW).takeLast(TREND_WINDOW)
-    val beforeMean = mean(before)
-    val recentMean = mean(recent) ?: 0.0
+    val beforeMean = meanOrNull(before)
+    val recentMean = meanOrNull(recent) ?: 0.0
     return HistorySummary(
         rounds = records.size,
         bestPoints = records.maxOf { it.points },
-        meanPoints = mean(points) ?: 0.0,
-        meanAccuracy = mean(accuracies),
+        meanPoints = meanOrNull(points) ?: 0.0,
+        meanAccuracy = meanOrNull(accuracies),
         recentPoints = recentMean,
         pointsTrend = if (beforeMean == null) null else recentMean - beforeMean,
     )

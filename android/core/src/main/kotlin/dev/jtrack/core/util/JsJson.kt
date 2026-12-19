@@ -1,5 +1,6 @@
 package dev.jtrack.core.util
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,6 +35,7 @@ fun JsonElement?.asBoolean(): Boolean? {
 fun JsonElement?.asString(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** A number as `JSON.stringify` writes it: JavaScript's digits, and `null` when it is not finite. */
+@OptIn(ExperimentalSerializationApi::class)
 fun jsonNumber(x: Double): JsonElement = if (x.isFinite()) JsonUnquotedLiteral(jsNumberToString(x)) else JsonNull
 
 /** A whole number as JSON. */
