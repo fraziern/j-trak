@@ -5,9 +5,11 @@ import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
+import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.DEFAULT_BALL_COUNT
 import dev.jtrack.core.game.DEFAULT_DRILL_SEC
 import dev.jtrack.core.game.DEFAULT_FADE_SEC
+import dev.jtrack.core.game.DEFAULT_TRAIL_STYLE
 import dev.jtrack.core.game.DRILL_LENGTHS_SEC
 import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
@@ -28,7 +30,9 @@ import dev.jtrack.core.game.StatsSummary
 import dev.jtrack.core.game.TargetEditor
 import dev.jtrack.core.game.TargetPair
 import dev.jtrack.core.game.TickContext
+import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.autoBox
+import dev.jtrack.core.game.ballTrail
 import dev.jtrack.core.game.defaultSettings
 import dev.jtrack.core.game.suggestSetup
 import dev.jtrack.core.track.TrackLogMeta
@@ -88,6 +92,8 @@ data class GameOptions(
     val ballCount: Int = DEFAULT_BALL_COUNT,
     /** The targets are shifted to fit the throws early in a round. */
     val autoCorrect: Boolean = true,
+    /** A short tail in its own color behind each ball in flight. */
+    val trails: Boolean = true,
     val prefs: AppPrefs = AppPrefs(),
 )
 
@@ -103,6 +109,8 @@ class RoundView(
     val drillSec: Int,
     /** The finished round's stats, while its summary is up. */
     val over: StatsSummary?,
+    /** Why the round ended before its time without Stop (the app left the screen, the camera was lost), or null. */
+    val interruption: String?,
     val durationSec: Double,
 )
 
@@ -110,6 +118,7 @@ class RoundView(
 class GameView(
     val tSec: Double,
     val tracks: List<TrackDot>,
+    val trails: List<BallTrail>,
     val targets: TargetPair?,
     val summary: StatsSummary,
     val feedback: List<ActiveFeedback>,
@@ -154,6 +163,7 @@ class LiveGame(
     private var clockSec = 0
     private var closeAtMs = 0.0
     private var overSummary: StatsSummary? = null
+    private var interruption: String? = null
     private var base = defaultSettings
     private val shiftable =
         object : ShiftableTargets {
@@ -194,10 +204,36 @@ class LiveGame(
     private var message: String? = null
     private var messageUntilSec = 0.0
 
-    /** A new run of the camera: forgets the tracks, the throws and the clock (the setup stays). */
+    /**
+     * The camera has stopped (the app left the screen, another app took it): a running round ends here, with its
+     * summary and log, and a Start countdown is canceled. [why] is shown to the player.
+     */
+    fun interrupt(why: String) {
+        synchronized(lock) {
+            when (flow.phase) {
+                RoundPhase.STARTING -> {
+                    flow.cancelStart()
+                    say("Start canceled: $why")
+                }
+                RoundPhase.RUNNING -> {
+                    flow.end(nowMs(), scorer.elapsedSec)
+                    interruption = why
+                    closeRound()
+                }
+                RoundPhase.ENDING -> closeRound()
+                RoundPhase.IDLE, RoundPhase.OVER -> Unit
+            }
+        }
+    }
+
+    /** A new run of the camera: forgets the tracks, the throws and the clock (the setup and a summary that is up stay). */
     fun reset() {
         synchronized(lock) {
-            cancelRound() // a camera restart ends a round: its clock, scorer and timeline start over
+            interrupt("the camera restarted") // the round's clock, scorer and timeline start over
+            // The frame clock starts over, so a message that is up gets its time again and an old one must not return.
+            if (frameSec >= messageUntilSec) message = null
+            messageUntilSec = MESSAGE_SEC
+            frameSec = 0.0
             tracking.reset()
             scorer.reset()
             scorer.resetPeakCounts()
@@ -416,6 +452,7 @@ class LiveGame(
             cancelDrags()
             editMode = EditMode.OFF
             overSummary = null
+            interruption = null
             flow.start(nowMs(), options.prefs.countdownSec.toDouble())
             say(null)
         }
@@ -460,6 +497,7 @@ class LiveGame(
     private fun cancelRound() {
         flow.cancel()
         overSummary = null
+        interruption = null
         scorer.stopAutoCorrect()
     }
 
@@ -568,7 +606,16 @@ class LiveGame(
                 hudVisible = options.hudVisible,
                 ballCount = options.ballCount,
                 autoCorrect = options.autoCorrect,
+                trailStyle = savedTrailStyle(),
             )
+        }
+
+    /** The look is kept when trails are on (only Ball color is drawn until N8, but the web has the others). */
+    private fun savedTrailStyle(): TrailStyle =
+        when {
+            !options.trails -> TrailStyle.OFF
+            base.trailStyle == TrailStyle.OFF -> DEFAULT_TRAIL_STYLE
+            else -> base.trailStyle
         }
 
     private fun applyOptions(o: GameOptions) {
@@ -605,7 +652,16 @@ class LiveGame(
         synchronized(lock) {
             base = saved
             drillSec = saved.drillSec
-            applyOptions(GameOptions(saved.mirror, saved.hudVisible, saved.ballCount, saved.autoCorrect, prefs))
+            applyOptions(
+                GameOptions(
+                    mirror = saved.mirror,
+                    hudVisible = saved.hudVisible,
+                    ballCount = saved.ballCount,
+                    autoCorrect = saved.autoCorrect,
+                    trails = saved.trailStyle != TrailStyle.OFF,
+                    prefs = prefs,
+                ),
+            )
             val box = saved.box
             // A setup made before the load finished is not replaced.
             if (box == null || flow.phase != RoundPhase.IDLE || boxEditor.box != null) return
@@ -634,6 +690,7 @@ class LiveGame(
             GameView(
                 tSec = frameSec,
                 tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
+                trails = if (options.trails) tracking.tracker.tracks.mapNotNull { ballTrail(it, frameHeightPx) } else emptyList(),
                 targets = targetEditor.circles,
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
@@ -649,6 +706,7 @@ class LiveGame(
                         timed = flow.plannedSec > 0,
                         drillSec = drillSec,
                         over = overSummary,
+                        interruption = interruption,
                         durationSec = flow.durationSec,
                     ),
                 options = options,

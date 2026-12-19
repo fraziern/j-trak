@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No INTERNET permission, on purpose: no video, frames or data leave the device (SPEC A-D7). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- No network permission, on purpose: no video, frames or data leave the device (SPEC A-D7). Leaving them out is
+         not enough, because a library's manifest can add them; the checkNoNetwork task fails the build if one does. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -15,11 +19,21 @@
         android:allowBackup="false"
         android:label="@string/app_name"
         android:theme="@style/Theme.JTrak">
+        <!-- ONNX Runtime's usage reporting, which would start with the app: not wanted (SPEC A-D7). -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
             android:screenOrientation="sensorLandscape">
+            <!-- From Android 16, large screens (the Fold's inner one) ignore screenOrientation. This opts out; it works only
+                 up to targetSdk 36, so raising the target needs a layout for portrait. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

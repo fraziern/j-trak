@@ -2,7 +2,10 @@ package dev.jtrack.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -64,6 +67,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var model: LiveViewModel
     private var permissionDenied by mutableStateOf(false)
 
+    /** A half turn (landscape to the other landscape) changes no configuration, so only the display reports it. */
+    private val displayListener =
+        object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+
+            override fun onDisplayRemoved(displayId: Int) = Unit
+
+            override fun onDisplayChanged(displayId: Int) = updateDisplayRotation()
+        }
+
     private val askCamera =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             permissionDenied = !granted
@@ -80,7 +93,8 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             val layoutInfo by WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).collectAsState(initial = null)
-            val posture = postureOf(LocalConfiguration.current.screenWidthDp, layoutInfo)
+            val config = LocalConfiguration.current
+            val posture = postureOf(config.screenWidthDp, config.screenHeightDp, layoutInfo)
             MaterialTheme {
                 LiveScreen(model.pipeline, permissionDenied, posture)
             }
@@ -99,6 +113,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+        updateDisplayRotation() // it may have turned while the app was away
         // Dev: `am start ... --es clip <file name in the app's external files dir> [--es cs BT709_LIMITED]` runs a clip
         val clip = intent.getStringExtra("clip")
         if (clip != null) {
@@ -117,6 +133,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         model.pipeline.stop()
     }
 

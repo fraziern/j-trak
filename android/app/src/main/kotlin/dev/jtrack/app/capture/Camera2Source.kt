@@ -34,10 +34,12 @@ data class CameraInfo(
 /**
  * The front camera through Camera2: 1280x720 YUV at a fixed 60 fps target range (falling back to 30 fps where the
  * device lists no 60), because Chrome only gets 30 fps from this phone (web SPEC 9.2). Images arrive on the
- * camera thread through [onImage]; the callback must copy what it needs and not keep the image.
+ * camera thread through [onImage]; the callback must copy what it needs and not keep the image. [onLost] is called
+ * (camera thread) with the reason when a streaming camera stops by itself. Use each instance for one start and stop.
  */
 class Camera2Source(
     private val context: Context,
+    private val onLost: (String) -> Unit,
     private val onImage: (Image) -> Unit,
 ) {
     private var thread: HandlerThread? = null
@@ -45,13 +47,50 @@ class Camera2Source(
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
 
+    private val lock = Any()
+    private var opening = false
+    private var streaming = false
+    private var stopped = false
+
+    /** The camera closed by itself, with [why]: while opening, [start] reports it; after that, [onLost] does. */
+    private fun lost(
+        device: CameraDevice,
+        why: String,
+    ) {
+        val tell =
+            synchronized(lock) {
+                if (camera === device) camera = null
+                (streaming && !stopped).also { streaming = false }
+            }
+        Log.w(TAG, why)
+        device.close()
+        if (tell) onLost(why)
+    }
+
     @Volatile
     var info: CameraInfo? = null
         private set
 
     /** Opens the camera and starts streaming. Blocks (up to a few seconds), so call it off the main thread. */
-    @SuppressLint("MissingPermission")
     fun start() {
+        synchronized(lock) {
+            check(!stopped) { "stopped before it started" }
+            opening = true
+        }
+        try {
+            open()
+        } finally {
+            val late =
+                synchronized(lock) {
+                    opening = false
+                    stopped
+                }
+            if (late) stop() // stop() came while the camera opened: it left the rest to us
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun open() {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val id = pickFront(manager)
         val chars = manager.getCameraCharacteristics(id)
@@ -74,12 +113,12 @@ class Camera2Source(
             id,
             object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) {
-                    camera = device
+                    synchronized(lock) { if (stopped) device.close() else camera = device }
                     opened.release()
                 }
 
                 override fun onDisconnected(device: CameraDevice) {
-                    device.close()
+                    lost(device, "another app took the camera")
                     opened.release()
                 }
 
@@ -87,8 +126,7 @@ class Camera2Source(
                     device: CameraDevice,
                     error: Int,
                 ) {
-                    Log.w(TAG, "camera error $error")
-                    device.close()
+                    lost(device, "camera error $error")
                     opened.release()
                 }
             },
@@ -125,11 +163,20 @@ class Camera2Source(
                 CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME -> "realtime"
                 else -> "unknown"
             }
+        synchronized(lock) {
+            check(!stopped && camera != null) { "the camera closed while it started" }
+            streaming = true
+        }
         info = CameraInfo(id, "front", WIDTH_PX, HEIGHT_PX, "[${fps.lower} ${fps.upper}]", sensor, true, source)
         Log.i(TAG, "camera $id streaming ${WIDTH_PX}x$HEIGHT_PX @ $fps, sensor orientation $sensor, timestamps $source")
     }
 
     fun stop() {
+        synchronized(lock) {
+            stopped = true
+            streaming = false
+            if (opening) return // its thread must live to get (and close) the camera; start() finishes the stop
+        }
         runCatching { session?.close() }
         runCatching { camera?.close() }
         runCatching { reader?.close() }

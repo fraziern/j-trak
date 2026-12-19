@@ -75,6 +75,25 @@ abstract class CopyWebAssets : DefaultTask() {
     }
 }
 
+abstract class CheckNoNetwork : DefaultTask() {
+    @get:InputFile
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val text = manifest.get().asFile.readText()
+        for (banned in listOf(
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "ai.onnxruntime.TelemetryInitializer",
+        )) {
+            check("\"$banned\"" !in text) {
+                "The merged manifest has $banned: a library added it. Remove it in AndroidManifest.xml (SPEC A-D7)."
+            }
+        }
+    }
+}
+
 val copyWebAssets by tasks.registering(CopyWebAssets::class) {
     publicDir.set(rootProject.layout.projectDirectory.dir("../public"))
 }
@@ -83,6 +102,14 @@ val copyWebAssets by tasks.registering(CopyWebAssets::class) {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyWebAssets, CopyWebAssets::outputDir)
+
+        // The app has no network access (SPEC A-D7), whatever the manifests of its libraries ask for.
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val checkNoNetwork =
+            tasks.register<CheckNoNetwork>("checkNoNetwork$name") {
+                manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+            }
+        tasks.matching { it.name == "assemble$name" || it.name == "check" }.configureEach { dependsOn(checkNoNetwork) }
     }
 }
 

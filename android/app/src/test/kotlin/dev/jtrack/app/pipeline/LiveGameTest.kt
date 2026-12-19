@@ -1,0 +1,109 @@
+package dev.jtrack.app.pipeline
+
+import dev.jtrack.core.game.RoundPhase
+import dev.jtrack.core.game.TrailStyle
+import dev.jtrack.core.game.defaultSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What happens to a round, a countdown and a message when the camera stops and comes back. */
+class LiveGameTest {
+    private var logs = 0
+    private val game = LiveGame().also { it.onRoundLog = { logs++ } }
+
+    private fun frameAt(sec: Double) = game.onFrame((sec * 1e9).toLong() + 1, 1280, 720)
+
+    private fun phase() = game.snapshot().round.phase
+
+    private fun startRound(countdownSec: Int) {
+        val o = game.options()
+        game.setOptions(o.copy(prefs = o.prefs.copy(countdownSec = countdownSec)))
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS) // makes default targets
+        game.startRound()
+    }
+
+    private fun startRunning() {
+        startRound(countdownSec = 0)
+        frameAt(0.1)
+        assertEquals(RoundPhase.RUNNING, phase())
+    }
+
+    @Test
+    fun interruptedRoundEndsWithItsSummaryLogAndReason() {
+        startRunning()
+        game.interrupt("the app left the screen")
+        game.reset() // the camera is back
+        frameAt(1.0)
+        val round = game.snapshot().round
+        assertEquals(RoundPhase.OVER, round.phase)
+        assertNotNull(round.over)
+        assertEquals("the app left the screen", round.interruption)
+        assertEquals(1, logs)
+        game.dismissRound()
+        assertEquals(RoundPhase.IDLE, phase())
+        assertNull(game.snapshot().round.interruption)
+    }
+
+    @Test
+    fun aRestartAloneAlsoEndsTheRoundOnce() {
+        startRunning()
+        game.reset()
+        game.interrupt("again")
+        assertEquals(RoundPhase.OVER, phase())
+        assertEquals(1, logs)
+    }
+
+    @Test
+    fun aStopThatWasAlreadyEndingStillGivesItsSummary() {
+        startRunning()
+        game.stopRound()
+        assertEquals(RoundPhase.ENDING, phase())
+        game.interrupt("the app left the screen")
+        assertEquals(RoundPhase.OVER, phase())
+        assertNull(game.snapshot().round.interruption)
+        assertEquals(1, logs)
+    }
+
+    @Test
+    fun interruptedCountdownIsCanceledAndSaysSo() {
+        startRound(countdownSec = 5)
+        assertEquals(RoundPhase.STARTING, phase())
+        game.interrupt("the app left the screen")
+        game.reset()
+        frameAt(100.0)
+        assertEquals(RoundPhase.IDLE, phase())
+        assertEquals("Start canceled: the app left the screen", game.snapshot().message)
+        frameAt(105.0)
+        assertNull(game.snapshot().message)
+        assertEquals(0, logs)
+    }
+
+    @Test
+    fun anExpiredMessageDoesNotReturnAfterARestart() {
+        frameAt(0.0)
+        frameAt(600.0)
+        game.setPractice(true)
+        assertNotNull(game.snapshot().message)
+        frameAt(610.0)
+        assertNull(game.snapshot().message)
+        game.reset()
+        frameAt(1000.0)
+        assertNull(game.snapshot().message)
+    }
+
+    @Test
+    fun trailsSwitchKeepsTheLookTheWebSaved() {
+        game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.NEON))
+        assertTrue(game.options().trails)
+        assertEquals(TrailStyle.NEON, game.settings().trailStyle)
+        game.setOptions(game.options().copy(trails = false))
+        assertEquals(TrailStyle.OFF, game.settings().trailStyle)
+        game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.OFF))
+        assertFalse(game.options().trails)
+    }
+}

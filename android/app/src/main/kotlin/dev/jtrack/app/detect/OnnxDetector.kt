@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import android.util.Log
 import dev.jtrack.app.capture.CapturedFrame
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.detect.Letterbox
@@ -58,6 +59,8 @@ class OnnxDetector(
     private val letterboxer = YuvLetterboxer(colorSpace)
 
     init {
+        // The manifest already leaves out the part that sends it (SPEC A-D7); this stops it being collected.
+        runCatching { env.setTelemetry(false) }.onFailure { Log.w("jtrak", "telemetry not switched off", it) }
         val bytes = context.assets.open(modelAsset).use { it.readBytes() }
         val so = OrtSession.SessionOptions()
         so.setIntraOpNumThreads(threads)

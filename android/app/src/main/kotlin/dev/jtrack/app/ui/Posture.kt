@@ -8,7 +8,7 @@ enum class Layout {
     /** A small screen (the cover display): the picture and the rail only. */
     COVER,
 
-    /** A wide screen: the picture and a side panel with the stats. */
+    /** A large screen (the inner display): the picture and a side panel with the stats. */
     INNER,
 
     /** Half open on a table: the picture on the top half, controls and stats on the bottom half. */
@@ -21,17 +21,21 @@ data class Posture(
     val hingeTopPx: Int = 0,
 )
 
-/** The width, in dp, from which the screen counts as wide (the Material medium window width class). */
-const val WIDE_MIN_DP = 600
+/**
+ * The smaller side, in dp, from which the screen counts as large. Not the width: in landscape the cover screen is about
+ * 960 dp wide, wider than the inner one, but only about 410 dp high.
+ */
+const val LARGE_MIN_DP = 600
 
-/** The posture for a window [widthDp] wide and the folding feature (if any) in [info]. */
+/** The posture for a window of [widthDp] by [heightDp] and the folding feature (if any) in [info]. */
 fun postureOf(
     widthDp: Int,
+    heightDp: Int,
     info: WindowLayoutInfo?,
 ): Posture {
     val fold = info?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull()
     if (fold != null && fold.state == FoldingFeature.State.HALF_OPENED && fold.orientation == FoldingFeature.Orientation.HORIZONTAL) {
         return Posture(Layout.TABLETOP, fold.bounds.top)
     }
-    return Posture(if (widthDp >= WIDE_MIN_DP) Layout.INNER else Layout.COVER)
+    return Posture(if (minOf(widthDp, heightDp) >= LARGE_MIN_DP) Layout.INNER else Layout.COVER)
 }

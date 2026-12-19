@@ -2,7 +2,7 @@
 
 How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 
-> **Status (2026-12-18): the app does not exist yet.** Only two dev-only measurement spikes are built today (section 2). Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
+> **Status (2026-12-19): the app builds and runs as a debug build** (N5 and N6 are built, their live tests are open); there is no release build, signing or distribution yet. Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
 
 ## 1. What ships
 
@@ -17,7 +17,7 @@ The real sizes are measured and written here in N10. Nothing is downloaded at ru
 
 ## 2. Building
 
-### Today: the spikes (debug builds, no Gradle)
+### The measurement spikes (debug builds, no Gradle)
 
 Prerequisites: the Android SDK (Android Studio installs it; build-tools and one platform), JDK 21, `adb` on the PATH, a phone with USB debugging on.
 
@@ -28,17 +28,17 @@ tools/android-detect/build.sh --install   # Camera2 into the ball-416 model with
 
 Both write their APK and a debug signing key under `tools/<name>/build/` (git-ignored; never commit the key). `tools/android-detect/build.sh` downloads the ONNX Runtime AAR (MIT license) from Maven Central once, into `tools/android-detect/build/deps/`, and bundles `public/models/ball-416.onnx`. These apps are for measuring (web SPEC 9.2); they are not the product and are never distributed.
 
-### Planned: the app
+### The app
 
-Prerequisites as above. From `android/`:
+Prerequisites as above, plus `android/local.properties` (see [../docs/android.md](../docs/android.md)). From `android/`:
 
 ```bash
 ./gradlew :core:test                 # the pure logic, on the PC, no device
 ./gradlew :app:assembleDebug         # a debug APK
-./gradlew :app:assembleRelease       # a signed release APK (needs the signing setup in section 3)
+./gradlew :app:assembleRelease       # planned (N10): a signed release APK (needs the signing setup in section 3)
 ```
 
-`docs/android.md` (written in N1) has the contributor setup, including how to use `adb reverse` and a device.
+`docs/android.md` has the contributor setup, including how to use `adb reverse` and a device.
 
 ## 3. Signing
 
@@ -61,7 +61,7 @@ None. There is no server, no HTTPS requirement and no special headers: the web a
 
 ## 7. Privacy
 
-**Planned.** The app declares no `INTERNET` permission, so Android itself prevents any network use: no video, frames, logs or history leave the device. Round history, settings and detector logs stay in the app's own storage, and Export writes a file only where the user chooses.
+ONNX Runtime's library asks for network access and carries a usage-reporting component; the app's manifest removes both and the build fails if they come back. The app declares no `INTERNET` permission, so Android itself prevents any network use: no video, frames, logs or history leave the device. It asks for the camera and uses the vibrator. Settings and round logs (and, from N7, the round history) stay in the app's own storage, and Export (N7) will write a file only where the user chooses.
 
 ## 8. AGPL-3.0 obligations for a distributed APK
 

@@ -1,6 +1,7 @@
 package dev.jtrack.app.audio
 
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -11,7 +12,11 @@ class Haptics(
     context: Context,
 ) : GameHaptics {
     private val vibrator: Vibrator? =
-        context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            context.getSystemService(Vibrator::class.java)
+        }?.takeIf { it.hasVibrator() }
 
     override fun hit() = vibrate(VibrationEffect.createOneShot(HIT_MS, VibrationEffect.DEFAULT_AMPLITUDE))
 

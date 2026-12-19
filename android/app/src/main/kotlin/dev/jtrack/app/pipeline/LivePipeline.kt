@@ -23,6 +23,7 @@ import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.util.Ema
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -118,6 +119,12 @@ class LivePipeline(
 
     @Volatile private var current: Run? = null
 
+    /** The screen wants the camera (between [start] and [stop]); a lost camera is then opened again. */
+    @Volatile private var wanted = false
+
+    /** Failed or lost cameras since one last streamed, for the wait before the next try. */
+    @Volatile private var failures = 0
+
     /** A dev clip run is going; stopping the camera pipeline does not end it (the activity may stop and restart). */
     @Volatile private var clipActive = false
 
@@ -140,6 +147,7 @@ class LivePipeline(
 
     /** Starts the camera, detector and preview threads. Safe to call again after [stop]; a second call while running does nothing. */
     fun start() {
+        wanted = true
         val run =
             synchronized(lifecycle) {
                 if (current != null || clipActive) return
@@ -151,6 +159,7 @@ class LivePipeline(
     }
 
     private fun startBlocking(run: Run) {
+        var opening: Camera2Source? = null
         try {
             val detector = OnnxDetector(appContext, "models/ball-416.onnx", MODEL_SIZE_PX)
             val source =
@@ -160,7 +169,8 @@ class LivePipeline(
                         detector.close()
                         return
                     }
-                    Camera2Source(appContext) { onImage(run, it) }.also {
+                    Camera2Source(appContext, { onCameraLost(run, it) }) { onImage(run, it) }.also {
+                        opening = it
                         run.camera = it
                         run.threads.add(Thread({ detectLoop(run, detector) }, "detect").also(Thread::start))
                         run.threads.add(Thread({ previewLoop(run) }, "preview").also(Thread::start))
@@ -173,15 +183,53 @@ class LivePipeline(
                 return
             }
             val info = checkNotNull(source.info)
-            hudFlow.value =
-                hudFlow.value.copy(
+            failures = 0
+            hudFlow.update {
+                it.copy(
                     camera = "${info.cameraId} ${info.facing} ${info.widthPx}x${info.heightPx} ${info.fpsRange} ts ${info.timestampSource}",
+                    error = null, // the last camera's
                 )
+            }
         } catch (t: Throwable) {
+            opening?.stop()
+            if (!run.alive) return // stopped while it opened: not an error
             Log.e(TAG, "start failed", t)
-            hudFlow.value = hudFlow.value.copy(error = t.toString())
-            shutdown(run)
-            synchronized(lifecycle) { if (current === run) current = null }
+            cameraGone(run, "the camera did not start (${t.message})")
+        }
+    }
+
+    /** The camera stopped by itself: another app took it, or it failed (camera thread). */
+    private fun onCameraLost(
+        run: Run,
+        why: String,
+    ) {
+        // Not on the camera's own thread, which the shutdown ends.
+        Thread({ cameraGone(run, why) }, "camera-lost").start()
+    }
+
+    /** Ends [run] and its round, says so, and tries the camera again after a while if the screen still wants it. */
+    private fun cameraGone(
+        run: Run,
+        why: String,
+    ) {
+        synchronized(lifecycle) {
+            if (current !== run) return
+            current = null
+        }
+        shutdown(run)
+        game.interrupt(why)
+        hudFlow.update { it.copy(error = "$why; trying again") }
+        refreshView()
+        val waitMs = (RETRY_MS shl failures.coerceAtMost(MAX_BACKOFF_STEPS))
+        failures++
+        Thread.sleep(waitMs)
+        if (wanted) start()
+    }
+
+    /** Publishes the game's state over the last picture: with the camera stopped, no new frame would show it. */
+    fun refreshView() {
+        viewFlow.update { v ->
+            v?.let { LiveView(it.picture, emptyList(), it.uprightWidthPx, it.uprightHeightPx, it.mirrored, it.sequence, game.snapshot()) }
         }
     }
 
@@ -199,13 +247,13 @@ class LivePipeline(
                 ClipRunner(
                     appContext,
                     { viewFlow.value = it },
-                    { hudFlow.value = hudFlow.value.copy(camera = it) },
+                    { camera -> hudFlow.update { it.copy(camera = camera) } },
                     game,
                     colorSpace,
                 ).run(clip)
             } catch (t: Throwable) {
                 Log.e(TAG, "clip failed", t)
-                hudFlow.value = hudFlow.value.copy(error = t.toString())
+                hudFlow.update { it.copy(error = t.toString()) }
             } finally {
                 clipActive = false
             }
@@ -219,8 +267,11 @@ class LivePipeline(
     }
 
     fun stop() {
-        val run = synchronized(lifecycle) { current.also { current = null } }
-        if (run != null) shutdown(run)
+        wanted = false
+        val run = synchronized(lifecycle) { current.also { current = null } } ?: return
+        shutdown(run)
+        game.interrupt("the app left the screen")
+        refreshView()
     }
 
     private fun shutdown(run: Run) {
@@ -273,6 +324,7 @@ class LivePipeline(
         run: Run,
         detector: Detector,
     ) {
+        var failing = false
         detector.use {
             while (run.alive) {
                 val frame = run.detectSlot.take(TAKE_TIMEOUT_MS) ?: continue
@@ -292,9 +344,14 @@ class LivePipeline(
                     }
                     latestDetections = result
                     game.onDetections(frame.sensorTimestampNs, result.detections)
+                    if (failing) {
+                        failing = false
+                        hudFlow.update { it.copy(error = null) }
+                    }
                 } catch (t: Throwable) {
                     Log.e(TAG, "detection failed", t)
-                    hudFlow.value = hudFlow.value.copy(error = t.toString())
+                    failing = true
+                    hudFlow.update { it.copy(error = t.toString()) }
                 } finally {
                     run.detectSlot.release()
                 }
@@ -347,7 +404,7 @@ class LivePipeline(
         while (run.alive) {
             Thread.sleep(HUD_PERIOD_MS)
             val nowNs = System.nanoTime()
-            val state: HudState
+            val numbers: (HudState) -> HudState
             synchronized(stats) {
                 val captureFps = if (captured > 1 && lastTsNs > firstTsNs) (captured - 1) / ((lastTsNs - firstTsNs) / 1e9) else 0.0
                 val windowSec = (nowNs - windowStartNs) / 1e9
@@ -360,18 +417,25 @@ class LivePipeline(
                     firstTsNs = lastTsNs
                 }
                 val cadenceText = synchronized(cadence) { String.format(Locale.US, "every %d frames", cadence.everyFrames) }
-                state =
-                    hudFlow.value.copy(
+                val detectMs = String.format(Locale.US, "pre %.1f run %.1f post %.1f", preMs.value, runMs.value, postMs.value)
+                val boxes = boxCount
+                val thermal = thermalText()
+                val warning = slowDetectorWarning(roundTripMs.value, rounds)
+                // Applied with update, so an error set by another thread meanwhile is kept.
+                numbers = {
+                    it.copy(
                         captureFps = captureFps,
-                        detectMs = String.format(Locale.US, "pre %.1f run %.1f post %.1f", preMs.value, runMs.value, postMs.value),
+                        detectMs = detectMs,
                         cadence = cadenceText,
                         detectionsPerSec = perSec,
-                        boxes = boxCount,
-                        thermal = thermalText(),
-                        warning = slowDetectorWarning(roundTripMs.value, rounds),
+                        boxes = boxes,
+                        thermal = thermal,
+                        warning = warning,
                     )
+                }
             }
-            hudFlow.value = state
+            hudFlow.update(numbers)
+            val state = hudFlow.value
             if (nowNs - lastLogNs > LOG_PERIOD_NS) {
                 lastLogNs = nowNs
                 Log.i(
@@ -413,6 +477,10 @@ class LivePipeline(
         private const val NS_PER_MS = 1e6
         private const val TAKE_TIMEOUT_MS = 100L
         private const val JOIN_MS = 3000L
+
+        /** The wait before a lost camera is tried again; doubles with each failure, to 32 s. */
+        private const val RETRY_MS = 2000L
+        private const val MAX_BACKOFF_STEPS = 4
         private const val HUD_PERIOD_MS = 500L
         private const val LOG_PERIOD_NS = 5_000_000_000L
         private const val FPS_WINDOW_FRAMES = 600L

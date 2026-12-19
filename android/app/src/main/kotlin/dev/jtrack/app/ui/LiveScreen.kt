@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.systemGestureExclusion
@@ -54,7 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -82,10 +88,12 @@ import dev.jtrack.app.pipeline.HudState
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.pipeline.LiveView
+import dev.jtrack.app.pipeline.RoundView
 import dev.jtrack.app.settings.COUNTDOWN_CHOICES_S
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
+import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.MISS_MARKER_SEC
@@ -106,10 +114,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     left: Float,
     top: Float,
     drawW: Float,
+    trackerAids: Boolean,
 ) {
     fun mx(x: Double): Float = if (mirrored) left + drawW - (x * scale).toFloat() else left + (x * scale).toFloat()
 
     fun my(y: Double): Float = top + (y * scale).toFloat()
+    for (t in g.trails) drawTrail(t, ::mx, ::my)
     g.targets?.let { t ->
         for (c in listOf(t.left, t.right)) {
             drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
@@ -118,7 +128,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     for (m in g.marks) {
         drawCircle(Color.White.copy(alpha = m.alpha.toFloat()), 7f, Offset(mx(m.xPx), my(m.yPx)))
     }
-    for (tr in g.tracks) {
+    // The tracker's rings are debug drawing, as on the web: only with the tracker details.
+    for (tr in if (trackerAids) g.tracks else emptyList()) {
         if (tr.status == TrackStatus.TENTATIVE) continue
         val color = classColors.getOrElse(tr.classId) { Color.Yellow }
         drawCircle(color, (tr.sizePx * scale / 2).toFloat(), Offset(mx(tr.xPx), my(tr.yPx)), style = Stroke(width = 4f))
@@ -129,7 +140,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
         val center = Offset(mx(e.targetXPx), my(e.targetYPx))
         val radius = (e.radiusPx * scale).toFloat()
         if (flash > 0f) {
-            // The whole circle flashes (green for a hit, red for a miss) with a white outline, as on the web.
+            // The whole circle flashes (blue for a hit, orange for a miss) with a white outline.
             val fill = if (e.hit) HIT_COLOR else MISS_COLOR
             drawCircle(fill.copy(alpha = flash * FLASH_FILL_ALPHA), radius, center)
             drawCircle(Color.White.copy(alpha = flash), radius, center, style = Stroke(width = 4f))
@@ -164,6 +175,33 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
         }
     }
 }
+
+/** A ball's tail: its own color (white before it is known), from clear at the end to nearly solid behind the ball. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTrail(
+    t: BallTrail,
+    mx: (Double) -> Float,
+    my: (Double) -> Float,
+) {
+    val outline = t.ribbon.left + t.ribbon.right.asReversed()
+    val path = Path()
+    outline.forEachIndexed { i, p -> if (i == 0) path.moveTo(mx(p.xPx), my(p.yPx)) else path.lineTo(mx(p.xPx), my(p.yPx)) }
+    path.close()
+    val color = t.hueDeg?.let { Color.hsl(it.toFloat().coerceIn(0f, 360f), 1f, TRAIL_LIGHTNESS) } ?: Color.White
+
+    fun fade(headAlpha: Float) =
+        Brush.linearGradient(
+            listOf(color.copy(alpha = 0f), color.copy(alpha = headAlpha)),
+            start = Offset(mx(t.tail.xPx), my(t.tail.yPx)),
+            end = Offset(mx(t.head.xPx), my(t.head.yPx)),
+        )
+    // A soft edge stands in for the web's glow, which would need a blur per ball and frame.
+    drawPath(path, fade(TRAIL_GLOW_ALPHA), style = Stroke(width = 10f, join = StrokeJoin.Round))
+    drawPath(path, fade(TRAIL_ALPHA))
+}
+
+private const val TRAIL_LIGHTNESS = 0.58f
+private const val TRAIL_ALPHA = 0.9f
+private const val TRAIL_GLOW_ALPHA = 0.3f
 
 private val scorePaint =
     android.graphics.Paint().apply {
@@ -210,6 +248,7 @@ fun LiveScreen(
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
     var wizardOn by remember { mutableStateOf<Boolean?>(null) }
+    var propped by remember { mutableStateOf(false) } // kept here, so a fold does not repeat the step
     if (wizardOn == null && shown != null) wizardOn = shown.targets == null
     if (shown != null && shown.round.phase != RoundPhase.IDLE && wizardOn == true) wizardOn = false
     val textScale =
@@ -229,13 +268,19 @@ fun LiveScreen(
             VideoCanvas(pipeline, view, latest, Modifier)
             Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
             shown?.let {
-                RoundOverlay(pipeline.game, it, savedRound, textScale, railClear, Modifier.fillMaxSize())
+                val done = {
+                    pipeline.game.dismissRound()
+                    pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
+                }
+                RoundOverlay(done, it, savedRound, textScale, railClear, Modifier.fillMaxSize())
                 it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(12.dp)) }
                 if (wizardOn == true && it.round.phase == RoundPhase.IDLE && it.editMode == EditMode.OFF) {
                     SetupWizard(
                         pipeline.game,
                         it,
                         textScale,
+                        propped,
+                        { propped = true },
                         { wizardOn = false },
                         Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp + railClear, bottom = 12.dp),
                     )
@@ -245,7 +290,9 @@ fun LiveScreen(
     }
 
     val openMenu = { sheetOpen = true }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Clear of the camera hole: nothing to press or read is under it.
+    val cutout = WindowInsets.displayCutout
+    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
         when (posture.layout) {
             Layout.COVER ->
                 Box(Modifier.fillMaxSize()) {
@@ -270,7 +317,11 @@ fun LiveScreen(
                     // The picture fills the half above the hinge; the controls and stats the half below.
                     // Clamped, in case the hinge lies outside the window (split screen): both halves stay usable.
                     val screenDp = LocalConfiguration.current.screenHeightDp.dp
-                    val topDp = with(LocalDensity.current) { posture.hingeTopPx.toDp() }.coerceIn(screenDp * 0.25f, screenDp * 0.75f)
+                    val topDp =
+                        with(LocalDensity.current) { (posture.hingeTopPx - cutout.getTop(this)).toDp() }.coerceIn(
+                            screenDp * 0.25f,
+                            screenDp * 0.75f,
+                        )
                     Picture(Modifier.height(topDp).fillMaxWidth(), 0.dp)
                     shown?.let {
                         Row(Modifier.weight(1f).fillMaxWidth().padding(RAIL_MARGIN), horizontalArrangement = Arrangement.spacedBy(GAP)) {
@@ -439,8 +490,9 @@ private fun VideoCanvas(
             )
         }
         val g = v.game
-        if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW)
-        for (d in v.detections) {
+        val trackerAids = g?.options?.hudVisible ?: true
+        if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW, trackerAids)
+        for (d in if (trackerAids) v.detections else emptyList()) {
             val xa = mapX(d.box.x1)
             val xb = mapX(d.box.x2)
             val color = classColors.getOrElse(d.classId) { Color.Yellow }
@@ -522,7 +574,7 @@ private fun RailChip(
 /** The Start countdown's number, the round clock and score, and the summary of a finished round. */
 @Composable
 private fun RoundOverlay(
-    game: LiveGame,
+    done: () -> Unit,
     g: GameView,
     savedRound: String?,
     textScale: Float,
@@ -558,8 +610,9 @@ private fun RoundOverlay(
                     )
                     Text("${g.summary.totalScore} pts", color = Color.White, fontSize = 24.sp * textScale)
                     Text("${g.summary.hits}/${g.summary.scored} hits", color = Color.White, fontSize = 16.sp * textScale)
+                    Text("streak ${g.summary.streak}", color = Color.White, fontSize = 16.sp * textScale)
                 }
-            RoundPhase.OVER -> r.over?.let { RoundSummary(game, it, r.durationSec, savedRound, Modifier.align(Alignment.Center)) }
+            RoundPhase.OVER -> r.over?.let { RoundSummary(done, it, r, savedRound, textScale, Modifier.align(Alignment.Center)) }
             RoundPhase.IDLE -> Unit
         }
     }
@@ -567,24 +620,26 @@ private fun RoundOverlay(
 
 @Composable
 private fun RoundSummary(
-    game: LiveGame,
+    done: () -> Unit,
     s: StatsSummary,
-    durationSec: Double,
+    r: RoundView,
     savedRound: String?,
+    textScale: Float,
     modifier: Modifier,
 ) {
     Column(
-        modifier.background(Color(0xDD000000)).padding(24.dp),
+        modifier.background(Color(0xDD000000)).padding(24.dp).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Round over", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("${s.totalScore} points", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        Text("Round over", color = Color.White, fontSize = 28.sp * textScale, fontWeight = FontWeight.Bold)
+        r.interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 18.sp * textScale) }
+        Text("${s.totalScore} points", color = Color.White, fontSize = 40.sp * textScale, fontWeight = FontWeight.Bold)
         val accuracy = s.accuracy?.let { String.format(Locale.US, " (%.0f%%)", it * PERCENT) }.orEmpty()
-        Text("${s.hits} hits of ${s.scored} throws$accuracy", color = Color.White, fontSize = 18.sp)
-        Text("Best streak ${s.bestStreak}, ${formatClock(durationSec)} long", color = Color.White, fontSize = 18.sp)
+        Text("${s.hits} hits of ${s.scored} throws$accuracy", color = Color.White, fontSize = 18.sp * textScale)
+        Text("Best streak ${s.bestStreak}, ${formatClock(r.durationSec)} long", color = Color.White, fontSize = 18.sp * textScale)
         Text(savedRound ?: "Saving the log...", color = Color.LightGray, fontSize = 13.sp)
-        Button(onClick = { game.dismissRound() }, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
+        Button(onClick = done, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
     }
 }
 
@@ -661,34 +716,18 @@ private fun Hud(
     }
 }
 
-/** The steps of the setup wizard, one tap each. */
-private enum class WizardStep(
-    val say: String,
-) {
-    PROP("Prop the phone and step back"),
-    THROW("Throw a few times"),
-    SUGGEST("Now set the targets"),
-    START("Ready. Press start"),
-}
-
-private fun wizardStep(g: GameView): WizardStep =
-    when {
-        g.targets != null -> WizardStep.START
-        !g.practice -> WizardStep.PROP
-        g.practiceThrows < MIN_MARKS_FOR_SUGGESTION -> WizardStep.THROW
-        else -> WizardStep.SUGGEST
-    }
-
 /** One step at a time for a propped phone: big text, one big button, spoken when spoken cues are on. */
 @Composable
 private fun SetupWizard(
     game: LiveGame,
     g: GameView,
     textScale: Float,
+    propped: Boolean,
+    onPropped: () -> Unit,
     skip: () -> Unit,
     modifier: Modifier,
 ) {
-    val step = wizardStep(g)
+    val step = wizardStep(g.targets != null, propped && g.practice, g.practiceThrows)
     LaunchedEffect(step) { game.speak(step.say) }
     val number = step.ordinal + 1
     Column(
@@ -705,7 +744,11 @@ private fun SetupWizard(
         Text(line, color = Color.White, fontSize = 24.sp * textScale, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
             when (step) {
-                WizardStep.PROP -> WizardButton("Ready") { game.setPractice(true) }
+                WizardStep.PROP ->
+                    WizardButton("Ready") {
+                        onPropped()
+                        game.setPractice(true)
+                    }
                 WizardStep.THROW -> Unit
                 WizardStep.SUGGEST -> WizardButton("Suggest targets") { game.suggestTargets() }
                 WizardStep.START -> WizardButton("Start") { game.startRound() }
@@ -734,7 +777,7 @@ private val RAIL_MARGIN = 12.dp
 private val SIDE_PANEL_WIDTH = 300.dp
 private val ROW_MIN = 56.dp
 
-/** The settings sheet: round length, ball count, auto-correct, mirror, text size, haptics and the tracker details. */
+/** The settings sheet: round length, ball count, auto-correct, trails, mirror, text size, haptics and the tracker details. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSheet(
@@ -781,6 +824,7 @@ private fun SettingsSheet(
                 game.setOptions(o.copy(prefs = o.prefs.copy(doubleTapStart = it)))
             }
             SwitchRow("Auto-correct targets", o.autoCorrect) { game.setOptions(o.copy(autoCorrect = it)) }
+            SwitchRow("Trails behind the balls", o.trails) { game.setOptions(o.copy(trails = it)) }
             SwitchRow("Mirror the picture", o.mirror) { game.setOptions(o.copy(mirror = it)) }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.setOptions(o.copy(prefs = o.prefs.copy(haptics = it))) }
             SwitchRow("Tracker details", o.hudVisible) { game.setOptions(o.copy(hudVisible = it)) }
