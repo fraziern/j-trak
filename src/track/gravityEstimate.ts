@@ -7,6 +7,7 @@
  * or another ball is not one parabola and is refused); `GravityEstimator` keeps the most recent
  * fits and answers with their median, so a bad window is outvoted.
  */
+import { median } from '../util/median';
 
 export interface FlightSample {
   tSec: number;
@@ -196,14 +197,7 @@ export class GravityEstimator {
     this.rejectedInARow = 0;
     this.fits.push(gPxPerS2);
     if (this.fits.length > this.window) this.fits.shift();
-    if (this.fits.length >= this.minFits) {
-      const sorted = [...this.fits].sort((p, q) => p - q);
-      const mid = sorted.length >> 1;
-      this.current =
-        sorted.length % 2 === 1
-          ? (sorted[mid] ?? this.current)
-          : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
-    }
+    if (this.fits.length >= this.minFits) this.current = median(this.fits);
     return true;
   }
 }

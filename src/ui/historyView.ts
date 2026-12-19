@@ -9,6 +9,7 @@ import {
   type RoundRecord,
 } from '../game/history';
 import { maxSiteswapBalls, siteswapBalls } from '../game/siteswap';
+import { el, svgEl } from './dom';
 
 /** How many of the newest rounds the table shows. */
 export const shownRounds = 30;
@@ -76,27 +77,6 @@ const pct = (a: number | null): string => (a === null ? '–' : `${String(Math.r
 const signed = (n: number): string => `${n >= 0 ? '+' : '−'}${String(Math.round(Math.abs(n)))}`;
 const fixed = (v: number | null | undefined, digits: number): string =>
   v === null || v === undefined ? '–' : v.toFixed(digits);
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  text?: string,
-  className?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (className !== undefined) node.className = className;
-  return node;
-}
-
-const svgNs = 'http://www.w3.org/2000/svg';
-function svgNode<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string>,
-): SVGElementTagNameMap[K] {
-  const node = document.createElementNS(svgNs, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  return node;
-}
 
 /** What a chart plots, from the round's record. */
 interface ChartSpec {
@@ -256,7 +236,7 @@ function lineChart(spec: ChartSpec, records: readonly RoundRecord[]): HTMLElemen
     box.append(el('p', 'No rounds with this yet.', 'muted history-none'));
     return box;
   }
-  const svg = svgNode('svg', {
+  const svg = svgEl('svg', {
     viewBox: `0 0 ${String(chart.widthPx)} ${String(chart.heightPx)}`,
     class: 'history-chart',
     role: 'img',
@@ -265,7 +245,7 @@ function lineChart(spec: ChartSpec, records: readonly RoundRecord[]): HTMLElemen
   if (spec.zeroLine === true && scale.lo < 0 && scale.hi > 0) {
     const y = linePoints([0], { ...scale }, chart.widthPx, chart.heightPx)[0]?.[1] ?? 0;
     svg.append(
-      svgNode('line', {
+      svgEl('line', {
         x1: '0',
         x2: String(chart.widthPx),
         y1: y.toFixed(1),
@@ -281,7 +261,7 @@ function lineChart(spec: ChartSpec, records: readonly RoundRecord[]): HTMLElemen
     const flush = (): void => {
       if (run.length > 1)
         svg.append(
-          svgNode('polyline', {
+          svgEl('polyline', {
             points: run.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '),
             class: line.className,
           }),
@@ -294,7 +274,7 @@ function lineChart(spec: ChartSpec, records: readonly RoundRecord[]): HTMLElemen
         return;
       }
       run.push(p);
-      const dot = svgNode('circle', {
+      const dot = svgEl('circle', {
         cx: p[0].toFixed(1),
         cy: p[1].toFixed(1),
         r: '2.5',
@@ -302,14 +282,14 @@ function lineChart(spec: ChartSpec, records: readonly RoundRecord[]): HTMLElemen
         'data-round': String(i),
       });
       // A wider invisible circle on top, so a point is easy to roll over.
-      const hit = svgNode('circle', {
+      const hit = svgEl('circle', {
         cx: p[0].toFixed(1),
         cy: p[1].toFixed(1),
         r: '8',
         class: 'history-hit',
         'data-round': String(i),
       });
-      const tip = svgNode('title', {});
+      const tip = svgEl('title', {});
       tip.textContent = `${roundDate(records[i])}: ${fixed(line.values[i], spec.digits)}${spec.unit}`;
       hit.append(tip);
       svg.append(dot, hit);

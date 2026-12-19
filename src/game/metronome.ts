@@ -3,6 +3,7 @@
  * *rate* close to its BPM, not throws that land on the beats, so nothing here needs the audio
  * clock: tempo comes from the throws' own apex times (media time).
  */
+import { median } from '../util/median';
 import { defaultBallCount, type BallCount } from './ballCount';
 import { dropSec } from './drop';
 
@@ -96,11 +97,7 @@ export function bpmFromApexes(
     if (g >= sameBeatSec) gaps.push(g);
   }
   if (gaps.length === 0) return null;
-  gaps.sort((a, b) => a - b);
-  const mid = gaps.length >> 1;
-  const median =
-    gaps.length % 2 === 1 ? (gaps[mid] ?? 0) : ((gaps[mid - 1] ?? 0) + (gaps[mid] ?? 0)) / 2;
-  let bpm = 60 / median;
+  let bpm = 60 / median(gaps);
   const ceiling = throwRateCeilingBpm(balls);
   while (bpm > ceiling) bpm /= 2;
   return clampBpm(bpm);

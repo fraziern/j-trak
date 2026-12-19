@@ -6,6 +6,7 @@
  */
 import type { Backend } from '../detect/detector';
 import { computeLetterbox } from '../detect/letterbox';
+import { byId } from '../ui/dom';
 import {
   detectorModels,
   ballClassIds,
@@ -28,12 +29,6 @@ import {
 const warmupFrames = 5;
 /** The clip's still start (shot list: stand still, then show each ball). */
 const skipStartSec = 5;
-
-function byId<T extends HTMLElement>(id: string, type: new () => T): T {
-  const el = document.getElementById(id);
-  if (!(el instanceof type)) throw new Error(`#${id} missing`);
-  return el;
-}
 
 const el = {
   clip: byId('clip-select', HTMLSelectElement),

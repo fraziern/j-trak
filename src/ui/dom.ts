@@ -1,4 +1,12 @@
-/** Small element builders for the dashboard. */
+/** Small helpers to find and build page elements. */
+
+/** The page's element with this id; throws when it is missing or of another type. */
+export function byId<T extends HTMLElement>(id: string, type: new () => T): T {
+  const node = document.getElementById(id);
+  if (!(node instanceof type)) throw new Error(`Missing #${id}`);
+  return node;
+}
+
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text?: string,

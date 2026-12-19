@@ -9,17 +9,14 @@ import type { Plugin } from 'vite';
 import { buildVersion, precacheList, renderServiceWorker } from './serviceWorker.ts';
 
 /** Every file under `dir` with a digest of its content (the build version follows it). */
-function listFiles(dir: string, prefix = ''): [string, string][] {
-  const out: [string, string][] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...listFiles(path.join(dir, entry.name), rel));
-    else {
-      const bytes = readFileSync(path.join(dir, entry.name));
-      out.push([rel, createHash('sha1').update(bytes).digest('hex')]);
-    }
-  }
-  return out;
+function listFiles(dir: string): [string, string][] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const file = path.join(entry.parentPath, entry.name);
+      const rel = path.relative(dir, file).replaceAll(path.sep, '/');
+      return [rel, createHash('sha1').update(readFileSync(file)).digest('hex')];
+    });
 }
 
 /** `precacheModels`: model paths under the output (e.g. `models/yolo26n-320.onnx`) to cache on install. */

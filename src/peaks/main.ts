@@ -3,6 +3,7 @@
  * true apex. Saves ground-truth peaks to fixtures-private/peaks/<clip>.json (see peakLabels.ts).
  */
 import { listClips } from '../labeler/api';
+import { byId } from '../ui/dom';
 import { fitView, pan, toVideo, zoomAt } from '../labeler/viewTransform';
 import { loadPeaks, savePeaks } from './api';
 import { FrameStepper } from './frameStepper';
@@ -18,12 +19,6 @@ import {
   type ClipPeaks,
   type PeakLabel,
 } from './peakLabels';
-
-function byId<T extends HTMLElement>(id: string, type: new () => T): T {
-  const node = document.getElementById(id);
-  if (!(node instanceof type)) throw new Error(`Missing #${id}`);
-  return node;
-}
 
 const el = {
   stage: byId('stage', HTMLElement),

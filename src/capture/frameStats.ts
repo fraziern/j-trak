@@ -1,3 +1,5 @@
+import { median } from '../util/median';
+
 export interface FrameSample {
   /** Wall-clock time the frame callback ran (performance.now() / rVFC `now`), ms. */
   nowMs: number;
@@ -104,12 +106,7 @@ export class FrameStats {
 
   private clipFps(): number {
     if (this.mediaDeltasSec.length === 0) return 0;
-    const sorted = [...this.mediaDeltasSec].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    const medianSec =
-      sorted.length % 2 === 1
-        ? (sorted[mid] ?? 0)
-        : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+    const medianSec = median(this.mediaDeltasSec);
     return medianSec > 0 ? 1 / medianSec : 0;
   }
 }

@@ -120,14 +120,9 @@ import {
 import appVersion from 'virtual:git-version';
 import { Hud } from './ui/hud';
 import { Ema } from './util/ema';
+import { byId } from './ui/dom';
 import { PlaybackControls } from './ui/playbackControls';
 import { VideoCanvas } from './ui/videoCanvas';
-
-function byId<T extends HTMLElement>(id: string, type: new () => T): T {
-  const el = document.getElementById(id);
-  if (!(el instanceof type)) throw new Error(`Missing #${id}`);
-  return el;
-}
 
 const stage = byId('stage', HTMLElement);
 const stageMessage = byId('stage-message', HTMLElement);

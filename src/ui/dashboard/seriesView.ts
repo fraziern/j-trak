@@ -10,7 +10,7 @@ import type { RoundThrow } from '../../game/roundLog';
 import { onTempoTolerance } from '../../game/metronome';
 import type { Tempo } from '../../game/roundMetrics';
 import { offsetExtent, timeTicks } from './chartMath';
-import { el, svgEl } from './dom';
+import { el, svgEl } from '../dom';
 import { offsetText, rightRadii } from './scatterView';
 
 /** A circle's line also breaks after this long without a throw to it. */

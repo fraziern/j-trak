@@ -16,6 +16,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { parseArgs } from 'node:util';
 import {
   evaluateIdStability,
   withLabelsAsDetections,
@@ -23,15 +24,15 @@ import {
   type TrackLogFile,
 } from '../src/track/idStability.ts';
 
-const rawArgs = process.argv.slice(2).filter((a) => a !== '--');
-const flagAt = rawArgs.indexOf('--labels');
-const args = flagAt >= 0 ? rawArgs.filter((_, i) => i !== flagAt && i !== flagAt + 1) : rawArgs;
+const { values, positionals: args } = parseArgs({
+  args: process.argv.slice(2).filter((a) => a !== '--'),
+  allowPositionals: true,
+  options: { labels: { type: 'string', default: 'fixtures-private/labels' } },
+});
+const labelsDir = values.labels;
 if (args.length === 0) {
   throw new Error('usage: npm run eval:tracks -- <track-log.json | folder> [...]');
 }
-
-const labelsArg = process.argv.indexOf('--labels');
-const labelsDir = labelsArg >= 0 ? (process.argv[labelsArg + 1] ?? '') : 'fixtures-private/labels';
 
 function show(name: string, r: ReturnType<typeof evaluateIdStability>): void {
   const pct = Number.isNaN(r.stableFraction) ? '–' : `${(100 * r.stableFraction).toFixed(1)}%`;
