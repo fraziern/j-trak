@@ -137,6 +137,7 @@ private sealed interface TargetDrag {
 class TargetEditor(
     private val getBox: () -> PatternBox?,
     private val moveBox: ((PatternBox) -> Unit)? = null,
+    private val maxRadiusFrac: Double = MAX_RADIUS_FRAC,
 ) {
     private var targetValue: Target? = null
     private var drag: TargetDrag? = null
@@ -344,7 +345,7 @@ class TargetEditor(
     /** Sets the radius (box widths), kept in the slider's range; fine before there is a box. */
     fun setRadiusFrac(newRadiusFrac: Double) {
         if (!newRadiusFrac.isFinite()) return
-        radiusFrac = clamp(newRadiusFrac, MIN_RADIUS_FRAC, MAX_RADIUS_FRAC)
+        radiusFrac = clamp(newRadiusFrac, MIN_RADIUS_FRAC, maxRadiusFrac)
         targetValue = targetValue?.copy(radiusFrac = radiusFrac)
     }
 

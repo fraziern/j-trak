@@ -61,13 +61,15 @@ class LiveGame(
     private val scorer = RoundScorer(tracking.log).also { it.begin(false) }
     private val feedback = FeedbackLog()
     private val boxEditor = PatternBoxEditor()
-    private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) })
+    private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)
     private val marks = ApexMarks()
     private var firstTsNs = Long.MIN_VALUE
     private var frameSec = 0.0
     private var frameWidthPx = 0.0
     private var frameHeightPx = 0.0
-    private var practice = false
+
+    // No setup is saved yet, so the app starts with no targets: begin in Practice, which Suggest targets then uses.
+    private var practice = true
     private var editMode = EditMode.OFF
     private var message: String? = null
     private var messageUntilSec = 0.0
@@ -286,6 +288,10 @@ class LiveGame(
         const val DEFAULT_BALLS = 3
         const val NS_PER_SEC = 1e9
         const val MESSAGE_SEC = 4.0
+
+        /** The largest circle radius a touch can make, in box widths: lets the two circles overlap by half a diameter. */
+        const val TOUCH_MAX_RADIUS_FRAC = 0.8
+
         const val BOX_X_FRAC = 0.2
         const val BOX_TOP_FRAC = 0.1
         const val BOX_BOTTOM_FRAC = 0.8
