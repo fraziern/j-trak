@@ -1,6 +1,7 @@
 package dev.jtrack.app.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore("jtrak")
 private val SETTINGS_KEY = stringPreferencesKey("settings")
+private val TEXT_SIZE_KEY = stringPreferencesKey("textSize")
+private val HAPTICS_KEY = booleanPreferencesKey("haptics")
 
 /**
  * The saved setup, kept in a DataStore as the web app's settings JSON text (core `parseSettings` and
@@ -28,6 +31,21 @@ class SettingsStore(
                 .first(),
             TOUCH_MAX_RADIUS_FRAC,
         )
+
+    suspend fun loadPrefs(): AppPrefs {
+        val p = context.dataStore.data.first()
+        return AppPrefs(
+            textSize = TextSize.entries.firstOrNull { it.name == p[TEXT_SIZE_KEY] } ?: TextSize.NORMAL,
+            haptics = p[HAPTICS_KEY] ?: true,
+        )
+    }
+
+    suspend fun savePrefs(prefs: AppPrefs) {
+        context.dataStore.edit {
+            it[TEXT_SIZE_KEY] = prefs.textSize.name
+            it[HAPTICS_KEY] = prefs.haptics
+        }
+    }
 
     suspend fun save(settings: Settings) {
         context.dataStore.edit { it[SETTINGS_KEY] = serializeSettings(settings) }

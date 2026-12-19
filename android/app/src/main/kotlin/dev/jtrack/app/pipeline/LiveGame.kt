@@ -1,9 +1,11 @@
 package dev.jtrack.app.pipeline
 
+import dev.jtrack.app.settings.AppPrefs
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
+import dev.jtrack.core.game.DEFAULT_BALL_COUNT
 import dev.jtrack.core.game.DEFAULT_DRILL_SEC
 import dev.jtrack.core.game.DEFAULT_FADE_SEC
 import dev.jtrack.core.game.DRILL_LENGTHS_SEC
@@ -62,6 +64,25 @@ interface GameSounds {
     fun end()
 }
 
+/** Short buzzes for the player's hands (a phone propped 2 m away is felt, not seen, when held). */
+interface GameHaptics {
+    fun hit()
+
+    fun miss()
+}
+
+/** What the settings sheet changes: the web's settings that apply, and the app's own [prefs]. */
+data class GameOptions(
+    /** Mirror the picture like a selfie (the front camera). */
+    val mirror: Boolean = true,
+    /** Show the tracker HUD (camera, fps, detector ms); warnings always show. */
+    val hudVisible: Boolean = false,
+    val ballCount: Int = DEFAULT_BALL_COUNT,
+    /** The targets are shifted to fit the throws early in a round. */
+    val autoCorrect: Boolean = true,
+    val prefs: AppPrefs = AppPrefs(),
+)
+
 /** Where a round is, for the screen. */
 class RoundView(
     val phase: RoundPhase,
@@ -89,6 +110,7 @@ class GameView(
     val editMode: EditMode,
     val message: String?,
     val round: RoundView,
+    val options: GameOptions,
 )
 
 /**
@@ -132,6 +154,15 @@ class LiveGame(
                 dyPx: Double,
             ): Shifted? = targetEditor.shift(dxPx, dyPx)
         }
+
+    private var options = GameOptions()
+
+    /** The mirror setting, for the camera thread that builds the picture. */
+    @Volatile var mirror = true
+        private set
+
+    /** The app's buzzes; null for none. */
+    @Volatile var haptics: GameHaptics? = null
 
     /** The app's sounds; null for none. */
     @Volatile var sounds: GameSounds? = null
@@ -200,6 +231,13 @@ class LiveGame(
         val scored = scorer.score(peak, setup) ?: return
         feedback.add(scored.result, onTempo = false)
         if (scored.result.hit) sounds?.hit(scored.result.score)
+        if (options.prefs.haptics) {
+            if (scored.result.hit) {
+                haptics?.hit()
+            } else {
+                haptics?.miss()
+            }
+        }
     }
 
     /** The detector's balls for the frame with this timestamp, which may be a few frames old (detector thread). */
@@ -400,6 +438,16 @@ class LiveGame(
         }
     }
 
+    /** Steps the round length along the lengths on offer, stopping at the ends (the settings sheet's stepper). */
+    fun stepDrill(step: Int) {
+        synchronized(lock) {
+            if (flow.phase != RoundPhase.IDLE) return
+            val i = DRILL_LENGTHS_SEC.indexOf(drillSec) + step
+            drillSec = DRILL_LENGTHS_SEC[i.coerceIn(0, DRILL_LENGTHS_SEC.size - 1)]
+            onSetupChanged?.invoke()
+        }
+    }
+
     private fun tickRound(now: Double) {
         when (flow.phase) {
             RoundPhase.STARTING -> {
@@ -436,7 +484,7 @@ class LiveGame(
         feedback.clear()
         scorer.reset()
         scorer.resetPeakCounts()
-        scorer.begin(true)
+        scorer.begin(options.autoCorrect)
         tracking.log.clear() // the round's log starts here
         sounds?.tick(true)
         flow.begin(now, drillSec.toDouble())
@@ -478,8 +526,28 @@ class LiveGame(
                 target = targetEditor.target?.let { Place(it.xFrac, it.yFrac) },
                 radiusFrac = targetEditor.radiusFrac,
                 drillSec = drillSec,
+                mirror = options.mirror,
+                hudVisible = options.hudVisible,
+                ballCount = options.ballCount,
+                autoCorrect = options.autoCorrect,
             )
         }
+
+    private fun applyOptions(o: GameOptions) {
+        options = o
+        mirror = o.mirror
+        tracking.setExpectedBalls(o.ballCount)
+    }
+
+    fun options(): GameOptions = synchronized(lock) { options }
+
+    /** Changes the settings the sheet offers (and saves them). */
+    fun setOptions(o: GameOptions) {
+        synchronized(lock) {
+            applyOptions(o)
+            onSetupChanged?.invoke()
+        }
+    }
 
     /** The box with the frame it is in: the live frame, or before the first frame the one it was loaded with. */
     private fun savedBoxOf(box: PatternBox): SavedBox? {
@@ -490,10 +558,14 @@ class LiveGame(
     }
 
     /** Restores a saved setup. With saved targets the app starts scoring-ready, else in Practice. */
-    fun applySettings(saved: Settings) {
+    fun applySettings(
+        saved: Settings,
+        prefs: AppPrefs = AppPrefs(),
+    ) {
         synchronized(lock) {
             base = saved
             drillSec = saved.drillSec
+            applyOptions(GameOptions(saved.mirror, saved.hudVisible, saved.ballCount, saved.autoCorrect, prefs))
             val box = saved.box
             // A setup made before the load finished is not replaced.
             if (box == null || flow.phase != RoundPhase.IDLE || boxEditor.box != null) return
@@ -539,6 +611,7 @@ class LiveGame(
                         over = overSummary,
                         durationSec = flow.durationSec,
                     ),
+                options = options,
             )
         }
 

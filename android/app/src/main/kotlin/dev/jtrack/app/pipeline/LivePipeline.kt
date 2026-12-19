@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
+import dev.jtrack.app.audio.Haptics
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.FrameSlot
@@ -71,6 +72,7 @@ class LivePipeline(
     val game =
         LiveGame().also {
             it.sounds = Tones()
+            it.haptics = Haptics(appContext)
             it.onRoundLog = ::saveRoundLog
         }
 
@@ -313,7 +315,15 @@ class LivePipeline(
                 bmp.setPixels(argb, 0, w, 0, 0, w, h)
                 val dets = latestDetections
                 viewFlow.value =
-                    LiveView(bmp, dets?.detections.orEmpty(), uw, uh, run.camera?.info?.isFront ?: true, sequence, game.snapshot())
+                    LiveView(
+                        bmp,
+                        dets?.detections.orEmpty(),
+                        uw,
+                        uh,
+                        (run.camera?.info?.isFront ?: true) && game.mirror,
+                        sequence,
+                        game.snapshot(),
+                    )
                 sequence++
             } finally {
                 run.previewSlot.release()

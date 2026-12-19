@@ -8,25 +8,41 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +58,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -51,7 +69,9 @@ import dev.jtrack.app.pipeline.GameView
 import dev.jtrack.app.pipeline.HudState
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.pipeline.LivePipeline
+import dev.jtrack.app.settings.TextSize
 import dev.jtrack.core.detect.ballColorNames
+import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MISS_MARKER_SEC
 import dev.jtrack.core.game.POPUP_SEC
@@ -157,7 +177,7 @@ fun LiveScreen(
         val v = view
         if (v != null) {
             Canvas(
-                Modifier.fillMaxSize().pointerInput(Unit) {
+                Modifier.fillMaxSize().systemGestureExclusion().pointerInput(Unit) {
                     val tolPx = 24.dp.toPx()
 
                     fun toVideo(p: Offset): Pair<Double, Double>? {
@@ -246,11 +266,15 @@ fun LiveScreen(
                 }
             }
         }
-        Hud(hud, view?.game, permissionDenied, Modifier.padding(8.dp))
-        view?.game?.let {
-            Controls(pipeline.game, it, Modifier.align(Alignment.CenterEnd).padding(12.dp))
-            RoundOverlay(pipeline.game, it, savedRound, Modifier.fillMaxSize())
-            it.message?.let { m -> Message(m, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
+        var sheetOpen by remember { mutableStateOf(false) }
+        val shown = view?.game
+        Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
+        shown?.let {
+            val textScale = it.options.prefs.textSize.scale
+            Controls(pipeline.game, it, { sheetOpen = true }, Modifier.align(Alignment.CenterEnd).padding(12.dp))
+            RoundOverlay(pipeline.game, it, savedRound, textScale, Modifier.fillMaxSize())
+            it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
+            if (sheetOpen) SettingsSheet(pipeline.game, it, { sheetOpen = false })
         }
     }
 }
@@ -263,14 +287,19 @@ fun LiveScreen(
 private fun Controls(
     game: LiveGame,
     g: GameView,
+    openMenu: () -> Unit,
     modifier: Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.systemGestureExclusion().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(GAP),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         when (g.round.phase) {
-            RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop") { game.stopRound() }
+            RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop", size = START_SIZE) { game.stopRound() }
             RoundPhase.ENDING, RoundPhase.OVER -> Unit
             RoundPhase.IDLE -> {
-                RailButton(Icons.Default.PlayArrow, "Start") { game.startRound() }
+                RailButton(Icons.Default.PlayArrow, "Start", size = START_SIZE) { game.startRound() }
                 RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") {
                     game.cycleDrill()
                 }
@@ -281,6 +310,7 @@ private fun Controls(
                     game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
                 }
                 RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() }
+                RailButton(Icons.Default.Menu, "Settings") { openMenu() }
             }
         }
     }
@@ -298,7 +328,7 @@ private fun RailChip(
     FilledTonalButton(
         onClick = onClick,
         contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
+        modifier = Modifier.size(TOUCH_MIN).semantics { contentDescription = description },
     ) {
         Text(text, fontSize = 13.sp)
     }
@@ -310,6 +340,7 @@ private fun RoundOverlay(
     game: LiveGame,
     g: GameView,
     savedRound: String?,
+    textScale: Float,
     modifier: Modifier,
 ) {
     val r = g.round
@@ -319,7 +350,7 @@ private fun RoundOverlay(
                 Text(
                     r.startSecondsLeft.toString(),
                     color = Color.White,
-                    fontSize = 160.sp,
+                    fontSize = 160.sp * textScale,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -327,15 +358,20 @@ private fun RoundOverlay(
                 Column(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 84.dp)
+                        .padding(top = 12.dp, end = 12.dp + START_SIZE + 12.dp)
                         .background(Color(0x99000000))
                         .padding(8.dp),
                     horizontalAlignment = Alignment.End,
                 ) {
                     val clock = formatClock(r.clockSec.toDouble())
-                    Text(if (r.timed) clock else "$clock \u2191", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-                    Text("${g.summary.totalScore} pts", color = Color.White, fontSize = 24.sp)
-                    Text("${g.summary.hits}/${g.summary.scored} hits", color = Color.White, fontSize = 16.sp)
+                    Text(
+                        if (r.timed) clock else "$clock \u2191",
+                        color = Color.White,
+                        fontSize = 36.sp * textScale,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text("${g.summary.totalScore} pts", color = Color.White, fontSize = 24.sp * textScale)
+                    Text("${g.summary.hits}/${g.summary.scored} hits", color = Color.White, fontSize = 16.sp * textScale)
                 }
             RoundPhase.OVER -> r.over?.let { RoundSummary(game, it, r.durationSec, savedRound, Modifier.align(Alignment.Center)) }
             RoundPhase.IDLE -> Unit
@@ -372,9 +408,10 @@ private fun RailButton(
     description: String,
     selected: Boolean = false,
     enabled: Boolean = true,
+    size: Dp = TOUCH_MIN,
     onClick: () -> Unit,
 ) {
-    FilledIconToggleButton(checked = selected, onCheckedChange = { onClick() }, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    FilledIconToggleButton(checked = selected, onCheckedChange = { onClick() }, enabled = enabled, modifier = Modifier.size(size)) {
         Icon(icon, contentDescription = description)
     }
 }
@@ -383,9 +420,10 @@ private fun RailButton(
 @Composable
 private fun Message(
     text: String,
+    textScale: Float,
     modifier: Modifier,
 ) {
-    Text(text, color = Color.Yellow, fontSize = 14.sp, modifier = modifier.background(Color(0x99000000)).padding(6.dp))
+    Text(text, color = Color.Yellow, fontSize = 14.sp * textScale, modifier = modifier.background(Color(0x99000000)).padding(6.dp))
 }
 
 @Composable
@@ -393,11 +431,21 @@ private fun Hud(
     hud: HudState,
     game: GameView?,
     permissionDenied: Boolean,
+    details: Boolean,
     modifier: Modifier,
 ) {
+    // The warnings always show; the numbers only when the tracker details are switched on.
+    val warning = hud.warning
+    val error = hud.error
+    if (!details && !permissionDenied && warning == null && error == null) return
     Column(modifier.background(Color(0x99000000)).padding(6.dp)) {
         val style = FontFamily.Monospace
         if (permissionDenied) Text("The camera permission is needed to track the balls.", color = Color.Yellow, fontSize = 13.sp)
+        if (!details) {
+            warning?.let { Text(it, color = Color.Yellow, fontSize = 13.sp) }
+            error?.let { Text("error: $it", color = Color.Red, fontSize = 13.sp) }
+            return@Column
+        }
         Text("camera ${hud.camera}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text(String.format(Locale.US, "capture %.1f fps", hud.captureFps), color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text(
@@ -419,5 +467,85 @@ private fun Hud(
         }
         hud.error?.let { Text("error: $it", color = Color.Red, fontSize = 11.sp) }
         Text(ballColorNames.joinToString(" "), color = Color.Gray, fontFamily = style, fontSize = 9.sp)
+    }
+}
+
+private val TOUCH_MIN = 48.dp
+private val START_SIZE = 72.dp
+private val GAP = 8.dp
+private val ROW_MIN = 56.dp
+
+/** The settings sheet: round length, ball count, auto-correct, mirror, text size, haptics and the tracker details. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSheet(
+    game: LiveGame,
+    g: GameView,
+    close: () -> Unit,
+) {
+    val o = g.options
+    val idle = g.round.phase == RoundPhase.IDLE
+    ModalBottomSheet(onDismissRequest = close) {
+        Column(
+            Modifier.padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(GAP),
+        ) {
+            Stepper("Round length", drillLabel(g.round.drillSec), idle, { game.stepDrill(-1) }, { game.stepDrill(1) })
+            val i = BALL_COUNTS.indexOf(o.ballCount)
+            Stepper(
+                "Balls",
+                o.ballCount.toString(),
+                true,
+                { BALL_COUNTS.getOrNull(i - 1)?.let { game.setOptions(o.copy(ballCount = it)) } },
+                { BALL_COUNTS.getOrNull(i + 1)?.let { game.setOptions(o.copy(ballCount = it)) } },
+            )
+            val sizes = TextSize.entries
+            val t = sizes.indexOf(o.prefs.textSize)
+            Stepper(
+                "Text size",
+                o.prefs.textSize.label,
+                true,
+                { sizes.getOrNull(t - 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(textSize = it))) } },
+                { sizes.getOrNull(t + 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(textSize = it))) } },
+            )
+            SwitchRow("Auto-correct targets", o.autoCorrect) { game.setOptions(o.copy(autoCorrect = it)) }
+            SwitchRow("Mirror the picture", o.mirror) { game.setOptions(o.copy(mirror = it)) }
+            SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.setOptions(o.copy(prefs = o.prefs.copy(haptics = it))) }
+            SwitchRow("Tracker details", o.hudVisible) { game.setOptions(o.copy(hudVisible = it)) }
+            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) { Text("Close") }
+            Box(Modifier.size(GAP))
+        }
+    }
+}
+
+@Composable
+private fun Stepper(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    less: () -> Unit,
+    more: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 18.sp)
+        FilledIconButton(onClick = less, enabled = enabled, modifier = Modifier.size(ROW_MIN)) {
+            Text("\u2212", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "$label: less" })
+        }
+        Text(value, Modifier.width(96.dp), fontSize = 18.sp, textAlign = TextAlign.Center)
+        FilledIconButton(onClick = more, enabled = enabled, modifier = Modifier.size(ROW_MIN)) {
+            Icon(Icons.Default.Add, contentDescription = "$label: more")
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 18.sp)
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

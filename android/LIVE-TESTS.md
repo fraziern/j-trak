@@ -45,3 +45,20 @@ The rail (right edge) now also has a play button (Start) and, under it, a chip w
 Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/` and scores it with `npm run eval:peaks`; that is the N5 "Done when" number.
 
 **Result:** (write here)
+
+---
+
+## N6 slice 1: controls, settings sheet, feedback (built, not yet tested)
+
+The rail now ends with a menu (three bars) button. Start is larger than the other buttons.
+
+1. **Immersive.** Open the app. [ ] No status or navigation bar. Swipe from the top edge: [ ] the bars show briefly and hide again.
+2. **Rail.** [ ] Start (play) is clearly the biggest button. [ ] You can hit each button with a thumb without touching its neighbor. [ ] Dragging a circle toward the screen edge does not trigger the Android back gesture.
+3. **Tracker details.** [ ] By default the top-left numbers (camera, fps, detect ms) are not shown. Open the menu, switch **Tracker details** on: [ ] they appear. Switch off: [ ] they go. Cover the camera or slow the phone (Silent power plan): [ ] a warning still shows with details off.
+4. **Sheet.** Tap the menu button. [ ] A bottom sheet opens with Round length, Balls, Text size, Auto-correct targets, Mirror the picture, Buzz on hit and miss, Tracker details. [ ] Every row is easy to hit. [ ] − and + step Round length (0:30, 1:00 ...); Balls (3, 4, 5).
+5. **Text size.** Step Text size to Huge, close the sheet, start a round. [ ] The countdown, clock and score are large enough to read from 2 m without covering the targets.
+6. **Mirror.** Switch Mirror off. [ ] The picture flips and the circles stay on the same balls' throws (the targets follow the picture).
+7. **Haptics.** With Buzz on, play a round. [ ] A short buzz on a hit, a double buzz on a miss. Switch it off: [ ] no buzz.
+8. **Saved.** Change Text size, Mirror and Balls, close the app completely and reopen. [ ] All kept.
+
+**Result:** (write here)

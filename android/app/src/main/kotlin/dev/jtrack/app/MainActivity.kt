@@ -11,6 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -34,11 +37,12 @@ class LiveViewModel(
     init {
         // The saved setup comes back first; only then are changes saved, so the defaults never overwrite it.
         viewModelScope.launch {
-            pipeline.game.applySettings(store.load())
+            pipeline.game.applySettings(store.load(), store.loadPrefs())
             pipeline.game.onSetupChanged = { changes.trySend(Unit) }
             for (change in changes) {
                 delay(SAVE_DELAY_MS)
                 store.save(pipeline.game.settings())
+                store.savePrefs(pipeline.game.options().prefs)
             }
         }
     }
@@ -69,10 +73,21 @@ class MainActivity : ComponentActivity() {
             viewModelFactory { initializer { LiveViewModel(LivePipeline(applicationContext), SettingsStore(applicationContext)) } }
         model = ViewModelProvider(this, factory)[LiveViewModel::class.java]
         updateDisplayRotation()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             MaterialTheme {
                 LiveScreen(model.pipeline, permissionDenied)
             }
+        }
+    }
+
+    /** Immersive: the system bars are hidden (a swipe from the edge shows them briefly). */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 
