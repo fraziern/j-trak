@@ -14,8 +14,9 @@
  * plays from the start to its end with no round. The log covers that whole pass. So the first
  * seconds of the clip must have juggling in them.
  * - `--round`: instead of the second pass, press Start and run one timed round of `--sec` seconds
- *   (default 30) in the same page; the log holds the practice throws and the round. The clip must
- *   be at least warmup + practice + 5 + round seconds long.
+ *   (default 30; only the app's lengths: 30, 60, 90, 120 or 180) in the same page; the log holds
+ *   the practice throws and the round. The clip must be at least warmup + practice + 5 + round
+ *   seconds long.
  * - `--settings` skips Suggest targets and uses a saved setup (pattern box and targets): the text
  *   of the `juggle-targets.settings` entry in the app's localStorage, saved to a file.
  * - `--eval peaks|detections|both` runs `npm run eval:peaks` (needs peak marks for the clip) and/or
@@ -37,6 +38,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { drillLengthsSec } from '../src/game/drill.ts';
 import { ballCountOfClip } from '../src/labeler/labelCheck.ts';
 
 // An unknown option, or one without its value, is an error: a typo must not run with the defaults.
@@ -85,6 +87,11 @@ settings.source = 'file';
 if (opt['color-search']) settings.colorSearch = true;
 settings.drillSec = Number(opt.sec ?? settings.drillSec ?? 30);
 const roundSec = Number(settings.drillSec);
+// The app plays its default length instead of one it does not offer, so the wait would be wrong.
+if (!drillLengthsSec.includes(roundSec))
+  throw new Error(
+    `The app has no ${String(opt.sec ?? roundSec)} s round: use ${drillLengthsSec.filter((s) => s > 0).join(', ')}`,
+  );
 if (roundMode && !(roundSec > 0)) throw new Error('The round length is 0 (untimed): pass --sec 30');
 
 const port = 9555;
