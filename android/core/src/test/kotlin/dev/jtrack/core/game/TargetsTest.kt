@@ -1,0 +1,397 @@
+package dev.jtrack.core.game
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Port of `src/game/targets.test.ts`. */
+class TargetsTest {
+    private val box = PatternBox(100.0, 50.0, 500.0, 450.0) // 400x400, center line at x = 300
+    private val w = 640.0
+    private val h = 480.0
+    private val tol = 4.0
+
+    @Test
+    fun putsTheDefaultCirclesInTheTopCornersTouchingTheTopAndSideEdges() {
+        val (left, right) = targetCircles(box, defaultTarget(box))
+        assertEquals(40.0, right.radiusPx, 1e-9)
+        assertEquals(460.0, right.xPx, 1e-9) // 500 - radius
+        assertEquals(90.0, right.yPx, 1e-9) // 50 + radius
+        assertEquals(140.0, left.xPx, 1e-9)
+        assertEquals(90.0, left.yPx, 1e-9)
+    }
+
+    @Test
+    fun alwaysMakesTheSecondCircleTheMirrorImageAboutTheCenterLine() {
+        for (t in listOf(Target(0.3, -0.2, 0.05), Target(0.9, 0.5, 0.2), Target(0.0, 0.1, 0.1))) {
+            val (left, right) = targetCircles(box, t)
+            assertEquals(600.0, left.xPx + right.xPx, 1e-9) // twice the center line
+            assertEquals(left.yPx, right.yPx, 0.0)
+            assertEquals(left.radiusPx, right.radiusPx, 0.0)
+        }
+    }
+
+    @Test
+    fun followsTheBoxMovedResizedOrRescaled() {
+        val t = defaultTarget(box)
+        val moved = targetCircles(PatternBox(200.0, 150.0, 600.0, 550.0), t)
+        assertEquals(560.0, moved.right.xPx, 1e-9)
+        assertEquals(190.0, moved.right.yPx, 1e-9)
+        val doubled = targetCircles(PatternBox(200.0, 100.0, 1000.0, 900.0), t)
+        assertEquals(80.0, doubled.right.radiusPx, 1e-9)
+        assertEquals(920.0, doubled.right.xPx, 1e-9)
+    }
+
+    @Test
+    fun keepsTheCirclesInsideABoxTooNarrowForTheRadius() {
+        val narrow = PatternBox(0.0, 0.0, 100.0, 400.0)
+        assertEquals(0.0, defaultTarget(narrow, 0.5).xFrac, 0.0) // both circles meet on the center line
+        assertEquals(0.5, defaultTarget(narrow, 0.25).xFrac, 1e-9)
+    }
+
+    @Test
+    fun scalesAPairAboutTheSameCenters() {
+        val p = scalePair(TargetPair(Circle(1.0, 2.0, 10.0), Circle(5.0, 2.0, 10.0)), 0.5)
+        assertEquals(Circle(1.0, 2.0, 5.0), p.left)
+        assertEquals(Circle(5.0, 2.0, 5.0), p.right)
+    }
+
+    @Test
+    fun keepsARadiusInTheSliderRange() {
+        assertEquals(MAX_RADIUS_FRAC, clampRadiusFrac(5.0, 0.1), 0.0)
+        assertEquals(MIN_RADIUS_FRAC, clampRadiusFrac(0.0, 0.1), 0.0)
+        assertEquals(0.1, clampRadiusFrac(Double.NaN, 0.1), 0.0)
+        assertEquals(0.1, clampRadiusFrac(null, 0.1), 0.0)
+    }
+
+    private class Harness(
+        var current: PatternBox?,
+        movable: Boolean = false,
+    ) {
+        val editor: TargetEditor =
+            if (movable) {
+                TargetEditor({ current }, { current = it })
+            } else {
+                TargetEditor({ current })
+            }
+    }
+
+    private fun make(
+        b: PatternBox? = box,
+        w: Double = this.w,
+        h: Double = this.h,
+        movable: Boolean = false,
+    ) = Harness(b, movable).also { it.editor.setFrame(w, h) }
+
+    private fun TargetEditor.grabRightCenter() {
+        val c = circles!!.right
+        pointerDown(c.xPx, c.yPx, tol)
+    }
+
+    @Test
+    fun hasNoTargetUntilThereIsABoxThenDefaultsToTheTopCorners() {
+        val m = make(null)
+        assertNull(m.editor.circles)
+        assertNull(m.editor.target)
+        m.current = box
+        assertEquals(
+            460.0,
+            m.editor.circles!!
+                .right.xPx,
+            1e-9,
+        )
+    }
+
+    @Test
+    fun draggingTheRightCircleMovesBothSymmetricallyWithoutAJumpOnGrab() {
+        val e = make().editor
+        e.pointerDown(465.0, 95.0, tol) // 5 px right of and below the right circle's center
+        e.pointerMove(425.0, 195.0)
+        assertTrue(e.pointerUp())
+        val c = e.circles!!
+        assertEquals(420.0, c.right.xPx, 1e-9)
+        assertEquals(190.0, c.right.yPx, 1e-9)
+        assertEquals(180.0, c.left.xPx, 1e-9) // mirror
+        assertEquals(190.0, c.left.yPx, 1e-9)
+    }
+
+    @Test
+    fun draggingTheLeftCircleMovesBothToo() {
+        val e = make().editor
+        e.pointerDown(140.0, 90.0, tol)
+        e.pointerMove(200.0, 150.0)
+        e.pointerUp()
+        val c = e.circles!!
+        assertEquals(200.0, c.left.xPx, 1e-9)
+        assertEquals(400.0, c.right.xPx, 1e-9)
+        assertEquals(150.0, c.left.yPx, 1e-9)
+    }
+
+    @Test
+    fun draggingOneCircleAcrossTheCenterLineSwapsTheSidesStillSymmetrical() {
+        val e = make().editor
+        e.pointerDown(460.0, 90.0, tol)
+        e.pointerMove(150.0, 90.0) // over to the left half
+        e.pointerUp()
+        val c = e.circles!!
+        assertEquals(150.0, c.left.xPx, 1e-9)
+        assertEquals(450.0, c.right.xPx, 1e-9)
+    }
+
+    @Test
+    fun keepsTheCirclesInsideTheFrame() {
+        val m = make(PatternBox(400.0, 100.0, 600.0, 300.0)) // center line 500
+        m.editor.grabRightCenter()
+        m.editor.pointerMove(9999.0, 9999.0)
+        m.editor.pointerUp()
+        assertEquals(
+            w,
+            m.editor.circles!!
+                .right.xPx,
+            1e-9,
+        ) // frame edge 640
+        assertEquals(
+            h,
+            m.editor.circles!!
+                .right.yPx,
+            1e-9,
+        )
+        m.current = null
+        assertNull(m.editor.circles)
+    }
+
+    @Test
+    fun grabsNothingOnEmptySpace() {
+        val e = make().editor
+        e.pointerDown(300.0, 300.0, tol)
+        assertFalse(e.dragging)
+        assertNull(e.hover(300.0, 300.0, tol))
+        assertEquals(Side.RIGHT, e.hover(460.0, 90.0, tol))
+        assertEquals(Side.LEFT, e.hover(140.0, 90.0, tol))
+    }
+
+    @Test
+    fun cancelPutsTheTargetBackAndAGrabThatDidNotMoveIsNoChange() {
+        val e = make().editor
+        val before = e.circles
+        e.pointerDown(460.0, 90.0, tol)
+        e.pointerMove(400.0, 200.0)
+        e.cancel()
+        assertEquals(before, e.circles)
+        e.pointerDown(460.0, 90.0, tol)
+        e.pointerMove(460.0, 90.0)
+        assertFalse(e.pointerUp())
+    }
+
+    @Test
+    fun aFrameChangeEndsADrag() {
+        val e = make().editor
+        e.pointerDown(460.0, 90.0, tol)
+        e.setFrame(1280.0, 960.0)
+        assertFalse(e.dragging)
+    }
+
+    @Test
+    fun theRadiusSliderSetsTheRadiusForBothCirclesWithinItsRange() {
+        val e = make().editor
+        e.setRadiusFrac(0.2)
+        assertEquals(80.0, e.circles!!.left.radiusPx, 1e-9)
+        assertEquals(80.0, e.circles!!.right.radiusPx, 1e-9)
+        e.setRadiusFrac(5.0)
+        assertEquals(MAX_RADIUS_FRAC, e.target!!.radiusFrac, 0.0)
+        e.setRadiusFrac(0.0)
+        assertEquals(MIN_RADIUS_FRAC, e.target!!.radiusFrac, 0.0)
+        e.setRadiusFrac(Double.NaN)
+        assertEquals(MIN_RADIUS_FRAC, e.target!!.radiusFrac, 0.0)
+    }
+
+    @Test
+    fun draggingKeepsTheRadiusResetGoesBackToTheCornersAndKeepsTheRadius() {
+        val e = make().editor
+        e.setRadiusFrac(0.15)
+        e.grabRightCenter()
+        e.pointerMove(350.0, 300.0)
+        e.pointerUp()
+        assertEquals(60.0, e.circles!!.right.radiusPx, 1e-9)
+        e.reset()
+        assertEquals(60.0, e.circles!!.right.radiusPx, 1e-9)
+        assertEquals(440.0, e.circles!!.right.xPx, 1e-9) // 500 - 60
+        assertEquals(110.0, e.circles!!.right.yPx, 1e-9) // 50 + 60
+    }
+
+    @Test
+    fun keepsARadiusSetBeforeThereIsABoxAndMidDrag() {
+        val m = make(null)
+        m.editor.setRadiusFrac(0.2)
+        assertEquals(0.2, m.editor.radiusFrac, 0.0)
+        m.current = box
+        assertEquals(
+            80.0,
+            m.editor.circles!!
+                .right.radiusPx,
+            1e-9,
+        )
+        m.editor.grabRightCenter()
+        m.editor.pointerMove(400.0, 150.0)
+        m.editor.setRadiusFrac(0.05) // the slider, by keyboard, during the drag
+        m.editor.pointerMove(390.0, 160.0)
+        assertEquals(
+            20.0,
+            m.editor.circles!!
+                .right.radiusPx,
+            1e-9,
+        )
+        m.editor.cancel()
+        assertEquals(
+            20.0,
+            m.editor.circles!!
+                .right.radiusPx,
+            1e-9,
+        ) // cancel keeps the new radius
+    }
+
+    @Test
+    fun draggingTheEdgeOfACircleResizesBothAboutTheGrabbedCenterAndDoesNotMoveThem() {
+        val e = make().editor
+        val c = e.circles!!.right
+        assertTrue(e.onEdge(c.xPx + c.radiusPx - 2, c.yPx, tol))
+        assertFalse(e.onEdge(c.xPx, c.yPx, tol)) // the body moves
+        e.pointerDown(c.xPx + c.radiusPx - 2, c.yPx, tol)
+        e.pointerMove(c.xPx + 60, c.yPx + 80) // 100 px from the center: a quarter of the box
+        assertEquals(0.25, e.radiusFrac, 1e-9)
+        assertEquals(c.xPx, e.circles!!.right.xPx, 1e-9)
+        assertEquals(c.yPx, e.circles!!.right.yPx, 1e-9)
+        assertEquals(100.0, e.circles!!.left.radiusPx, 1e-9)
+        assertTrue(e.pointerUp())
+    }
+
+    @Test
+    fun aResizeIsKeptInTheSliderRangeAndEscapePutsTheOldRadiusBack() {
+        val e = make().editor
+        val c = e.circles!!.right
+        val old = e.radiusFrac
+        e.pointerDown(c.xPx + c.radiusPx, c.yPx, tol)
+        e.pointerMove(c.xPx + 5000, c.yPx)
+        assertEquals(0.25, e.radiusFrac, 0.0)
+        e.pointerMove(c.xPx, c.yPx)
+        assertEquals(0.02, e.radiusFrac, 0.0)
+        e.cancel()
+        assertEquals(old, e.radiusFrac, 0.0)
+    }
+
+    @Test
+    fun aTinyCircleStillHasABodyToGrab() {
+        val e = make().editor
+        e.setRadiusFrac(0.02) // 8 px
+        val c = e.circles!!.right
+        assertFalse(e.onEdge(c.xPx, c.yPx, 10.0))
+    }
+
+    @Test
+    fun placeIsNullUntilTheTargetIsMadeOrMovedAndSurvivesLosingTheBox() {
+        val m = make()
+        assertNull(m.editor.place)
+        m.editor.setTarget(Place(0.4, 0.3))
+        m.current = null
+        assertEquals(Place(0.4, 0.3), m.editor.place)
+    }
+
+    @Test
+    fun setTargetPlacesTheTargetAndKeepsTheSliderRadius() {
+        val e = make().editor
+        e.setRadiusFrac(0.15)
+        e.setTarget(Place(0.5, 0.2))
+        assertEquals(Target(0.5, 0.2, 0.15), e.target)
+        e.setTarget(Place(Double.NaN, 0.0))
+        assertEquals(0.5, e.target!!.xFrac, 0.0) // a bad place is ignored
+    }
+
+    // Shift-drag
+
+    @Test
+    fun movesBothCirclesTogetherByMovingTheBoxFromAnywhere() {
+        val m = make(movable = true)
+        val before = m.editor.circles!!
+        m.editor.pointerDown(10.0, 10.0, tol, true) // empty space, nowhere near a circle
+        m.editor.pointerMove(40.0, 30.0)
+        assertTrue(m.editor.pointerUp())
+        val after = m.editor.circles!!
+        assertEquals(PatternBox(130.0, 70.0, 530.0, 470.0), m.current)
+        assertEquals(before.left.xPx + 30, after.left.xPx, 1e-9)
+        assertEquals(before.right.xPx + 30, after.right.xPx, 1e-9)
+        assertEquals(before.left.yPx + 20, after.left.yPx, 1e-9)
+        assertEquals(before.right.xPx - before.left.xPx, after.right.xPx - after.left.xPx, 1e-9)
+        assertEquals(before.left.radiusPx, after.left.radiusPx, 1e-9)
+    }
+
+    @Test
+    fun keepsTheBoxAndSoTheCirclesInsideTheFrame() {
+        val m = make(movable = true)
+        m.editor.pointerDown(300.0, 200.0, tol, true)
+        m.editor.pointerMove(300.0 + 5000, 200.0 - 5000)
+        assertEquals(PatternBox(w - 400, 0.0, w, 400.0), m.current)
+        m.editor.pointerMove(300.0 - 5000, 200.0 + 5000)
+        assertEquals(PatternBox(0.0, h - 400, 400.0, h), m.current)
+    }
+
+    @Test
+    fun putsTheBoxBackOnCancelAndDoesNothingWithoutAWayToMoveIt() {
+        val m = make(movable = true)
+        m.editor.pointerDown(300.0, 200.0, tol, true)
+        m.editor.pointerMove(350.0, 220.0)
+        m.editor.cancel()
+        assertEquals(box, m.current)
+        assertFalse(m.editor.dragging)
+        val plain = make().editor
+        plain.pointerDown(300.0, 200.0, tol, true)
+        assertFalse(plain.dragging)
+    }
+
+    @Test
+    fun shiftMovesBothCirclesAndSaysHowFarTheyWentWhenTheFrameStopsThem() {
+        val m = make(movable = true)
+        assertEquals(Shifted(30.0, 20.0), m.editor.shift(30.0, 20.0))
+        assertEquals(PatternBox(130.0, 70.0, 530.0, 470.0), m.current)
+        assertEquals(Shifted(w - 530, 0.0), m.editor.shift(5000.0, 0.0))
+        assertNull(make().editor.shift(1.0, 1.0))
+    }
+
+    @Test
+    fun shiftMovesTheTargetWithinABoxTheFrameStopsUpToTheCircleCenters() {
+        val m = make(PatternBox(100.0, 0.0, 500.0, 400.0), movable = true) // touching the top
+        m.editor.setTarget(Place(0.5, 0.25)) // centers at y = 100
+        assertEquals(Shifted(0.0, -60.0), m.editor.shift(0.0, -60.0))
+        assertEquals(0.0, m.current!!.y1, 0.0)
+        assertEquals(
+            40.0,
+            m.editor.circles!!
+                .right.yPx,
+            1e-9,
+        )
+        assertEquals(-40.0, m.editor.shift(0.0, -500.0)!!.dyPx, 1e-9) // stops at the frame edge
+        assertEquals(
+            0.0,
+            m.editor.circles!!
+                .right.yPx,
+            1e-9,
+        )
+        // A center already outside the frame is not pulled back by a shift the other way.
+        m.editor.setTarget(Place(0.5, -0.25))
+        assertEquals(0.0, m.editor.shift(0.0, -10.0)!!.dyPx, 1e-9)
+        assertEquals(
+            -100.0,
+            m.editor.circles!!
+                .right.yPx,
+            1e-9,
+        )
+    }
+
+    @Test
+    fun aShiftPressWithoutMovementReportsNoChange() {
+        val e = make(movable = true).editor
+        e.pointerDown(300.0, 200.0, tol, true)
+        assertFalse(e.pointerUp())
+    }
+}
