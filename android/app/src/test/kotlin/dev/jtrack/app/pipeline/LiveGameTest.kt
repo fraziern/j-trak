@@ -83,6 +83,32 @@ class LiveGameTest {
     }
 
     @Test
+    fun resettingTheAppClearsTheSetupAndSavesIt() {
+        game.applySettings(defaultSettings.copy(mirror = false, ballCount = 5, drillSec = 0, radiusFrac = 0.2))
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS)
+        assertNotNull(game.snapshot().targets)
+        var saves = 0
+        game.onSetupChanged = { saves++ }
+        game.resetApp()
+        val view = game.snapshot()
+        assertNull(view.targets)
+        assertTrue(view.practice)
+        assertEquals(EditMode.OFF, view.editMode)
+        assertEquals(GameOptions(), view.options)
+        assertEquals(defaultSettings, game.settings())
+        assertEquals(1, saves)
+    }
+
+    @Test
+    fun theAppIsNotResetDuringARound() {
+        startRunning()
+        game.resetApp()
+        assertEquals(RoundPhase.RUNNING, phase())
+        assertNotNull(game.snapshot().targets)
+    }
+
+    @Test
     fun noRoundStartsWithoutACamera() {
         frameAt(0.0)
         game.setEditMode(EditMode.TARGETS)

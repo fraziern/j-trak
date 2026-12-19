@@ -357,6 +357,13 @@ class TargetEditor(
         drag = null
     }
 
+    /** Forgets the target and its radius, as if none was ever made (the app's reset; the web has no such button). */
+    fun clear() {
+        targetValue = null
+        radiusFrac = DEFAULT_RADIUS_FRAC
+        drag = null
+    }
+
     private companion object {
         const val SHIFT_EPS = 1e-6
     }

@@ -691,6 +691,24 @@ class LiveGame(
         }
     }
 
+    /** Back to how the app starts when new: no targets, the default settings, Practice on. Saved, unless a round is on. */
+    fun resetApp() {
+        synchronized(lock) {
+            if (flow.phase != RoundPhase.IDLE) return
+            cancelDrags()
+            editMode = EditMode.OFF
+            boxEditor.clear()
+            targetEditor.clear()
+            marks.clear()
+            feedback.clear()
+            practice = true
+            practiceChosen = false
+            applySettings(defaultSettings)
+            say(null)
+            onSetupChanged?.invoke()
+        }
+    }
+
     private fun say(text: String?) {
         message = text
         messageUntilSec = frameSec + MESSAGE_SEC

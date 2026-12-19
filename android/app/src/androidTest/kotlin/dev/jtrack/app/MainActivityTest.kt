@@ -131,6 +131,16 @@ class MainActivityTest {
     }
 
     @Test
+    fun resettingTheAppBringsTheTutorialBack() {
+        launchWithTargets()
+        openSettings()
+        compose.onNodeWithText("Reset app").performScrollTo().performClick()
+        compose.onNodeWithText("Reset").performClick()
+        waitFor(hasText("Step 1 of 4"))
+        compose.waitUntil(TIMEOUT_MS) { runBlocking { store.load() } == defaultSettings }
+    }
+
+    @Test
     fun everyControlIsBigEnoughToTouch() {
         launch()
         assertTouchSizes() // the rail and the wizard

@@ -35,15 +35,20 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -259,6 +264,13 @@ fun LiveScreen(
             ?.textSize
             ?.scale ?: 1f
 
+    // After a reset the tutorial starts again, once the screen's copy of the game has lost its targets too.
+    var resetting by remember { mutableStateOf(false) }
+    if (resetting && shown != null && shown.targets == null) {
+        resetting = false
+        propped = false
+        wizardOn = true
+    }
     val tutorialStep =
         shown
             ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE && it.editMode == EditMode.OFF }
@@ -348,7 +360,13 @@ fun LiveScreen(
                 }
         }
         practiceBounds?.let { if (tutorialStep == WizardStep.THROW) PracticePointer(it, posture.layout == Layout.TABLETOP) }
-        shown?.let { if (sheetOpen) SettingsSheet(pipeline.game, it) { sheetOpen = false } }
+        val resetApp = {
+            pipeline.game.resetApp()
+            pipeline.refreshView() // also with the camera stopped
+            resetting = true
+            sheetOpen = false
+        }
+        shown?.let { if (sheetOpen) SettingsSheet(pipeline.game, it, resetApp) { sheetOpen = false } }
     }
 }
 
@@ -779,10 +797,13 @@ internal val ROW_MIN = 56.dp
 private fun SettingsSheet(
     game: LiveGame,
     g: GameView,
+    resetApp: () -> Unit,
     close: () -> Unit,
 ) {
     val o = g.options
     val idle = g.round.phase == RoundPhase.IDLE
+    var confirmReset by remember { mutableStateOf(false) }
+    if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
     ModalBottomSheet(onDismissRequest = close) {
         Column(
             Modifier.padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
@@ -824,10 +845,34 @@ private fun SettingsSheet(
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
             SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
+            OutlinedButton(
+                onClick = { confirmReset = true },
+                enabled = idle,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+            ) { Text("Reset app") }
             Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) { Text("Close") }
             Box(Modifier.size(GAP))
         }
     }
+}
+
+@Composable
+private fun ConfirmReset(
+    reset: () -> Unit,
+    cancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text("Reset the app?") },
+        text = { Text("Your targets and settings are cleared and the tutorial starts again. Saved round logs are kept.") },
+        confirmButton = {
+            TextButton(onClick = reset, modifier = Modifier.heightIn(min = TOUCH_MIN)) {
+                Text("Reset", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = cancel, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Cancel") } },
+    )
 }
 
 @Composable

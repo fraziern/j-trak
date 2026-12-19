@@ -96,12 +96,12 @@ Note anything that is cut off, too small, or on the wrong half.
 
 ## N6 slice 3: setup wizard and gestures (built, not yet tested)
 
-Clear the app's data first (or tap Reset targets and kill the app) so there is no saved setup.
+Tap **Reset app** at the bottom of the settings menu and confirm, so there is no saved setup. [ ] It asks first, and the tutorial starts again at step 1.
 
-1. **Wizard.** Open the app. [ ] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 4" and "Prop the phone and step back" (and says it aloud). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [ ] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [ ] After 4 throws it changes to "Now set the targets"; tap **Suggest targets**. [ ] Then "Ready. Press start" with a Start button. Tap it.
+1. **Wizard.** Open the app. [ ] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 4" and "Prop up the phone" (and says it aloud; only step 4 tells you to step back). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [ ] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [ ] After 4 throws it changes to "Now set the targets"; tap **Suggest targets**. [ ] Then "Ready. Press start" with a Start button. Tap it.
 2. **Countdown.** [ ] It counts 5, 4, 3, 2, 1 aloud with ticks, then a rising two-note sound and "Go". Round over: [ ] a falling two-note sound and "Time".
 3. **Settings.** In the menu, set Countdown to 3 s: [ ] the next countdown is 3 s. Turn Spoken cues off: [ ] silence apart from sounds.
-4. **Skip.** Reopen the wizard by clearing data; tap **Skip tutorial**. [ ] The card goes away and the rail works as before.
+4. **Skip.** Bring the tutorial back with Reset app; tap **Skip tutorial**. [ ] The card goes away and the rail works as before.
 5. **Long press.** With targets set, hold one finger still on the picture for about a second. [ ] The targets go back to the default place and a message says so. [ ] Dragging a circle does not reset it. [ ] Holding during a round does nothing.
 6. **Double tap.** In the menu turn on Double tap starts a round. Double tap the picture. [ ] The countdown starts. With the switch off: [ ] a double tap does nothing, and a single tap never starts a round.
 7. **Saved.** Close and reopen. [ ] With saved targets the wizard may flash for a moment; note how it looks.

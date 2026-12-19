@@ -8,10 +8,10 @@ enum class WizardStep(
     /** The smaller line under it. */
     val detail: String,
 ) {
-    PROP("Prop the phone and step back", "Stand where the camera sees your whole pattern."),
+    PROP("Prop up the phone", "Aim the camera at where you will juggle. Stay within reach for now."),
     THROW("Throw a few times", "Nothing is scored yet. Each throw leaves a dot at its peak."),
     SUGGEST("Now set the targets", "They go where your throws peaked."),
-    START("Ready. Press start", "Hit the circles with the top of each throw."),
+    START("Ready. Press start", "Then step back: the countdown gives you time."),
 }
 
 /**
