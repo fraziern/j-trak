@@ -49,6 +49,16 @@ Prerequisites as above, plus `android/local.properties` (see [../docs/android.md
 **Planned.**
 
 - **Sideload:** `adb install -r app-release.apk`, or share the APK file and allow "install unknown apps" on the phone.
+- **Developer verification.** Google is bringing in a rule that apps on certified Android phones come from registered developers. It started on September 30, 2026 in Brazil, Indonesia, Singapore and Thailand and goes global in 2027 ([guide](https://developer.android.com/developer-verification/guides), [FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-19). Installs with `adb` are exempt. The choices:
+
+  |               | Limited distribution account                   | Full distribution account |
+  | ------------- | ---------------------------------------------- | ------------------------- |
+  | Reach         | up to 50 devices, each accepting an invitation | any number, any channel   |
+  | Government ID | no                                             | yes                       |
+  | Fee           | none                                           | $25                       |
+
+  A limited account can be moved to a full one, not back. Google's pages do not say whether the registered application ID and signing key move with it: ask before registering, and keep the same key in any case. For Google Play, use a Play Console account, which also covers apps distributed outside Play. Someone who builds and signs the app from source has their own key, so their build is not covered by our registration.
+
 - **A store:** undecided (SPEC section 10). A store listing would also need a privacy policy; the answer there is short, because the app has no network permission.
 
 ## 5. Hosting requirements

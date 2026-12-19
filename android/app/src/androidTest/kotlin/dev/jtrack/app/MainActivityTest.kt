@@ -5,12 +5,14 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,7 @@ import dev.jtrack.core.game.Settings
 import dev.jtrack.core.game.defaultSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -74,8 +77,27 @@ class MainActivityTest {
     fun theFirstLaunchShowsTheSetupWizardUntilSkipped() {
         launch()
         waitFor(hasText("Step 1 of 4"))
-        compose.onNodeWithText("Skip").performClick()
+        compose.onNodeWithText("Skip tutorial").performClick()
         waitUntilGone(hasText("Step 1 of 4"))
+    }
+
+    @Test
+    fun theSecondTutorialStepPointsAtPractice() {
+        launch()
+        waitFor(hasText("Ready"))
+        compose.onNodeWithText("Ready").performClick()
+        waitFor(hasText("Step 2 of 4"))
+        waitFor(hasText("Practice mode is on"))
+    }
+
+    @Test
+    fun theWholeRailFitsOnTheScreen() {
+        launch()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        for (name in listOf("Start", "Practice", "Suggest targets", "Edit targets", "Reset targets", "Settings")) {
+            val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
+            assertTrue("$name is cut off: $button on $screen", button.top >= screen.top && button.bottom <= screen.bottom)
+        }
     }
 
     @Test

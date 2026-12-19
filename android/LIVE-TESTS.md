@@ -12,7 +12,7 @@ Each step in `android/SPEC.md` that needs a live test adds a section below when 
 
 Commits `54781e5` to `8e9e57b`. The right edge of the screen has an icon rail: pin (Practice), star (Suggest targets), pencil (Edit targets), circular arrow (Reset targets).
 
-1. **Start state.** Open the app and tap Skip on the setup card. [ ] The pin is purple (Practice starts on). [ ] No target circles are drawn.
+1. **Start state.** Open the app and tap Skip tutorial. [ ] The pin is purple (Practice starts on). [ ] No target circles are drawn.
 2. **Practice marks.** Juggle for 20 to 30 seconds. [ ] A white dot fades in at the top of each throw. [ ] The score stays 0.
 3. **Suggest targets.** Tap the star. [ ] A message says how many throws it used. [ ] Two circles appear at your throw peaks, big enough to touch in the middle.
 4. **Edit.** Tap the pencil. [ ] It turns purple (same pencil icon). [ ] Drag one circle: it moves and its mirror follows. [ ] Drag from a circle's edge: it resizes. [ ] Drag on the video between or outside the circles: both circles move together.
@@ -68,7 +68,7 @@ The rail now ends with a menu (three bars) button. Start is larger than the othe
 ## N6 slice 2: foldable layouts (built, not yet tested)
 
 1. **Inner screen.** Open the Fold fully. [ ] The picture is on the left, a panel on the right with the clock or "Practice"/"Ready", points, hits and streak, and the rail buttons beside it. [ ] Touch editing of the circles still lines up with the picture (drag a circle: it follows your finger).
-2. **Cover screen.** Close the phone and use the cover display. [ ] The picture fills the screen with the rail on its right edge, no side panel. [ ] Every rail button is reachable (scroll the rail if needed).
+2. **Cover screen.** Close the phone and use the cover display. [ ] The picture fills the screen with the rail on its right edge, no side panel. [ ] The buttons stand in two columns and none is cut off.
 3. **Tabletop.** Open the phone halfway and stand it on a table (hinge horizontal). [ ] The picture fills the top half, stats and a row of buttons the bottom half. [ ] The camera is on the half you want (note which one the front camera sits on).
 4. **Practice across a fold.** Start Practice and juggle, then fold and unfold twice. [ ] Marks keep appearing, no restart, the circles stay.
 5. **Round across a fold.** Start a 1-minute round, change posture once. [ ] The clock, score and round carry on; the summary still shows at the end.
@@ -98,10 +98,10 @@ Note anything that is cut off, too small, or on the wrong half.
 
 Clear the app's data first (or tap Reset targets and kill the app) so there is no saved setup.
 
-1. **Wizard.** Open the app. [ ] A card at the bottom says "Step 1 of 4: Prop the phone and step back" (and says it aloud). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times (0 of 4)", counting up as you juggle. [ ] After 4 throws it changes to "Now set the targets"; tap **Suggest targets**. [ ] Then "Ready. Press start" with a Start button. Tap it.
+1. **Wizard.** Open the app. [ ] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 4" and "Prop the phone and step back" (and says it aloud). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [ ] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [ ] After 4 throws it changes to "Now set the targets"; tap **Suggest targets**. [ ] Then "Ready. Press start" with a Start button. Tap it.
 2. **Countdown.** [ ] It counts 5, 4, 3, 2, 1 aloud with ticks, then a rising two-note sound and "Go". Round over: [ ] a falling two-note sound and "Time".
 3. **Settings.** In the menu, set Countdown to 3 s: [ ] the next countdown is 3 s. Turn Spoken cues off: [ ] silence apart from sounds.
-4. **Skip.** Reopen the wizard by clearing data; tap **Skip**. [ ] The card goes away and the rail works as before.
+4. **Skip.** Reopen the wizard by clearing data; tap **Skip tutorial**. [ ] The card goes away and the rail works as before.
 5. **Long press.** With targets set, hold one finger still on the picture for about a second. [ ] The targets go back to the default place and a message says so. [ ] Dragging a circle does not reset it. [ ] Holding during a round does nothing.
 6. **Double tap.** In the menu turn on Double tap starts a round. Double tap the picture. [ ] The countdown starts. With the switch off: [ ] a double tap does nothing, and a single tap never starts a round.
 7. **Saved.** Close and reopen. [ ] With saved targets the wizard may flash for a moment; note how it looks.

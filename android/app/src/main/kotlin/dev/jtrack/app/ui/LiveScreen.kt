@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,9 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -95,7 +97,6 @@ import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.FLASH_SEC
-import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.MISS_MARKER_SEC
 import dev.jtrack.core.game.POPUP_SEC
 import dev.jtrack.core.game.RoundPhase
@@ -258,6 +259,12 @@ fun LiveScreen(
             ?.textSize
             ?.scale ?: 1f
 
+    val tutorialStep =
+        shown
+            ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE && it.editMode == EditMode.OFF }
+            ?.let { wizardStep(it.targets != null, propped && it.practice, it.practiceThrows) }
+    var practiceBounds by remember { mutableStateOf<Rect?>(null) } // where the tutorial points, in root pixels
+
     /** The picture with what is drawn over it; [railClear] keeps the round clock out from under a rail on the picture. */
     @Composable
     fun Picture(
@@ -273,13 +280,16 @@ fun LiveScreen(
                     pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
                 }
                 RoundOverlay(done, it, savedRound, textScale, railClear, Modifier.fillMaxSize())
-                it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(12.dp)) }
-                if (wizardOn == true && it.round.phase == RoundPhase.IDLE && it.editMode == EditMode.OFF) {
-                    SetupWizard(
+                it.message?.let { m ->
+                    val top = if (hud.warning != null || hud.error != null) 52.dp else 12.dp // clear of the warning's line
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp))
+                }
+                tutorialStep?.let { step ->
+                    Tutorial(
                         pipeline.game,
-                        it,
+                        step,
+                        it.practiceThrows,
                         textScale,
-                        propped,
                         { propped = true },
                         { wizardOn = false },
                         Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp + railClear, bottom = 12.dp),
@@ -295,9 +305,15 @@ fun LiveScreen(
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
         when (posture.layout) {
             Layout.COVER ->
-                Box(Modifier.fillMaxSize()) {
-                    Picture(Modifier.fillMaxSize(), START_SIZE + RAIL_MARGIN * 2)
-                    shown?.let { Controls(pipeline.game, it, openMenu, false, Modifier.align(Alignment.CenterEnd).padding(RAIL_MARGIN)) }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val fits = maxHeight >= RAIL_COLUMN_HEIGHT + RAIL_MARGIN * 2
+                    val rail = if (fits) Rail.COLUMN else Rail.TWO_COLUMNS
+                    val railWidth = if (fits) START_SIZE else TOUCH_MIN * 2 + GAP
+                    Picture(Modifier.fillMaxSize(), railWidth + RAIL_MARGIN * 2)
+                    shown?.let {
+                        val place = Modifier.align(Alignment.CenterEnd).padding(RAIL_MARGIN)
+                        Controls(pipeline.game, it, openMenu, rail, { b -> practiceBounds = b }, place)
+                    }
                 }
             Layout.INNER ->
                 Row(Modifier.fillMaxSize()) {
@@ -308,7 +324,7 @@ fun LiveScreen(
                             horizontalArrangement = Arrangement.spacedBy(GAP),
                         ) {
                             StatsPanel(it, textScale, Modifier.weight(1f))
-                            Controls(pipeline.game, it, openMenu, false, Modifier)
+                            Controls(pipeline.game, it, openMenu, Rail.COLUMN, { b -> practiceBounds = b }, Modifier)
                         }
                     }
                 }
@@ -326,11 +342,12 @@ fun LiveScreen(
                     shown?.let {
                         Row(Modifier.weight(1f).fillMaxWidth().padding(RAIL_MARGIN), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                             StatsPanel(it, textScale, Modifier.weight(1f))
-                            Controls(pipeline.game, it, openMenu, true, Modifier)
+                            Controls(pipeline.game, it, openMenu, Rail.ROW, { b -> practiceBounds = b }, Modifier)
                         }
                     }
                 }
         }
+        practiceBounds?.let { if (tutorialStep == WizardStep.THROW) PracticePointer(it, posture.layout == Layout.TABLETOP) }
         shown?.let { if (sheetOpen) SettingsSheet(pipeline.game, it) { sheetOpen = false } }
     }
 }
@@ -506,50 +523,76 @@ private fun VideoCanvas(
     }
 }
 
+/** How the rail's buttons are laid out. */
+private enum class Rail { COLUMN, TWO_COLUMNS, ROW }
+
 /**
  * The controls as an icon rail on the right edge. Idle: start, the round length, practice, suggest targets, edit
- * targets, reset. During a round only Stop.
+ * targets, reset. During a round only Stop. [onPracticePlaced] gets the Practice button's place, for the tutorial.
  */
 @Composable
 private fun Controls(
     game: LiveGame,
     g: GameView,
     openMenu: () -> Unit,
-    horizontal: Boolean,
+    rail: Rail,
+    onPracticePlaced: (Rect) -> Unit,
     modifier: Modifier,
 ) {
-    val buttons: @Composable () -> Unit = {
+    val start: @Composable () -> Unit = {
         when (g.round.phase) {
             RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop", size = START_SIZE) { game.stopRound() }
             RoundPhase.ENDING, RoundPhase.OVER -> Unit
-            RoundPhase.IDLE -> {
-                RailButton(Icons.Default.PlayArrow, "Start", size = START_SIZE) { game.startRound() }
-                RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") {
-                    game.cycleDrill()
-                }
-                RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
-                RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
-                val editing = g.editMode != EditMode.OFF
-                RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
-                    game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
-                }
-                RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() }
-                RailButton(Icons.Default.Menu, "Settings") { openMenu() }
-            }
+            RoundPhase.IDLE -> RailButton(Icons.Default.PlayArrow, "Start", size = START_SIZE) { game.startRound() }
         }
     }
-    if (horizontal) {
+    val length: @Composable () -> Unit = {
+        RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") { game.cycleDrill() }
+    }
+    val practice: @Composable () -> Unit = {
+        Box(Modifier.onGloballyPositioned { onPracticePlaced(it.boundsInRoot()) }) {
+            RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
+        }
+    }
+    val suggest: @Composable () -> Unit = {
+        RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
+    }
+    val edit: @Composable () -> Unit = {
+        val editing = g.editMode != EditMode.OFF
+        RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
+            game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
+        }
+    }
+    val reset: @Composable () -> Unit = { RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() } }
+    val settings: @Composable () -> Unit = { RailButton(Icons.Default.Menu, "Settings") { openMenu() } }
+
+    val idle = g.round.phase == RoundPhase.IDLE
+    val singles = listOf(start) + if (idle) listOf(length, practice, suggest, edit, reset, settings) else emptyList()
+    val gap = Arrangement.spacedBy(GAP)
+    if (rail == Rail.ROW) {
         Row(
             modifier.systemGestureExclusion().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(GAP),
+            horizontalArrangement = gap,
             verticalAlignment = Alignment.CenterVertically,
-        ) { buttons() }
-    } else {
-        Column(
-            modifier.systemGestureExclusion().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(GAP),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) { buttons() }
+        ) { singles.forEach { it() } }
+        return
+    }
+    Column(
+        modifier.systemGestureExclusion().verticalScroll(rememberScrollState()),
+        verticalArrangement = gap,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (rail == Rail.TWO_COLUMNS && idle) {
+            start()
+            for ((left, right) in listOf(practice to suggest, edit to reset, length to settings)) {
+                Row(horizontalArrangement = gap) {
+                    left()
+                    right()
+                }
+            }
+        } else {
+            singles.forEach { it() }
+        }
     }
 }
 
@@ -628,7 +671,7 @@ private fun RoundSummary(
     modifier: Modifier,
 ) {
     Column(
-        modifier.background(Color(0xDD000000)).padding(24.dp).verticalScroll(rememberScrollState()),
+        modifier.translucentCard().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -638,7 +681,7 @@ private fun RoundSummary(
         val accuracy = s.accuracy?.let { String.format(Locale.US, " (%.0f%%)", it * PERCENT) }.orEmpty()
         Text("${s.hits} hits of ${s.scored} throws$accuracy", color = Color.White, fontSize = 18.sp * textScale)
         Text("Best streak ${s.bestStreak}, ${formatClock(r.durationSec)} long", color = Color.White, fontSize = 18.sp * textScale)
-        Text(savedRound ?: "Saving the log...", color = Color.LightGray, fontSize = 13.sp)
+        Text(savedRound ?: "Saving the log...", color = Color.White, fontSize = 13.sp)
         Button(onClick = done, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
     }
 }
@@ -716,66 +759,19 @@ private fun Hud(
     }
 }
 
-/** One step at a time for a propped phone: big text, one big button, spoken when spoken cues are on. */
-@Composable
-private fun SetupWizard(
-    game: LiveGame,
-    g: GameView,
-    textScale: Float,
-    propped: Boolean,
-    onPropped: () -> Unit,
-    skip: () -> Unit,
-    modifier: Modifier,
-) {
-    val step = wizardStep(g.targets != null, propped && g.practice, g.practiceThrows)
-    LaunchedEffect(step) { game.speak(step.say) }
-    val number = step.ordinal + 1
-    Column(
-        modifier.background(Color(0xCC000000)).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(GAP),
-    ) {
-        Text("Step $number of 4", color = Color.LightGray, fontSize = 14.sp * textScale)
-        val line =
-            when (step) {
-                WizardStep.THROW -> "${step.say} (${g.practiceThrows} of $MIN_MARKS_FOR_SUGGESTION)"
-                else -> step.say
-            }
-        Text(line, color = Color.White, fontSize = 24.sp * textScale, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-            when (step) {
-                WizardStep.PROP ->
-                    WizardButton("Ready") {
-                        onPropped()
-                        game.setPractice(true)
-                    }
-                WizardStep.THROW -> Unit
-                WizardStep.SUGGEST -> WizardButton("Suggest targets") { game.suggestTargets() }
-                WizardStep.START -> WizardButton("Start") { game.startRound() }
-            }
-            TextButton(onClick = skip, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Skip", color = Color.LightGray) }
-        }
-    }
-}
-
-@Composable
-private fun WizardButton(
-    text: String,
-    onClick: () -> Unit,
-) {
-    Button(onClick = onClick, modifier = Modifier.heightIn(min = ROW_MIN)) { Text(text, fontSize = 20.sp) }
-}
-
-private val TOUCH_MIN = 48.dp
+internal val TOUCH_MIN = 48.dp
 private val START_SIZE = 72.dp
 private const val LONG_PRESS_MS = 800L
 private const val TAP_MS = 250L
 private const val DOUBLE_TAP_MS = 350L
 private const val NS_PER_MS = 1_000_000L
-private val GAP = 8.dp
+internal val GAP = 8.dp
 private val RAIL_MARGIN = 12.dp
+
+/** Start and the six other buttons in one column; a screen too short for it gets two columns. */
+private val RAIL_COLUMN_HEIGHT = START_SIZE + (TOUCH_MIN + GAP) * 6
 private val SIDE_PANEL_WIDTH = 300.dp
-private val ROW_MIN = 56.dp
+internal val ROW_MIN = 56.dp
 
 /** The settings sheet: round length, ball count, auto-correct, trails, mirror, text size, haptics and the tracker details. */
 @OptIn(ExperimentalMaterial3Api::class)

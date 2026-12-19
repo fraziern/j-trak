@@ -5,11 +5,13 @@ import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 /** The steps of the setup wizard, one tap each. */
 enum class WizardStep(
     val say: String,
+    /** The smaller line under it. */
+    val detail: String,
 ) {
-    PROP("Prop the phone and step back"),
-    THROW("Throw a few times"),
-    SUGGEST("Now set the targets"),
-    START("Ready. Press start"),
+    PROP("Prop the phone and step back", "Stand where the camera sees your whole pattern."),
+    THROW("Throw a few times", "Nothing is scored yet. Each throw leaves a dot at its peak."),
+    SUGGEST("Now set the targets", "They go where your throws peaked."),
+    START("Ready. Press start", "Hit the circles with the top of each throw."),
 }
 
 /**

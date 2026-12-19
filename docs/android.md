@@ -43,9 +43,10 @@ Debug builds use the Android debug key that Gradle creates; nothing to set up. R
 
 ## Instrumented tests
 
-The tests in `android/app/src/androidTest/` run on a device or emulator and cover what JVM tests cannot: both packaged models running in the native ONNX Runtime library, `core`'s regular expressions on Android's own regex engine, settings saved and loaded with DataStore, and the real app with a camera (the setup wizard, starting and stopping a round, leaving the app during a round, saving a setting, every control at least 48 dp).
+The tests in `android/app/src/androidTest/` run on a device or emulator and cover what JVM tests cannot: both packaged models running in the native ONNX Runtime library, `core`'s regular expressions on Android's own regex engine, settings saved and loaded with DataStore, and the real app with a camera (the tutorial, every rail button fitting on the screen, starting and stopping a round, leaving the app during a round, saving a setting, every control at least 48 dp).
 
 - **On an emulator:** start one with a front camera (`-camera-front emulated`; API 36 is what CI uses), then run the command above. The app ships `arm64-v8a` only, so `-PjtrakEmulatorAbi=x86_64` adds the native library an x86_64 emulator needs; never use it for a build you distribute.
+- **Gradle runs them on every connected device.** With a phone plugged in, name the emulator first, or the phone loses its setup too: `ANDROID_SERIAL=emulator-5554 ./gradlew ...`.
 - **On a phone:** leave the property out, and keep the phone awake and unlocked. **The run resets the saved setup and uninstalls the app at the end**, which deletes its settings and round logs on that phone; pull any logs you want to keep first.
 - **In CI:** `.github/workflows/android-instrumented.yml` runs them on GitHub Actions for pull requests and for pushes to `main` and `experiment/mobile-app` that touch `android/`, the ball models or the sounds. A failed run keeps its reports and logcat as the artifact `android-test-reports`.
 
