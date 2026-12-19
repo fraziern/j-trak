@@ -12,12 +12,6 @@ export const ballColorNames: readonly string[] = ballClasses;
 /** The class of a ball with no color of its own: an unlit LED ball. It has no identity. */
 export const unknownBallName = 'unknown';
 
-/** The id of a named class, or undefined if the list does not have it. */
-export function ballClassId(name: string): number | undefined {
-  const id = ballColorNames.indexOf(name);
-  return id < 0 ? undefined : id;
-}
-
 /**
  * Class ids that name a ball's identity: every color but `unknown`. The tracker's class gate and
  * ID parking use them; a box of any other class never vetoes a match.

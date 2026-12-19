@@ -82,12 +82,6 @@ export class RoiClient {
     this.inFlight = null;
   }
 
-  dispose(): void {
-    this.cancel();
-    this.worker?.terminate();
-    this.worker = null;
-  }
-
   private start(): RoiWorkerLike {
     if (this.worker !== null) return this.worker;
     const worker = this.createWorker();

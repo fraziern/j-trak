@@ -14,26 +14,6 @@ import { maxSiteswapBalls, siteswapBalls } from '../game/siteswap';
 export const shownRounds = 30;
 const chart = { widthPx: 320, heightPx: 64, padPx: 4 } as const;
 
-/**
- * The points of each round as chart coordinates, oldest left. The vertical scale starts at 0 so the
- * line's height means something; with a single round it is a point in the middle.
- */
-export function sparklinePoints(
-  values: readonly number[],
-  widthPx: number = chart.widthPx,
-  heightPx: number = chart.heightPx,
-  padPx: number = chart.padPx,
-): [number, number][] {
-  if (values.length === 0) return [];
-  const top = Math.max(...values, 1);
-  const innerW = widthPx - 2 * padPx;
-  const innerH = heightPx - 2 * padPx;
-  return values.map((v, i) => [
-    padPx + (values.length === 1 ? innerW / 2 : (i / (values.length - 1)) * innerW),
-    padPx + innerH * (1 - v / top),
-  ]);
-}
-
 /** One line of a history chart: a value per round, oldest first; null where the round has none. */
 export interface ChartLine {
   label: string;

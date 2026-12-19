@@ -24,7 +24,6 @@ export interface SideCounts {
 
 /** What the big score counts (SPEC 6.4): the points, or 1 per hit. */
 export type ScoreMode = 'points' | 'hits';
-export const scoreModes: readonly ScoreMode[] = ['points', 'hits'];
 export const isScoreMode = (v: unknown): v is ScoreMode => v === 'points' || v === 'hits';
 
 /** Welford's running mean and sum of squared deviations. */
