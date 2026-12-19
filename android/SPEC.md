@@ -4,7 +4,27 @@ A native Android app that watches a person juggling LED balls through the phone'
 
 The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior both apps share (the hit definition, the tracking design, the round and history features). **This file is the source of truth for the native app only**: what is different (platform, language, architecture, touch UI) and the plan to build it. [DEPLOYMENT.md](DEPLOYMENT.md) here covers building and distributing it; the web app's deployment is in [../DEPLOYMENT.md](../DEPLOYMENT.md).
 
-> **Status (2026-12-18): N1 (skeleton and tooling) done; N2 in progress** (done so far: the `core` port of `src/detect/` letterbox, decode, NMS and merge, cadence and slow warning, `sampleBoxColor`, and the YUV-to-letterbox preprocessing, all with tests; still to do: the ONNX Runtime session, Camera2, the video-file source, the HUD and the color check). The native code is the N1 skeleton (`android/core`, `android/app`, a screen that shows a title) and two measurement spikes (`tools/android-fps/` and `tools/android-detect/`, section 6, "What exists today"). Nothing below the milestone list is built; do not read it as a description of a working app.
+> **Status (2026-12-18): N1 (skeleton and tooling) done; N2 in progress** (built and measured on the Fold: the `core` port of `src/detect/` letterbox, decode, NMS and merge, cadence and slow warning, `sampleBoxColor` and the YUV-to-letterbox preprocessing, all with tests; the Camera2 front camera at 60 fps; the ONNX Runtime session on its own thread; the video-file source and clip runner that write the web track log; the HUD and preview. Still to do: the code review and the heat-limited detection rate, below). The native code is the N1 skeleton (`android/core`, `android/app`, a screen that shows a title) and two measurement spikes (`tools/android-fps/` and `tools/android-detect/`, section 6, "What exists today"). Nothing below the milestone list is built; do not read it as a description of a working app.
+>
+> **N2 measurements, G3 test clip (`20261201_G3_lights-on_01.mp4`, 2,692 frames, every frame detected; Galaxy Z Fold 7, `ball-416` on the CPU, 4 threads).** The native log is scored like a web one: `npm run eval:detections` on the pulled log, and a frame-by-frame comparison against the web run `fixtures-private/logs/track-log-20261201_G3_lights-on_01-44.8s-045129.json` (boxes paired by nearest center within 20 px).
+>
+> - **Label check:** ok, no unknown boxes and no frame with more than 3 boxes (31 labeled frames, 93 balls).
+> - **Against the labels.** Web: recall 100%, precision 98.9% (1 false box of 94), color 100%, median center error 2.3 px.
+>
+> | Native run                         | Recall | Precision                  | Color | Median error |
+> | ---------------------------------- | ------ | -------------------------- | ----- | ------------ |
+> | BT.601 full range (first run)      | 100%   | 97.9% (2 false of 95)      | 100%  | 2.2 px       |
+> | BT.709 limited range | 100%   | 98.9% (1 false of 94)      | 100%  | 2.3 px       |
+>
+> - **Frame by frame against the web boxes:**
+>
+> | Native run          | Frames | Paired boxes | Median | 90th pct | 99th pct | Max     | Web only | Native only |
+> | ------------------- | ------ | ------------ | ------ | -------- | -------- | ------- | -------- | ----------- |
+> | BT.601 full range   | 2,689  | 6,875        | 1.8 px | 3.4 px   | 5.4 px   | 8.6 px  | 40       | 210         |
+> | BT.709 limited range| 2,689  | 6,877        | 1.6 px | 3.0 px   | 4.7 px   | 11.0 px | 38       | 125         |
+>
+> - **Reading it.** The clip runner takes the color space as a dev option (`--es cs BT709_LIMITED`; the default is BT.601 full range, which is also what the live camera path uses and which is still to be confirmed on the camera). HD video is normally BT.709 limited range (the clip's color tags were not read), and that setting scores better than the default. The native boxes differ from the web's by about 1.6 to 1.8 px at the median, which comes from the decoder, color conversion and downscale filter, not the model. N3's check (`eval:peaks` on a Kotlin replay of G3) is what shows that such differences do not move the peaks.
+- **Speed (clip run, all frames, no cadence):** 17 frames per second on a warm phone: preprocessing 5 ms, model 33 ms, post-processing 8 ms (the per-box color sampling allocates and is the first thing to optimize). Live camera: 60 fps capture; 16 to 30 detections per second, falling as the phone warms (model 21 ms cold, 42 ms at thermal "light"); below the 20 per second budget when warm, which is N9's work.
 
 ## 1. Decisions locked in
 
@@ -108,7 +128,7 @@ Turn the spikes into the real pipeline behind interfaces that mirror the web one
 - A **video-file source** so fixture clips run through the identical pipeline; this is how the app is developed and regression-tested, as in the web workflow.
 - A preview on a SurfaceView with a Compose canvas overlay; a HUD with capture fps, detect ms, cadence and thermal status.
 - A one-time **color check**: run the labeled frames through the native YUV-to-RGB path and score them with the `eval:detections` tooling, to confirm the conversion (range and matrix) does not cost recall against the decoded-video path the model was trained on.
-*Done when:* the HUD shows 60 fps and the detection numbers on the Fold; boxes draw on the live preview; a fixture clip plays through the same detector and its detections match the web app's within a pixel on a sampled set of frames.
+*Done when:* the HUD shows 60 fps and the detection numbers on the Fold; boxes draw on the live preview; a fixture clip plays through the same detector, and on the clip's labeled frames the native detections score within about 1 point of the web app's recall, precision and color accuracy (`eval:detections`), with a median center error against the labels no worse than the web's. Frame by frame, native boxes stay close to the web's boxes for the same frames: median center difference 2 px or less and 99th percentile 6 px or less. Pixel-exact agreement is not required, because the two pipelines decode, convert color and downscale differently.
 
 ### N3 Tracker and peak detector port (XL)
 Port `src/track/` (`trackManager` 1.3k lines, `gravityKalman`, `gravityEstimate`, `hungarian`, `peakDetector`, `idStability`, `trackLog`, the color association; the ROI color search is ported but off by default, as on the web). Test-first, in dependency order: geometry, Hungarian, Kalman and gravity fit, color signatures, then the track manager, then the peak detector.

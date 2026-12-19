@@ -1,16 +1,11 @@
 package dev.jtrack.app.capture
 
-import android.graphics.ImageFormat
 import android.media.Image
-import android.media.ImageReader
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.os.Handler
-import android.os.HandlerThread
 import java.io.File
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /** The clip's size once upright, and its rotation metadata. */
 data class VideoInfo(
@@ -43,20 +38,16 @@ class VideoFileSource(
         val rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
         val quarter = rotation == QUARTER || rotation == THREE_QUARTERS
         onInfo(VideoInfo(if (quarter) height else width, if (quarter) width else height, rotation))
-        val thread = HandlerThread("clip-images").also { it.start() }
-        val reader = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, READER_IMAGES)
-        val images = LinkedBlockingQueue<Image>()
-        reader.setOnImageAvailableListener({ r -> r.acquireNextImage()?.let { images.put(it) } }, Handler(thread.looper))
+        // CPU output buffers, not a surface: the decoder's surface buffers are not readable as YUV on every phone.
+        format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
         val decoder = MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))
         try {
-            decoder.configure(format, reader.surface, null, 0)
+            decoder.configure(format, null, null, 0)
             decoder.start()
-            decode(extractor, decoder, images, rotation, onFrame)
+            decode(extractor, decoder, rotation, onFrame)
         } finally {
             runCatching { decoder.stop() }
             decoder.release()
-            reader.close()
-            thread.quitSafely()
             extractor.release()
         }
     }
@@ -64,7 +55,6 @@ class VideoFileSource(
     private fun decode(
         extractor: MediaExtractor,
         decoder: MediaCodec,
-        images: LinkedBlockingQueue<Image>,
         rotation: Int,
         onFrame: (Image, Long, Int) -> Unit,
     ) {
@@ -88,16 +78,15 @@ class VideoFileSource(
             }
             val out = decoder.dequeueOutputBuffer(info, TIMEOUT_US)
             if (out >= 0) {
-                val render = info.size > 0
-                decoder.releaseOutputBuffer(out, render)
-                if (render) {
-                    val image = images.poll(IMAGE_TIMEOUT_S, TimeUnit.SECONDS) ?: error("the decoder gave no image")
+                if (info.size > 0) {
+                    val image = checkNotNull(decoder.getOutputImage(out)) { "the decoder gave no image" }
                     try {
                         onFrame(image, info.presentationTimeUs, rotation)
                     } finally {
                         image.close()
                     }
                 }
+                decoder.releaseOutputBuffer(out, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
             }
         }
@@ -108,8 +97,6 @@ class VideoFileSource(
     private companion object {
         const val QUARTER = 90
         const val THREE_QUARTERS = 270
-        const val READER_IMAGES = 3
         const val TIMEOUT_US = 10_000L
-        const val IMAGE_TIMEOUT_S = 5L
     }
 }

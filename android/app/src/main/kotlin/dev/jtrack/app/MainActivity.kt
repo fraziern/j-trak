@@ -17,6 +17,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.ui.LiveScreen
+import dev.jtrack.core.detect.YuvColorSpace
 
 /** Owns the live pipeline so rotation and folding (handled with configChanges) do not restart the camera. */
 class LiveViewModel(
@@ -52,10 +53,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Dev: `am start ... --es clip <file name in the app's external files dir>` runs a clip, not the camera
+        // Dev: `am start ... --es clip <file name in the app's external files dir> [--es cs BT709_LIMITED]` runs a clip
         val clip = intent.getStringExtra("clip")
         if (clip != null) {
-            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip))
+            val space =
+                intent.getStringExtra("cs")?.let { name -> YuvColorSpace.entries.firstOrNull { it.name.equals(name, true) } }
+            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip), space ?: YuvColorSpace.BT601_FULL)
             return
         }
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {

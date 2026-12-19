@@ -7,6 +7,7 @@ import dev.jtrack.app.capture.FrameSlot
 import dev.jtrack.app.capture.VideoFileSource
 import dev.jtrack.app.capture.VideoInfo
 import dev.jtrack.app.detect.OnnxDetector
+import dev.jtrack.core.detect.YuvColorSpace
 import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.track.TrackLogMeta
 import dev.jtrack.core.track.TrackLogWriter
@@ -21,6 +22,7 @@ class ClipRunner(
     private val context: Context,
     private val publish: (LiveView) -> Unit,
     private val status: (String) -> Unit,
+    private val colorSpace: YuvColorSpace = YuvColorSpace.BT601_FULL,
 ) {
     fun run(clip: File): File {
         val log = TrackLogWriter()
@@ -33,7 +35,7 @@ class ClipRunner(
         var boxes = 0
         var argb = IntArray(0)
         val startNs = System.nanoTime()
-        OnnxDetector(context, "models/ball-416.onnx", MODEL_SIZE_PX).use { detector ->
+        OnnxDetector(context, "models/ball-416.onnx", MODEL_SIZE_PX, colorSpace = colorSpace).use { detector ->
             VideoFileSource(clip).run({ info = it }) { image, ptsUs, rotation ->
                 check(slot.offer(image, rotation, System.nanoTime())) { "the slot was busy" }
                 val frame = checkNotNull(slot.take(1))
@@ -45,7 +47,7 @@ class ClipRunner(
                     val w = PREVIEW_WIDTH_PX
                     val h = w * result.uprightHeightPx / result.uprightWidthPx
                     if (argb.size != w * h) argb = IntArray(w * h)
-                    yuvToUprightArgb(frame.yuv, rotation, w, h, out = argb)
+                    yuvToUprightArgb(frame.yuv, rotation, w, h, colorSpace, argb)
                     val bmp = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
                     publish(LiveView(bmp, result.detections, result.uprightWidthPx, result.uprightHeightPx, false, frames.toLong()))
                     status("${clip.name} frame $frames t=${String.format(Locale.US, "%.2f", tSec)}s")
