@@ -15,3 +15,13 @@ style:
     active: false
   MaxLineLength:
     maxLineLength: 120
+  LoopWithTooManyJumpStatements:
+    active: false
+naming:
+  MatchingDeclarationName:
+    active: false
+complexity:
+  LongParameterList:
+    functionThreshold: 8
+    constructorThreshold: 10
+    ignoreDefaultParameters: true
