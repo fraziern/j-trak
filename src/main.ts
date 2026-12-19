@@ -48,7 +48,7 @@ import {
   scalePair,
   type TargetPair,
 } from './game/targets';
-import { isRoundMode, sniperScaleAt, sniperShrinkSec, type RoundMode } from './game/roundMode';
+import { isRoundMode, sniperShrinkSec, type RoundMode } from './game/roundMode';
 import { TargetInput } from './ui/targetInput';
 import { drawTargets } from './ui/targetOverlay';
 import { PeakDetector, peakOptionsForFrame, type Peak } from './track/peakDetector';
@@ -64,17 +64,18 @@ import {
 import { FeedbackLog } from './game/feedback';
 import {
   ApexMarks,
-  Countdown,
   clampFadeSec,
   minMarksForSuggestion,
   autoBox,
   suggestSetup,
 } from './game/practice';
-import { drillLabel, drillLengthsSec, formatClock, parseDrillSec } from './game/drill';
+import { drillLabel, drillLengthsSec, parseDrillSec } from './game/drill';
 import { parsePattern, patternsOf, type RoundRecord } from './game/history';
-import { analyzeRound } from './game/roundAnalysis';
+import { storedRound } from './game/finishedRound';
+import { RoundFlow } from './game/roundFlow';
 import { RoundTimeline, roundThrow, type RoundThrow } from './game/roundLog';
-import { Dashboard } from './ui/dashboard/dashboardView';
+import { RoundDashboard } from './ui/roundDashboard';
+import { RoundTimer } from './ui/roundTimer';
 import { captureStill, type Still } from './ui/stillCapture';
 import { ChromeReveal } from './ui/chromeReveal';
 import { Toast } from './ui/toast';
@@ -83,7 +84,6 @@ import { AudioFeedback } from './ui/audioFeedback';
 import { drawFeedback } from './ui/feedbackOverlay';
 import { HistoryDialog } from './ui/historyDialog';
 import { RoundHistory } from './ui/roundHistory';
-import type { RoundDetail } from './game/roundDetail';
 import { registerOfflineSupport } from './ui/offline';
 import { siteswapBalls } from './game/siteswap';
 import {
@@ -93,7 +93,6 @@ import {
   isScoreMode,
   summarize,
   type ScoreMode,
-  type StatsSummary,
 } from './game/stats';
 import { formatRows, scoreboardText, screenSide, statsRows } from './ui/statsPanel';
 import { downloadTextFile } from './ui/downloadFile';
@@ -210,6 +209,8 @@ let lastResultText = '–';
 const peakCounts = { hit: 0, miss: 0, low: 0, off: 0 };
 /** Session stats (SPEC 3.6): reset by the button, a new source, and a clip's seek or loop. */
 let stats = emptyStats();
+/** The round being played: its phase, clock and target size. */
+const round = new RoundFlow();
 /** The scored throws behind `stats`, for the round dashboard (SPEC 5.8); cleared with them. */
 let roundThrows: RoundThrow[] = [];
 const roundTimeline = new RoundTimeline();
@@ -680,7 +681,7 @@ const metronomeTailToggle = byId('metronome-tail-toggle', HTMLInputElement);
 const bpmNow = (): number => clampBpm(Number(bpmSlider.value));
 function setBpm(bpm: number): void {
   const value = clampBpm(bpm);
-  if (metronome.running) roundBpm = value; // the dashboard judges against the last tempo
+  if (metronome.running) round.bpm = value; // the dashboard judges against the last tempo
   bpmSlider.value = String(value);
   bpmLabel.textContent = `${String(value)} BPM`;
   metronome.setBpm(value);
@@ -715,12 +716,6 @@ matchBpmButton.addEventListener('click', () => {
 let roundMode: RoundMode = saved.roundMode;
 const modeButtons = [...byId('mode-buttons', HTMLElement).querySelectorAll('button')];
 const modeBadge = byId('mode-badge', HTMLElement);
-/** The targets' radius now, as a share of their set size: under 1 late in a sniper round. */
-let sniperScale = 1;
-function updateSniperScale(): void {
-  const leftMs = drillClock.leftMs(performance.now());
-  sniperScale = roundMode === 'sniper' && leftMs !== null ? sniperScaleAt(leftMs / 1000) : 1;
-}
 /** The pressed button, and the icon in the corner for beat and sniper. */
 function syncRoundMode(): void {
   for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === roundMode));
@@ -736,14 +731,14 @@ for (const button of modeButtons) {
     syncRoundMode();
     // Mid-round it takes effect now.
     if (mode !== 'beat') metronome.stop();
-    else if (roundRunning()) {
-      roundBpm = bpmNow();
-      metronome.start(roundBpm);
+    else if (round.phase === 'running') {
+      round.bpm = bpmNow();
+      metronome.start(round.bpm);
     }
-    if (drillEndTimer === null) updateSniperScale();
+    round.updateTargetScale(performance.now(), mode === 'sniper');
     videoCanvas.draw();
     // The running round's length, or else the menu's.
-    const roundSec = roundRunning() ? roundPlannedSec : drillSec();
+    const roundSec = round.phase === 'running' ? round.plannedSec : drillSec();
     if (mode === 'sniper' && roundSec === 0) say('Sniper needs a timed round: pick a Round length');
     persistSoon();
   });
@@ -781,7 +776,7 @@ videoCanvas.addOverlay((ctx, view) => {
     drawTargets(
       ctx,
       view,
-      scalePair(glided(pair), sniperScale),
+      scalePair(glided(pair), round.targetScale),
       !boxToggle.checked,
       ringAlphaNow(),
       metronomePulseToggle.checked ? metronome.pulse() : 0,
@@ -849,9 +844,6 @@ const fadeLabel = byId('fade-label', HTMLSpanElement);
 const practiceStatus = byId('practice-status', HTMLParagraphElement);
 const startButton = byId('start-button', HTMLButtonElement);
 const practiceMarks = new ApexMarks();
-const countdown = new Countdown();
-let countdownTimer: ReturnType<typeof setInterval> | null = null;
-let countdownLeft = 0;
 let trailFadeSec = clampFadeSec(saved.trailFadeSec);
 fadeSlider.value = String(trailFadeSec);
 fadeLabel.textContent = `${String(trailFadeSec)} s`;
@@ -865,18 +857,23 @@ videoCanvas.addOverlay((ctx, view) => {
   if (practiceToggle.checked) {
     drawApexMarks(ctx, view, practiceMarks.active(lastFrameSec, trailFadeSec));
   }
-  if (countdown.running && countdownLeft > 0) drawCountdown(ctx, view, countdownLeft);
+  if (round.startSecondsLeft > 0) drawCountdown(ctx, view, round.startSecondsLeft);
 });
 /** A practice message: in the drawer, and as a toast since the drawer is gone by the time it is read. */
 function say(text: string): void {
   practiceStatus.textContent = text;
   toast.show(text);
 }
-function stopCountdown(): void {
-  countdown.cancel();
-  countdownLeft = 0;
-  if (countdownTimer !== null) clearInterval(countdownTimer);
-  countdownTimer = null;
+/** The timer of the round's phase: a tick while starting and running, the wait while ending. */
+let phaseTimer: ReturnType<typeof setInterval> | null = null;
+function stopPhaseTimer(): void {
+  if (phaseTimer !== null) clearInterval(phaseTimer); // also clears a timeout
+  phaseTimer = null;
+}
+/** Cancels the Start countdown, if it is on. */
+function cancelStart(): void {
+  if (round.phase === 'starting') stopPhaseTimer();
+  round.cancelStart();
   startButton.disabled = false;
 }
 // The timed drill (SPEC 5.4): after the Start countdown, a round of the chosen length.
@@ -885,116 +882,80 @@ for (const s of drillLengthsSec) drillSelect.add(new Option(drillLabel(s), Strin
 drillSelect.value = String(saved.drillSec);
 const drillSec = (): number => parseDrillSec(Number(drillSelect.value));
 drillSelect.addEventListener('change', persistSoon);
-const drillClock = new Countdown();
-let drillTimerId: ReturnType<typeof setInterval> | null = null;
-/** The round is over and its dashboard is up: throws are not scored until it is closed. */
-let drillOver = false;
-let drillEndTimer: ReturnType<typeof setTimeout> | null = null;
-let drillLastStepMs = 0;
 /** Throws are scored this long after the clock hits zero: a peak is found a little after its apex. */
 const drillGraceMs = 400;
 /** One beep a second from this many seconds left (3, 2, 1), then a longer one at zero. */
 const drillBeepFromSec = 3;
-/** An untimed run is on: a click on the video stops it (and shows the dashboard). */
-let untimedRun = false;
-const timerEl = byId('timer', HTMLElement);
-const drillSummaryEl = byId('drill-summary', HTMLElement);
-const dashboard = new Dashboard(byId('dashboard-body', HTMLElement));
+const roundTimer = new RoundTimer(byId('timer', HTMLElement));
+const roundDashboard = new RoundDashboard({
+  onAgain: () => {
+    cancelRound();
+    startScoring();
+  },
+  onClose: () => {
+    cancelRound();
+    resetStats();
+  },
+  onClosePast: () => {
+    historyDialog.focus();
+  },
+});
 /** The frame at the start of the round, behind the dashboard's peaks. */
 let roundStill: Still | null = null;
-/** Seconds of footage the round covered when it ended. */
-let roundEndSec = 0;
-/** Ends the clock and clears the timer and the summary, without scoring. */
-function cancelDrill(): void {
-  drillClock.cancel();
+/** Ends a round in any phase without its dashboard, or closes that; a Start countdown goes on. */
+function cancelRound(): void {
+  if (round.phase !== 'starting') stopPhaseTimer();
+  round.cancel();
+  clearRound();
+}
+/** Clears what a running round has on the page: the sounds, the timer and the dashboard. */
+function clearRound(): void {
   metronome.stop();
-  if (drillEndTimer !== null) clearTimeout(drillEndTimer);
-  drillEndTimer = null;
-  if (drillTimerId !== null) clearInterval(drillTimerId);
-  drillTimerId = null;
-  drillOver = false;
-  untimedRun = false;
-  sniperScale = 1;
   autoCorrector.disarm();
   runLogRecords.clear();
   glide = null;
-  timerEl.hidden = true;
-  timerEl.classList.remove('low');
-  timerEl.style.removeProperty('--timer-scale');
-  drillSummaryEl.hidden = true;
-  dashboard.clear();
+  roundTimer.hide();
+  roundDashboard.hide();
   fadeRingsTo(1);
   syncStartButton();
 }
-/** The clock hit zero: a final tone now, and the dashboard once the last throws have been scored. */
-function endDrill(fullSec?: number): void {
-  // The round's length when its clock ran out, else how long it ran before a click ended it.
-  roundTotalSec = fullSec ?? (performance.now() - roundStartMs) / 1000;
-  roundEndSec = roundTimeline.elapsedSec;
-  const endScale = sniperScale;
-  cancelDrill();
-  sniperScale = endScale; // the last throws, still to be scored, are judged at the size it ended at
-  audio.playEnd();
-  drillEndTimer = setTimeout(showDrillSummary, drillGraceMs);
+/** Ends the running round now, before its time or with no time set. */
+function endRound(): void {
+  round.end(performance.now(), roundTimeline.elapsedSec);
+  onRoundEnding();
 }
-/** When the round (or untimed run) began, and how long it lasted: the dashboard's time. */
-let roundStartMs = 0;
-let roundTotalSec = 0;
-/** The metronome's BPM when this round started, 0 for a round without it (SPEC 5.10). */
-let roundBpm = 0;
-/** A round or untimed run is being scored. */
-const roundRunning = (): boolean => drillClock.running || untimedRun;
+/** The clock has stopped: a final tone now, and the dashboard once the last throws have been scored. */
+function onRoundEnding(): void {
+  stopPhaseTimer();
+  clearRound();
+  audio.playEnd();
+  phaseTimer = setTimeout(showRoundSummary, drillGraceMs);
+}
 const startButtonTitle = startButton.title;
 /** The Start button is a Stop button while a round or untimed run is being scored. */
 function syncStartButton(): void {
-  const stopping = roundRunning();
+  const stopping = round.phase === 'running';
   startButton.textContent = stopping ? 'Stop' : 'Start';
   startButton.title = stopping ? 'End the round now and show its dashboard' : startButtonTitle;
   startButton.classList.toggle('stop', stopping);
 }
-/** The length the round was set to, 0 for an untimed run. */
-let roundPlannedSec = 0;
-function recordRound(summary: StatsSummary, detail: RoundDetail): void {
-  if (summary.scored === 0) return; // nothing was thrown: nothing to keep
-  const pattern = parsePattern(patternInput.value);
-  const record: RoundRecord = {
-    endedAtMs: Date.now(), // labels the record only; no physics uses it
-    durationSec: roundTotalSec,
-    plannedSec: roundPlannedSec,
-    points: summary.totalScore,
-    hits: summary.hits,
-    throws: summary.scored,
-    bestStreak: summary.bestStreak,
-    // A siteswap is certain; the colors can be misread.
-    balls: siteswapBalls(pattern) ?? ballColors.detected(ballCount),
-    ...(pattern === '' ? {} : { pattern }),
-    analysis: analyzeRound(
-      roundThrows,
-      Math.max(1, roundEndSec, ...roundThrows.map((t) => t.tSec)),
-    ),
-    ...(roundBpm > 0
-      ? {
-          metronome: {
-            bpm: roundBpm,
-            onTempo: summary.onTempo,
-            fast: summary.fast,
-            slow: summary.slow,
-          },
-        }
-      : {}),
-  };
-  roundHistory.add({ record, detail });
-}
-function showDrillSummary(): void {
-  drillEndTimer = null;
-  drillOver = true;
+/** The round is over: saves it and shows its dashboard. */
+function showRoundSummary(): void {
+  phaseTimer = null;
+  round.close();
   if (autoLog) void saveRoundLog();
-  const summary = summarize(stats);
   const earlier = roundHistory.records; // before this round joins it
+  const { durationSec, plannedSec, footageSec, bpm } = round;
   const video = activeSource?.video;
-  const detail: RoundDetail = {
+  const { record, detail } = storedRound({
+    endedAtMs: Date.now(),
+    durationSec,
+    plannedSec,
+    footageSec,
+    bpm,
+    patternText: patternInput.value,
+    ballsSeen: ballColors.detected(ballCount),
     throws: [...roundThrows],
-    endSec: Math.max(1, roundEndSec, ...roundThrows.map((t) => t.tSec)),
     mode: scoreModeNow(),
     mirrored: videoCanvas.mirrored,
     targets: targets.circles,
@@ -1004,25 +965,14 @@ function showDrillSummary(): void {
     },
     stillUrl: roundStill?.canvas.toDataURL('image/jpeg', 0.85) ?? null,
     arcs: arcStore.counted(),
-    summary,
-    ...(roundBpm > 0 ? { metronomeBpm: roundBpm } : {}),
-  };
-  recordRound(summary, detail);
-  drillSummaryEl.hidden = false; // first: the charts are drawn at their size on screen
-  dashboard.show({
-    ...detail,
-    durationSec: roundTotalSec,
-    plannedSec: roundPlannedSec,
-    history: earlier,
+    summary: summarize(stats),
   });
+  if (record.throws > 0) roundHistory.add({ record, detail }); // else there is nothing to keep
+  roundDashboard.show({ ...detail, durationSec, plannedSec, history: earlier });
   roundStill = null; // the dashboard holds its own copy
-  dashAgain.focus(); // so the keyboard can reach the dashboard
+  roundDashboard.focus(); // so the keyboard can reach the dashboard
   videoCanvas.draw();
 }
-/** A saved round's dashboard is open (from Round history), not the one that just ended. */
-let viewingPast = false;
-const dashTitle = byId('dashboard-title', HTMLElement);
-const dashAgain = byId('drill-again', HTMLButtonElement);
 /** Opens a saved round's dashboard again (SPEC 8.3). */
 async function openPastRound(record: RoundRecord): Promise<void> {
   const detail = await roundHistory.getDetail(record);
@@ -1030,117 +980,42 @@ async function openPastRound(record: RoundRecord): Promise<void> {
     toast.show('This round’s dashboard was not kept');
     return;
   }
-  drillSummaryEl.hidden = false; // first: the charts are drawn at their size on screen
-  try {
-    dashboard.show({
-      ...detail,
-      durationSec: record.durationSec,
-      plannedSec: record.plannedSec,
-      history: roundHistory.records.filter((r) => r.endedAtMs < record.endedAtMs),
-    });
-  } catch {
-    drillSummaryEl.hidden = true; // a saved round that cannot be drawn leaves nothing half open
-    dashboard.clear();
+  const earlier = roundHistory.records.filter((r) => r.endedAtMs < record.endedAtMs);
+  if (!roundDashboard.showPast(record, detail, earlier))
     toast.show('This round’s dashboard could not be shown');
-    return;
-  }
-  viewingPast = true;
-  dashTitle.textContent = `Round of ${new Date(record.endedAtMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}${record.pattern === undefined ? '' : ` · ${record.pattern}`}`;
-  dashAgain.hidden = true;
-  byId('drill-close', HTMLButtonElement).focus();
 }
-function beginDrill(): void {
-  const seconds = drillSec();
-  roundStartMs = performance.now();
-  roundPlannedSec = seconds;
+/** The Start countdown is done: scoring begins. */
+function beginRound(): void {
   ballColors.reset();
   roundTimeline.reset();
   // Not if the pattern box was brought up during the countdown: the setup is being changed.
   if (autoCorrectToggle.checked && !boxToggle.checked) autoCorrector.arm();
   roundStill = activeSource === null ? null : captureStill(activeSource.video);
-  if (seconds === 0) {
-    untimedRun = true;
-    syncStartButton();
-    // Counts up, in the timed round's style (without its low-time growth).
-    const showElapsed = (): void => {
-      timerEl.textContent = formatClock(Math.floor((performance.now() - roundStartMs) / 1000));
-      timerEl.hidden = false;
-    };
-    showElapsed();
-    drillTimerId = setInterval(showElapsed, 100);
-    return;
-  }
-  drillClock.start(performance.now(), seconds);
+  round.begin(performance.now(), drillSec());
   syncStartButton();
-  fadeRingsTo(0);
-  drillLastStepMs = performance.now();
-  const step = (): void => {
-    const nowMs = performance.now();
+  if (round.plannedSec > 0) fadeRingsTo(0);
+  tickRound();
+  phaseTimer = setInterval(tickRound, 100);
+  round.bpm = roundMode === 'beat' ? bpmNow() : 0;
+  if (round.bpm > 0) metronome.start(round.bpm);
+}
+function tickRound(): void {
+  const tick = round.tick(performance.now(), {
     // A paused clip does not play, so the round waits for it.
-    if (activeSource?.kind === 'file' && activeSource.video.paused) {
-      drillClock.extend(nowMs - drillLastStepMs);
-    }
-    drillLastStepMs = nowMs;
-    updateSniperScale(); // before the tick, which stops a finished clock
-    const state = drillClock.tick(nowMs);
-    if (state === null) return;
-    if (state.finished) {
-      endDrill(seconds);
-      return;
-    }
-    timerEl.textContent = formatClock(state.secondsLeft);
-    timerEl.hidden = false;
-    timerEl.classList.toggle('low', state.secondsLeft <= 10);
-    // Bigger each second of the last 10: 1x at 10 s left, 2x at 0.
-    timerEl.style.setProperty(
-      '--timer-scale',
-      String(1 + (10 - Math.min(10, state.secondsLeft)) / 10),
-    );
-    if (state.changed && state.secondsLeft <= drillBeepFromSec) {
-      audio.playCountdownBeep();
-    }
-  };
-  step();
-  drillTimerId = setInterval(step, 100);
-}
-dashAgain.addEventListener('click', () => {
-  cancelDrill();
-  startScoring();
-});
-function closeDrill(): void {
-  if (viewingPast) {
-    // Back to Round history: the round just played, if any, is not touched.
-    viewingPast = false;
-    dashTitle.textContent = 'Round complete';
-    dashAgain.hidden = false;
-    drillSummaryEl.hidden = true;
-    dashboard.clear();
-    historyDialog.focus();
-    return;
+    paused: activeSource?.kind === 'file' && activeSource.video.paused,
+    sniper: roundMode === 'sniper',
+    footageSec: roundTimeline.elapsedSec,
+  });
+  if (tick === null) return;
+  if (!tick.timed) {
+    roundTimer.showElapsed(tick.elapsedSec);
+  } else if (tick.finished) {
+    onRoundEnding();
+  } else {
+    roundTimer.showLeft(tick.secondsLeft);
+    if (tick.changed && tick.secondsLeft <= drillBeepFromSec) audio.playCountdownBeep();
   }
-  cancelDrill();
-  resetStats();
 }
-byId('drill-close', HTMLButtonElement).addEventListener('click', closeDrill);
-// The dashboard is modal. On the window, in the capture phase: a click on a chart leaves the focus
-// on the page, and nothing behind (the drawer, the playback keys) may get Escape, Tab or Space.
-window.addEventListener(
-  'keydown',
-  (e) => {
-    if (drillSummaryEl.hidden) return;
-    if (e.key === 'Escape') {
-      closeDrill();
-    } else if (e.key === 'Tab') {
-      const close = byId('drill-close', HTMLButtonElement);
-      (document.activeElement === dashAgain || dashAgain.hidden ? close : dashAgain).focus();
-    } else if (e.code !== 'Space' || e.target instanceof HTMLButtonElement) {
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-  },
-  true,
-);
 const practiceLabel = byId('practice-label', HTMLElement);
 /** The large "Practice Mode" label on the stage, shown while practice is on. */
 function showPracticeLabel(): void {
@@ -1149,9 +1024,9 @@ function showPracticeLabel(): void {
 }
 practiceToggle.addEventListener('change', () => {
   showPracticeLabel();
-  if (practiceToggle.checked) cancelDrill(); // moving the setup ends a round
+  if (practiceToggle.checked) cancelRound(); // moving the setup ends a round
   if (!practiceToggle.checked) {
-    stopCountdown();
+    cancelStart();
     practiceMarks.clear();
   }
   practiceStatus.textContent = practiceToggle.checked ? 'Throw a few, then Suggest targets' : '';
@@ -1159,8 +1034,8 @@ practiceToggle.addEventListener('change', () => {
 });
 window.addEventListener('keydown', (e) => {
   if (!isShortcut(e, 'p')) return;
-  if (historyDialog.isOpen || !drillSummaryEl.hidden) return; // a dialog is up: not behind it
-  if (drillEndTimer !== null) return; // the round just ended: the dashboard is about to show
+  if (historyDialog.isOpen || roundDashboard.isOpen) return; // a dialog is up: not behind it
+  if (round.phase === 'ending') return; // the round just ended: the dashboard is about to show
   practiceToggle.click(); // as the switch: it fires `change`
 });
 byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
@@ -1186,12 +1061,12 @@ byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
 });
 /** Stops practice and counts down to scoring (the Start button, or a click on the video). */
 function startScoring(): void {
-  if (countdown.running) return;
+  if (round.phase === 'starting') return;
   if (patternBox.box === null) {
     say('Turn on Practice, throw a few, then Suggest targets');
     return;
   }
-  cancelDrill(); // a new start replaces a round in progress
+  cancelRound(); // a new start replaces a round in progress
   audio.unlock();
   soundPack.preload();
   // Scoring needs the targets shown and the box not being edited.
@@ -1201,12 +1076,13 @@ function startScoring(): void {
   renderStats();
   persistSoon();
   startButton.disabled = true;
-  countdown.start(performance.now());
+  round.start(performance.now());
   const step = (): void => {
-    const state = countdown.tick(performance.now());
+    const state = round.tickStart(performance.now());
     if (state === null) return;
     if (state.finished) {
-      stopCountdown();
+      stopPhaseTimer();
+      startButton.disabled = false;
       practiceToggle.checked = false;
       showPracticeLabel();
       practiceMarks.clear();
@@ -1220,23 +1096,20 @@ function startScoring(): void {
             : 'Scoring',
       );
       audio.playTick(true);
-      beginDrill();
-      roundBpm = roundMode === 'beat' ? bpmNow() : 0;
-      if (roundBpm > 0) metronome.start(roundBpm);
+      beginRound();
     } else {
-      countdownLeft = state.secondsLeft;
       practiceStatus.textContent = `Starting in ${String(state.secondsLeft)}…`;
       if (state.changed) audio.playTick(false);
     }
     videoCanvas.draw(); // a paused frame is not redrawn by the frame loop
   };
   step();
-  countdownTimer = setInterval(step, 100);
+  phaseTimer = setInterval(step, 100);
 }
 startButton.addEventListener('click', () => {
   // While a round runs the button reads Stop: it ends the round (and shows the dashboard), as a
   // click on the video does. Otherwise it starts one.
-  if (roundRunning()) endDrill();
+  if (round.phase === 'running') endRound();
   else startScoring();
 });
 
@@ -1260,29 +1133,29 @@ canvas.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= clickSlopPx) return;
   press.moved = true;
   if (!press.onTarget) return;
-  if (countdown.running) {
-    stopCountdown(); // moving the setup cancels a start in progress
+  if (round.phase === 'starting') {
+    cancelStart(); // moving the setup cancels a start in progress
     practiceStatus.textContent = '';
   }
   // Not during a round: the targets move under the scoring, which carries on (auto-correct stops).
-  if (practiceToggle.checked || roundRunning()) return;
+  if (practiceToggle.checked || round.phase === 'running') return;
   practiceToggle.checked = true;
   practiceToggle.dispatchEvent(new Event('change'));
 });
 /** What a click on the video does (and Space with the camera): start, cancel a start, or end a run. */
 function runAction(): void {
-  if (drillEndTimer !== null) return; // the round just ended: the dashboard is about to show
-  if (countdown.running) {
+  if (round.phase === 'ending') return; // the round just ended: the dashboard is about to show
+  if (round.phase === 'starting') {
     // A click during the Start countdown cancels it, and the round that would follow.
-    stopCountdown();
+    cancelStart();
     say('Start canceled');
     videoCanvas.draw();
     return;
   }
   // Practice or not: a click starts a run, unless one is starting.
   if (boxToggle.checked) return;
-  if (untimedRun || drillClock.running)
-    endDrill(); // a run or a timed round in progress: the click ends it (and shows the dashboard)
+  if (round.phase === 'running')
+    endRound(); // a run or a timed round in progress: the click ends it (and shows the dashboard)
   else startScoring();
 }
 canvas.addEventListener('pointerup', (e) => {
@@ -1304,7 +1177,7 @@ window.addEventListener(
     ) {
       return;
     }
-    if (historyDialog.isOpen || !drillSummaryEl.hidden) return; // a dialog is up: not behind it
+    if (historyDialog.isOpen || roundDashboard.isOpen) return; // a dialog is up: not behind it
     const t = e.target;
     if (t instanceof HTMLButtonElement || t instanceof HTMLSelectElement) return;
     if (t instanceof HTMLTextAreaElement) return;
@@ -1414,7 +1287,7 @@ scheduler.onFrame((frame) => {
     zoneDropped.boxes = zoneDropped.blobs = 0;
     // A clip's seek or loop starts a new pass; a camera has no such thing, so its session goes on.
     // (not mid-round: a clip shorter than the round loops, and the round counts all of it)
-    const inRound = drillClock.running || untimedRun || drillEndTimer !== null;
+    const inRound = round.phase === 'running' || round.phase === 'ending';
     if (activeSource?.kind === 'file' && !inRound) resetStats();
     trackLog.note(frame.mediaTimeSec, 'discontinuity');
     roiClient.cancel(); // its answer is about the old moment
@@ -1439,7 +1312,7 @@ scheduler.onFrame((frame) => {
   lastFrameSec = frame.mediaTimeSec;
   roundTimeline.advance(frame.mediaTimeSec, frame.discontinuity);
   tracker.advance(frame.mediaTimeSec);
-  if (roundRunning()) {
+  if (round.phase === 'running') {
     const confirmed = tracker.tracks.filter((t) => t.status === 'active' || t.status === 'dormant');
     if (confirmed.some((t) => t.status === 'active'))
       ballColors.observe(
@@ -1555,8 +1428,8 @@ function scorePeaks(tSec: number): { tSec: number }[] {
     pair !== null &&
     targetsToggle.checked &&
     !boxToggle.checked &&
-    !drillOver &&
-    !countdown.running;
+    round.phase !== 'over' &&
+    round.phase !== 'starting';
   const scored: { tSec: number }[] = [];
   for (const peak of peaks) {
     if (practiceToggle.checked) {
@@ -1576,7 +1449,7 @@ function scorePeaks(tSec: number): { tSec: number }[] {
       trackLog.peak(peak, 'off');
       continue;
     }
-    const result = evaluatePeak(peak, pair, { radiusScale: sniperScale });
+    const result = evaluatePeak(peak, pair, { radiusScale: round.targetScale });
     keepArc(peak, result !== null);
     peakCounts[outcomeOf(result)]++;
     const record = trackLog.peak(peak, outcomeOf(result), loggedTarget(result));
@@ -1596,7 +1469,7 @@ function scorePeaks(tSec: number): { tSec: number }[] {
       autoCorrector.add({
         peak,
         targets: pair,
-        radiusScale: sniperScale,
+        radiusScale: round.targetScale,
         result,
         ...at,
         tempo,
@@ -1758,8 +1631,8 @@ function deactivate(): void {
   peakDetector.reset();
   feedback.clear();
   practiceMarks.clear(); // another source has its own media-time base
-  stopCountdown();
-  cancelDrill();
+  cancelStart();
+  cancelRound();
   practiceStatus.textContent = '';
   peakLatencyMs.reset();
   lastResultText = '–';
@@ -1888,8 +1761,7 @@ if (import.meta.env.DEV) {
 // Dev only: ?demodash shows the round dashboard with made-up data, no round needed.
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demodash')) {
   void import('./dev/demoRound').then(({ demoRound }) => {
-    drillSummaryEl.hidden = false; // first: the charts are drawn at their size on screen
-    dashboard.show(demoRound(videoCanvas.mirrored));
+    roundDashboard.show(demoRound(videoCanvas.mirrored));
   });
 }
 
