@@ -6,10 +6,17 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -23,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
@@ -36,6 +45,8 @@ import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.FLASH_SEC
+import dev.jtrack.core.game.MISS_MARKER_SEC
+import dev.jtrack.core.game.POPUP_SEC
 import dev.jtrack.core.game.fadeAlpha
 import dev.jtrack.core.track.TrackStatus
 import java.util.Locale
@@ -51,16 +62,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     fun mx(x: Double): Float = if (mirrored) left + drawW - (x * scale).toFloat() else left + (x * scale).toFloat()
 
     fun my(y: Double): Float = top + (y * scale).toFloat()
-    g.box?.takeIf { g.editMode == EditMode.BOX }?.let {
-        val xa = mx(it.x1)
-        val xb = mx(it.x2)
-        drawRect(
-            Color(0x66FFFFFF),
-            topLeft = Offset(minOf(xa, xb), my(it.y1)),
-            size = Size(kotlin.math.abs(xb - xa), ((it.y2 - it.y1) * scale).toFloat()),
-            style = Stroke(width = 2f),
-        )
-    }
     g.targets?.let { t ->
         for (c in listOf(t.left, t.right)) {
             drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
@@ -76,12 +77,46 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     }
     for (a in g.feedback) {
         val e = a.entry
-        val alpha = fadeAlpha(a.ageSec, FLASH_SEC).toFloat()
-        val color = (if (e.hit) Color(0xFF00E060) else Color(0xFFFF4040)).copy(alpha = alpha)
-        drawCircle(color, (e.radiusPx * scale).toFloat(), Offset(mx(e.targetXPx), my(e.targetYPx)), style = Stroke(width = 6f))
-        drawCircle(color, 8f, Offset(mx(e.peakXPx), my(e.peakYPx)))
+        val flash = fadeAlpha(a.ageSec, FLASH_SEC).toFloat()
+        val center = Offset(mx(e.targetXPx), my(e.targetYPx))
+        val radius = (e.radiusPx * scale).toFloat()
+        if (flash > 0f) {
+            // The whole circle flashes (green for a hit, red for a miss) with a white outline, as on the web.
+            val fill = if (e.hit) Color(0xFF66FF66) else Color(0xFFFF3030)
+            drawCircle(fill.copy(alpha = flash * FLASH_FILL_ALPHA), radius, center)
+            drawCircle(Color.White.copy(alpha = flash), radius, center, style = Stroke(width = 4f))
+        }
+        val dot = fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat()
+        if (dot > 0f) {
+            val peak = Offset(mx(e.peakXPx), my(e.peakYPx))
+            drawCircle(Color.White.copy(alpha = dot), 8f, peak)
+            drawCircle(Color.Black.copy(alpha = dot), 8f, peak, style = Stroke(width = 2f))
+        }
+        val popup = fadeAlpha(a.ageSec, POPUP_SEC).toFloat()
+        if (e.hit && popup > 0f) {
+            // The score rises by a target radius over its life.
+            val rise = radius * (a.ageSec / POPUP_SEC).toFloat()
+            drawContext.canvas.nativeCanvas.drawText(
+                e.score.toString(),
+                center.x,
+                center.y - rise,
+                scorePaint.apply { alpha = (popup * 255).toInt() },
+            )
+        }
     }
 }
+
+private val scorePaint =
+    android.graphics.Paint().apply {
+        color = android.graphics.Color.WHITE
+        textSize = 64f
+        textAlign = android.graphics.Paint.Align.CENTER
+        isAntiAlias = true
+        isFakeBoldText = true
+        setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK)
+    }
+
+private const val FLASH_FILL_ALPHA = 0.6f
 
 private val classColors =
     listOf(
@@ -170,34 +205,53 @@ fun LiveScreen(
             }
         }
         Hud(hud, view?.game, permissionDenied, Modifier.padding(8.dp))
-        view?.game?.let { Controls(pipeline.game, it, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
+        view?.game?.let {
+            Controls(pipeline.game, it, Modifier.align(Alignment.CenterEnd).padding(12.dp))
+            it.message?.let { m -> Message(m, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
+        }
     }
 }
 
-/** The setup controls: practice, suggest targets, what a touch edits, reset. */
+/** The setup controls as an icon rail on the right edge: practice, suggest targets, edit targets, reset. */
 @Composable
 private fun Controls(
     game: LiveGame,
     g: GameView,
     modifier: Modifier,
 ) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        g.message?.let { Text(it, color = Color.Yellow, fontSize = 14.sp, modifier = Modifier.background(Color(0x99000000)).padding(6.dp)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { game.setPractice(!g.practice) }) { Text(if (g.practice) "Practice: on" else "Practice") }
-            Button(onClick = { game.suggestTargets() }, enabled = g.practice) { Text("Suggest targets") }
-            Button(onClick = {
-                game.setEditMode(
-                    when (g.editMode) {
-                        EditMode.OFF -> EditMode.BOX
-                        EditMode.BOX -> EditMode.TARGETS
-                        EditMode.TARGETS -> EditMode.OFF
-                    },
-                )
-            }) { Text("Edit: " + g.editMode.name.lowercase()) }
-            Button(onClick = { game.resetTargets() }) { Text("Reset targets") }
-        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
+        RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
+        val editing = g.editMode != EditMode.OFF
+        RailButton(
+            if (editing) Icons.Default.Check else Icons.Default.Edit,
+            if (editing) "Done editing targets" else "Edit targets",
+            selected = editing,
+        ) { game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS) }
+        RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() }
     }
+}
+
+@Composable
+private fun RailButton(
+    icon: ImageVector,
+    description: String,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    FilledIconToggleButton(checked = selected, onCheckedChange = { onClick() }, enabled = enabled, modifier = Modifier.size(48.dp)) {
+        Icon(icon, contentDescription = description)
+    }
+}
+
+/** The status message, bottom center, clear of the rail. */
+@Composable
+private fun Message(
+    text: String,
+    modifier: Modifier,
+) {
+    Text(text, color = Color.Yellow, fontSize = 14.sp, modifier = modifier.background(Color(0x99000000)).padding(6.dp))
 }
 
 @Composable

@@ -32,14 +32,12 @@ class TrackDot(
 )
 
 /** What a touch on the picture edits. */
-enum class EditMode { OFF, BOX, TARGETS }
+enum class EditMode { OFF, TARGETS }
 
 /** What the live screen draws of the game. */
 class GameView(
     val tSec: Double,
     val tracks: List<TrackDot>,
-    /** The box as drawn (a box being drawn included), or null. */
-    val box: PatternBox?,
     val targets: TargetPair?,
     val summary: StatsSummary,
     val feedback: List<ActiveFeedback>,
@@ -149,10 +147,19 @@ class LiveGame(
         }
     }
 
+    /**
+     * Turns target editing on or off. The box is only the targets' reference frame and is never shown or edited:
+     * with none yet, a default one (the middle of the frame) gives the targets a place to start.
+     */
     fun setEditMode(mode: EditMode) {
         synchronized(lock) {
             cancelDrags()
             editMode = mode
+            if (mode == EditMode.TARGETS && boxEditor.box == null && frameWidthPx > 0) {
+                val w = frameWidthPx
+                val h = frameHeightPx
+                boxEditor.setBox(PatternBox(w * BOX_X_FRAC, h * BOX_TOP_FRAC, w * (1 - BOX_X_FRAC), h * BOX_BOTTOM_FRAC))
+            }
         }
     }
 
@@ -190,10 +197,10 @@ class LiveGame(
         tolPx: Double,
     ) {
         synchronized(lock) {
-            when (editMode) {
-                EditMode.BOX -> boxEditor.pointerDown(xPx, yPx, tolPx)
-                EditMode.TARGETS -> targetEditor.pointerDown(xPx, yPx, tolPx)
-                EditMode.OFF -> Unit
+            if (editMode == EditMode.TARGETS) {
+                // On a circle: move or resize it. Elsewhere: move both together (they move with the hidden box).
+                val onCircle = targetEditor.hover(xPx, yPx, tolPx) != null
+                targetEditor.pointerDown(xPx, yPx, tolPx, shift = !onCircle)
             }
         }
     }
@@ -203,21 +210,13 @@ class LiveGame(
         yPx: Double,
     ) {
         synchronized(lock) {
-            when (editMode) {
-                EditMode.BOX -> boxEditor.pointerMove(xPx, yPx)
-                EditMode.TARGETS -> targetEditor.pointerMove(xPx, yPx)
-                EditMode.OFF -> Unit
-            }
+            if (editMode == EditMode.TARGETS) targetEditor.pointerMove(xPx, yPx)
         }
     }
 
     fun pointerUp() {
         synchronized(lock) {
-            when (editMode) {
-                EditMode.BOX -> boxEditor.pointerUp()
-                EditMode.TARGETS -> targetEditor.pointerUp()
-                EditMode.OFF -> false
-            }
+            if (editMode == EditMode.TARGETS) targetEditor.pointerUp()
         }
     }
 
@@ -240,7 +239,6 @@ class LiveGame(
             GameView(
                 tSec = frameSec,
                 tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
-                box = boxEditor.displayBox,
                 targets = targetEditor.circles,
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
@@ -265,5 +263,8 @@ class LiveGame(
         const val DEFAULT_BALLS = 3
         const val NS_PER_SEC = 1e9
         const val MESSAGE_SEC = 4.0
+        const val BOX_X_FRAC = 0.2
+        const val BOX_TOP_FRAC = 0.1
+        const val BOX_BOTTOM_FRAC = 0.8
     }
 }
