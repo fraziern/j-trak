@@ -13,3 +13,9 @@ data class RoiRegion(
     /** The track's learned hue. */
     val hueDeg: Double,
 )
+
+/** The color search's answer for one region: the blob found for track [id], or null when it found none. */
+data class RoiResult(
+    val id: Int,
+    val blob: Blob?,
+)
