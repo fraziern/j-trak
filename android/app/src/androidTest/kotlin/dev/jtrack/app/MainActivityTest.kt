@@ -188,7 +188,22 @@ class MainActivityTest {
         waitFor(hasText("Tracker details"))
     }
 
+    /**
+     * Compose's test clock sometimes asks for a layout while the live camera view is being laid out ("performMeasureAndLayout
+     * called during measure layout", seen on a slow CI emulator); that passes on the next try.
+     */
     private fun assertTouchSizes() {
+        repeat(LAYOUT_TRIES - 1) {
+            try {
+                return checkTouchSizes()
+            } catch (_: RuntimeException) {
+                Thread.sleep(LAYOUT_RETRY_MS)
+            }
+        }
+        checkTouchSizes()
+    }
+
+    private fun checkTouchSizes() {
         val controls = compose.onAllNodes(hasClickAction())
         val count = controls.fetchSemanticsNodes().size
         check(count > 0) { "no controls on the screen" }
@@ -208,6 +223,8 @@ class MainActivityTest {
         }
 
     private companion object {
+        const val LAYOUT_TRIES = 3
+        const val LAYOUT_RETRY_MS = 500L
         /** Loading the model and opening the camera take a while on a CI emulator. */
         const val TIMEOUT_MS = 60_000L
         const val START_WAIT_MS = 5_000L

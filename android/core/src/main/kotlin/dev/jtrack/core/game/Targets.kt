@@ -255,7 +255,9 @@ class TargetEditor(
                 // Where the grabbed circle's center is now, as its distance from the center line (the other circle is
                 // its mirror, so crossing the line just swaps the sides) and its height. The circles may not leave
                 // the frame.
-                val dxPx = min(min(abs(x - d.grabDx - cx), cx), max(0.0, frameWidthPx - cx))
+                // They may not touch each other either: the center line is at least a radius from each circle's center.
+                val minDxPx = radiusFrac * widthPx
+                val dxPx = min(max(abs(x - d.grabDx - cx), minDxPx), min(cx, max(0.0, frameWidthPx - cx)))
                 val yPx = clamp(y - d.grabDy, 0.0, frameHeightPx)
                 targetValue = Target(dxPx / (widthPx / 2), (yPx - box.y1) / heightPx, radiusFrac)
             }
@@ -339,7 +341,7 @@ class TargetEditor(
     /** Sets the target's place directly (for a saved setup); the radius stays the slider's. */
     fun setTarget(place: Place) {
         if (!place.xFrac.isFinite() || !place.yFrac.isFinite()) return
-        targetValue = Target(place.xFrac, place.yFrac, radiusFrac)
+        targetValue = Target(max(place.xFrac, 2 * radiusFrac), place.yFrac, radiusFrac)
         drag = null
     }
 
@@ -347,7 +349,15 @@ class TargetEditor(
     fun setRadiusFrac(newRadiusFrac: Double) {
         if (!newRadiusFrac.isFinite()) return
         radiusFrac = clamp(newRadiusFrac, MIN_RADIUS_FRAC, maxRadiusFrac)
-        targetValue = targetValue?.copy(radiusFrac = radiusFrac)
+        val box = getBox()
+        if (box != null && frameWidthPx > 0) {
+            // The circles stay in the frame, so they can only grow as far as their centers can be pushed apart.
+            val cx = centerXPx(box)
+            val roomPx = min(cx, max(0.0, frameWidthPx - cx))
+            radiusFrac = clamp(radiusFrac, MIN_RADIUS_FRAC, max(MIN_RADIUS_FRAC, roomPx / (box.x2 - box.x1)))
+        }
+        // A circle that grows into its mirror pushes it (and itself) away from the center line.
+        targetValue = targetValue?.let { it.copy(xFrac = max(it.xFrac, 2 * radiusFrac), radiusFrac = radiusFrac) }
     }
 
     /** Puts the target back in the top corners of the box, keeping the radius. */

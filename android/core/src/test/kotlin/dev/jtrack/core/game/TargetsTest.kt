@@ -405,4 +405,25 @@ class TargetsTest {
         assertEquals(0.6, clampRadiusFrac(0.6, 0.1, 0.8), 0.0)
         assertEquals(MAX_RADIUS_FRAC, clampRadiusFrac(0.6, 0.1), 0.0)
     }
+
+    @Test
+    fun growingTheRadiusPushesTheCirclesApartInsteadOfOverlapping() {
+        val editor = TargetEditor({ box })
+        editor.setFrame(w, h)
+        editor.setTarget(Place(0.3, 0.1)) // centers 60 px from the center line
+        editor.setRadiusFrac(0.2) // 80 px: they would overlap
+        val (left, right) = editor.circles!!
+        assertTrue(right.xPx - left.xPx >= 2 * right.radiusPx - 1e-9)
+    }
+
+    @Test
+    fun draggingACircleTowardTheCenterLineStopsWhenTheyTouch() {
+        val editor = TargetEditor({ box })
+        editor.setFrame(w, h)
+        editor.setRadiusFrac(0.1) // 40 px
+        editor.pointerDown(460.0, 90.0, tol)
+        editor.pointerMove(300.0, 90.0) // onto the center line
+        val (left, right) = editor.circles!!
+        assertEquals(2 * right.radiusPx, right.xPx - left.xPx, 1e-9)
+    }
 }

@@ -58,6 +58,8 @@ Launching it opens the front camera (1280x720 YUV at 60 fps where the device lis
 
 The scoring and setup code of `src/game/` (pattern box, targets, hits, stats, practice, settings, history records, round metrics and analysis) is in `core` too (N4), tested by `./gradlew :core:test`; the web tests are translated one to one, and `PipelineTest` runs the tracker, peak detector, hit evaluation and stats together on the synthetic cascade. The round scorer, round flow, throw arcs, finished-round record, history export file and arcade popups follow with the milestones that use them (N5, N7, N8).
 
+The two target circles never overlap in the app (a deliberate difference from the web): making the radius larger, or dragging a circle toward the center line, pushes the circles apart until they just touch. The rule is `xFrac >= 2 * radiusFrac` in `TargetEditor`.
+
 ### Replay a track log through the Kotlin tracker (dev)
 
 The tracker and peak detector in `android/core` give the web app's results bit for bit. To check that on a recorded track log (the web's, or one the phone wrote), from the repo root:
