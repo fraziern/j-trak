@@ -41,6 +41,8 @@ Debug builds use the Android debug key that Gradle creates; nothing to set up. R
 
 Launching it opens the front camera (1280x720 YUV at 60 fps where the device lists it), runs the `ball-416` model on the CPU at a cadence set from the measured round trip, and shows the upright picture (mirrored like a selfie) with the detector's boxes and a HUD: capture fps, camera id and timestamp source, preprocessing, model and post-processing ms, detections per second, thermal status. The app does not track, score or save anything yet: the tracker, peak detector and track-log writer are in `core` (N3) but not wired into the screen until N5. Backgrounding the app stops the camera; coming back restarts it.
 
+The scoring and setup code of `src/game/` (pattern box, targets, hits, stats, practice, settings, history records, round metrics and analysis) is in `core` too (N4), tested by `./gradlew :core:test`; the web tests are translated one to one, and `PipelineTest` runs the tracker, peak detector, hit evaluation and stats together on the synthetic cascade. The round scorer, round flow, throw arcs, finished-round record, history export file and arcade popups follow with the milestones that use them (N5, N7, N8).
+
 ### Replay a track log through the Kotlin tracker (dev)
 
 The tracker and peak detector in `android/core` give the web app's results bit for bit. To check that on a recorded track log (the web's, or one the phone wrote), from the repo root:
@@ -54,7 +56,7 @@ DUMP_PEAKS=<peaks-ts.json> npx vite-node tools/replayPeaks.ts -- fixtures-privat
 npx vite-node tools/scorePeakList.ts -- fixtures-private/logs/<log>.json <peaks-kt.json> <peaks-ts.json>
 ```
 
-`scorePeakList` prints the `eval:peaks` score of the Kotlin peaks and, with the second list, how many peaks agree and the largest time and position differences (both 0 when the port is exact). Without `JTRACK_REPLAY_LOG` the replay test is skipped. It reads the logs with kotlinx-serialization-json, a test-only dependency.
+`scorePeakList` prints the `eval:peaks` score of the Kotlin peaks and, with the second list, how many peaks agree and the largest time and position differences (both 0 when the port is exact). Without `JTRACK_REPLAY_LOG` the replay test is skipped. It reads the logs with kotlinx-serialization-json.
 
 ### Run a clip through the detector (dev)
 
