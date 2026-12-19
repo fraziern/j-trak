@@ -43,25 +43,41 @@ kotlin {
 
 // The models and sounds are the web app's single copy under ../public; they are copied into the
 // build, never duplicated in git (SPEC A-D6, section 4).
-val copyWebAssets by tasks.registering(Copy::class) {
-    val publicDir = rootProject.layout.projectDirectory.dir("../public")
-    from(publicDir.dir("models")) {
-        include("ball-320.*", "ball-416.*")
-        into("models")
-    }
-    from(publicDir.dir("sounds")) {
-        include("*.wav")
-        into("sounds")
-    }
-    into(layout.buildDirectory.dir("generated/webAssets"))
-    doFirst {
-        val model = publicDir.file("models/ball-416.onnx").asFile
+abstract class CopyWebAssets : DefaultTask() {
+    @get:InputDirectory
+    abstract val publicDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val src = publicDir.get().asFile
+        val model = src.resolve("models/ball-416.onnx")
         check(model.exists()) { "Missing $model: the web app's models are the single copy (SPEC A-D6)" }
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        for (name in listOf("ball-320", "ball-416")) {
+            for (ext in listOf("onnx", "json")) {
+                src.resolve("models/$name.$ext").copyTo(out.resolve("models/$name.$ext"), overwrite = true)
+            }
+        }
+        src.resolve("sounds").listFiles { f -> f.extension == "wav" }.orEmpty().forEach {
+            it.copyTo(out.resolve("sounds/${it.name}"), overwrite = true)
+        }
     }
 }
 
-// Every task that reads the assets (merge, lint) now depends on the copy through the source directory.
-android.sourceSets["main"].assets.srcDir(files(layout.buildDirectory.dir("generated/webAssets")).builtBy(copyWebAssets))
+val copyWebAssets by tasks.registering(CopyWebAssets::class) {
+    publicDir.set(rootProject.layout.projectDirectory.dir("../public"))
+}
+
+// Registered through the variant API so every task that reads the assets (merge, lint) depends on the copy.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyWebAssets, CopyWebAssets::outputDir)
+    }
+}
 
 dependencies {
     implementation(project(":core"))
