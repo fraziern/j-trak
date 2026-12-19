@@ -2,7 +2,9 @@ package dev.jtrack.app.pipeline
 
 import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundPhase
+import dev.jtrack.core.game.SavedBox
 import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.defaultSettings
 import org.junit.Assert.assertEquals
@@ -112,6 +114,61 @@ class LiveGameTest {
         assertTrue(view.marks.isEmpty())
         assertTrue(view.summary.scored > 0)
         assertTrue(view.feedback.any { it.entry.showScore })
+    }
+
+    @Test
+    fun theCountdownLeavesNoDotsAndJudgesNothing() {
+        juggle(0, 8)
+        game.suggestTargets()
+        countHitTones()
+        frameAt(30.0) // the dots so far are still up, the feedback is not
+        val dots = game.snapshot().marks.size
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 10)) }
+        game.startRound()
+        juggle(31, 35)
+        assertEquals(RoundPhase.STARTING, phase())
+        assertTrue(game.snapshot().marks.size <= dots)
+        assertTrue(game.snapshot().feedback.isEmpty())
+        assertEquals(0, hitTones)
+    }
+
+    @Test
+    fun afterARoundTheDotsAreBackAndNothingCounts() {
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        juggle(8, 12)
+        game.stopRound()
+        game.interrupt("the round is closed at once") // without waiting for its last throws
+        assertTrue(game.snapshot().summary.scored > 0)
+        game.dismissRound()
+        juggle(12, 16)
+        val view = game.snapshot()
+        assertEquals(RoundPhase.IDLE, view.round.phase)
+        assertTrue(view.marks.isNotEmpty())
+        assertTrue(view.feedback.any { it.entry.hit && !it.entry.showScore })
+        assertEquals(0, view.summary.scored)
+    }
+
+    private val savedSetup =
+        defaultSettings.copy(box = SavedBox(440.0, 160.0, 840.0, 560.0, 1280.0, 720.0), target = Place(0.5, 0.1))
+
+    @Test
+    fun aSavedSetupIsMarkedAsRestored() {
+        frameAt(0.0)
+        game.applySettings(savedSetup)
+        assertTrue(game.snapshot().setupRestored)
+    }
+
+    @Test
+    fun aSetupMadeBeforeTheLoadIsKeptAndNotMarkedAsRestored() {
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS)
+        val made = game.snapshot().targets
+        game.applySettings(savedSetup)
+        assertFalse(game.snapshot().setupRestored)
+        assertEquals(made, game.snapshot().targets)
     }
 
     @Test

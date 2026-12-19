@@ -500,6 +500,7 @@ class LiveGame(
         overSummary = null
         interruption = null
         scorer.stopAutoCorrect()
+        scorer.reset() // the round's score is not shown between rounds
     }
 
     /** The next round length on offer (off, 30 s, ... 3 min), for the next round. */

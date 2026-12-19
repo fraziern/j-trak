@@ -817,7 +817,7 @@ function syncStartButton(): void {
   startButton.textContent = stopping ? 'Stop' : 'Start';
   startButton.title = stopping ? 'End the round now and show its dashboard' : startButtonTitle;
   startButton.classList.toggle('stop', stopping);
-  suggestButton.disabled = stopping; // it works from the dots, which a round does not leave
+  suggestButton.disabled = roundIsScoring(); // it works from the dots, which a round does not leave
 }
 /** The round is over: saves it and shows its dashboard. */
 function showRoundSummary(): void {
@@ -898,6 +898,10 @@ function tickRound(): void {
   }
 }
 const suggestHint = 'Throw a few, then Suggest targets';
+/** With no setup yet (so no box for the targets to hang on), says in the drawer what to do next. */
+function showSetupHint(): void {
+  if (patternBox.box === null) setupStatus.textContent = suggestHint;
+}
 suggestButton.addEventListener('click', () => {
   const marks = apexMarks.active(tracking.frameSec, trailFadeSec);
   // No box drawn (the usual start): one implied by the throws serves as the targets' frame.
@@ -1402,6 +1406,7 @@ async function activate(source: FrameSource, start: () => Promise<VideoInfo>): P
     stageMessage.hidden = true;
     transport.hidden = source.kind !== 'file'; // a camera has nothing to play or seek
     canvas.hidden = false;
+    showSetupHint();
   } catch (err) {
     if (err instanceof LoadSupersededError) return; // a newer start owns the UI now
     if (activeSource !== source) return;
@@ -1520,8 +1525,7 @@ if (
   void activate(cameraSource, () => cameraSource.start());
 }
 
-// A first run (no saved setup, so no box for the targets to hang on): say what to do next.
-if (saved.box === null) setupStatus.textContent = suggestHint;
+showSetupHint(); // a first run
 
 registerOfflineSupport(() => {
   toast.show('Ready to work offline');
