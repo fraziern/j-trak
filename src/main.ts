@@ -4,36 +4,24 @@ import { LoadSupersededError, type FrameSource, type VideoInfo } from './capture
 import { FrameStats } from './capture/frameStats';
 import { RoiClient } from './capture/roiClient';
 import { VideoFileSource } from './capture/videoFileSource';
-import { identityClassIds } from './detect/ballClasses';
 import { WorkerDetector } from './detect/workerDetector';
 import { DetectionController } from './ui/detectionController';
 import { detectorModels, trialModels } from './detect/models';
 import { drawDetections } from './ui/detectionOverlay';
 import { drawTracks } from './ui/trackOverlay';
+import { bpmFromApexes, clampBpm } from './game/metronome';
 import {
-  bpmFromApexes,
-  clampBpm,
-  maxThrowsKept,
-  classifyTempo,
-  rollingTempo,
-  type TempoClass,
-} from './game/metronome';
-import { ArcadeTracker } from './game/arcade';
-import {
-  BallColorCounter,
   BallCountWatch,
   ballCountText,
   isBallCount,
   parseBallCount,
   type BallCount,
 } from './game/ballCount';
-import { dropSec } from './game/drop';
 import { ArcadePopups } from './ui/arcadePopups';
 import { SoundPack } from './ui/soundPack';
 import { Metronome } from './ui/metronome';
 import { drawFeedbackTrails } from './ui/feedbackTrail';
 import { drawThrowArcs } from './ui/throwArcs';
-import { ArcStore, buildArc } from './game/throwArcs';
 import { trailStyleLabels, trailStyles, type TrailStyle } from './game/trailShape';
 import { PatternBoxEditor, type PatternBox } from './game/patternBox';
 import { settingsVersion, type Settings, type SourceKind } from './game/settings';
@@ -51,16 +39,8 @@ import {
 import { isRoundMode, sniperShrinkSec, type RoundMode } from './game/roundMode';
 import { TargetInput } from './ui/targetInput';
 import { drawTargets } from './ui/targetOverlay';
-import { PeakDetector, peakOptionsForFrame, type Peak } from './track/peakDetector';
-import { evaluatePeak, type HitResult } from './game/hits';
-import {
-  AutoCorrector,
-  isWorthMoving,
-  rebuildRun,
-  translatePair,
-  type RunPeak,
-  type Shift,
-} from './game/autoCorrect';
+import type { Peak } from './track/peakDetector';
+import { translatePair, type Shift } from './game/autoCorrect';
 import { FeedbackLog } from './game/feedback';
 import {
   ApexMarks,
@@ -73,7 +53,7 @@ import { drillLabel, drillLengthsSec, parseDrillSec } from './game/drill';
 import { parsePattern, patternsOf, type RoundRecord } from './game/history';
 import { storedRound } from './game/finishedRound';
 import { RoundFlow } from './game/roundFlow';
-import { RoundTimeline, roundThrow, type RoundThrow } from './game/roundLog';
+import { RoundScorer, type ScoredPeak } from './game/roundScorer';
 import { RoundDashboard } from './ui/roundDashboard';
 import { RoundTimer } from './ui/roundTimer';
 import { captureStill, type Still } from './ui/stillCapture';
@@ -86,24 +66,11 @@ import { HistoryDialog } from './ui/historyDialog';
 import { RoundHistory } from './ui/roundHistory';
 import { registerOfflineSupport } from './ui/offline';
 import { siteswapBalls } from './game/siteswap';
-import {
-  addBonus,
-  addResult,
-  emptyStats,
-  isScoreMode,
-  summarize,
-  type ScoreMode,
-} from './game/stats';
+import { isScoreMode, type ScoreMode } from './game/stats';
 import { formatRows, scoreboardText, screenSide, statsRows } from './ui/statsPanel';
 import { downloadTextFile } from './ui/downloadFile';
-import { TrackLog, type LogRecord } from './track/trackLog';
-import { LiveErrorMeter } from './track/liveError';
-import {
-  TrackManager,
-  trackerOptionsForFrame,
-  type TrackManagerOptions,
-} from './track/trackManager';
-import { detectionsInZone, inZone } from './track/zoneFilter';
+import type { TrackManagerOptions } from './track/trackManager';
+import { TrackingPipeline } from './track/trackingPipeline';
 import appVersion from 'virtual:git-version';
 import { Hud } from './ui/hud';
 import { Ema } from './util/ema';
@@ -144,10 +111,16 @@ controls.onScrubChange = (scrubbing) => {
   else scheduler.endSeekGesture();
 };
 const frameStats = new FrameStats();
-/** What the tracker saw and decided, for the "Save track log" button (SPEC 2.8). */
-const trackLog = new TrackLog();
-/** The frame on screen, so detector and color-search results can say when they arrived. */
-let lastFrameSec = 0;
+/** Dev only: `?opts={"resetRadiusPx":30}` overrides tracker options, to try values on a clip. */
+const devTrackerOptions: TrackManagerOptions = import.meta.env.DEV
+  ? (JSON.parse(new URLSearchParams(location.search).get('opts') ?? '{}') as TrackManagerOptions)
+  : {};
+/** The tracker and peak detector, with what they are fed and the track log. */
+const tracking = new TrackingPipeline({
+  expectedBalls: saved.ballCount,
+  trackerOptions: devTrackerOptions,
+  zone: currentZone,
+});
 
 /**
  * Stalls of the main thread go in the track log as notes, with what Chrome says ran (long
@@ -166,7 +139,7 @@ if (typeof PerformanceObserver !== 'undefined') {
           top === undefined
             ? ''
             : ` ${top.sourceFunctionName ?? ''} ${(top.sourceURL ?? '').split('/').pop() ?? ''}`;
-        trackLog.note(lastFrameSec, `long frame ${entry.duration.toFixed(0)} ms${where}`);
+        tracking.note(`long frame ${entry.duration.toFixed(0)} ms${where}`);
       }
     }).observe({ type: 'long-animation-frame', buffered: false });
   } catch {
@@ -176,48 +149,23 @@ if (typeof PerformanceObserver !== 'undefined') {
 /** How many balls the player juggles (SPEC 7.1); the tracker and Match my throws use it. */
 let ballCount: BallCount = saved.ballCount;
 const ballCountWatch = new BallCountWatch();
-/** The colors the tracker follows during a round: the round's ball count (SPEC 8.3). */
-const ballColors = new BallColorCounter();
-let tracker = new TrackManager({
-  expectedBalls: ballCount,
-  onEvent: (e) => {
-    trackLog.event(e);
-  },
-});
-let trackerHeightPx = 0;
-/** Peaks (SPEC 3.1) are scored against the targets and shown as feedback (3.5). */
-let peakDetector = new PeakDetector();
+/** Scores the peaks (SPEC 3.4): the stats, and the round's throws and arcs. */
+const scorer = new RoundScorer(tracking.log);
 const feedback = new FeedbackLog();
-/** The arcs of a round's scored throws, kept on screen when Visible arcs is on (SPEC 8.1). */
-const arcStore = new ArcStore();
 const audio = new AudioFeedback();
 const metronome = new Metronome(audio);
 const soundPack = new SoundPack(
   audio,
   import.meta.env.DEV ? new URLSearchParams(location.search).get('sounds') : null, // dev: ?sounds=alt tries public/sounds/alt/ first
 );
-const arcade = new ArcadeTracker();
 const arcadePopups = new ArcadePopups(byId('arcade', HTMLElement), (popup) => {
   soundPack.play(popup.kind);
 });
-/** The scored throws' apex times this round, for the rolling tempo (SPEC 5.10). */
-let throwTimesSec: number[] = [];
 const peakLatencyMs = new Ema(0.2);
 /** The last scored peak, for the HUD. */
 let lastResultText = '–';
-/** Peaks in this pass of the clip (reset by a seek, a loop or a new source), by what scoring did with them (HUD `peaks`). */
-const peakCounts = { hit: 0, miss: 0, low: 0, off: 0 };
-/** Session stats (SPEC 3.6): reset by the button, a new source, and a clip's seek or loop. */
-let stats = emptyStats();
 /** The round being played: its phase, clock and target size. */
 const round = new RoundFlow();
-/** The scored throws behind `stats`, for the round dashboard (SPEC 5.8); cleared with them. */
-let roundThrows: RoundThrow[] = [];
-const roundTimeline = new RoundTimeline();
-/** Shifts the targets to fit the throws early in a run, once (SPEC 5.9). */
-const autoCorrector = new AutoCorrector();
-/** The track log's record of each of the run's peaks, to rewrite when they are scored again. */
-const runLogRecords = new Map<RunPeak['peak'], LogRecord>();
 const statsPanel = byId('stats-panel', HTMLElement);
 const statsText = byId('stats-text', HTMLPreElement);
 const scoreValue = byId('score-value', HTMLElement);
@@ -255,7 +203,7 @@ scoreModeSelect.addEventListener('change', () => {
 /** Writes the panel: shown while the targets are, with the sides as they are drawn. */
 function renderStats(): void {
   statsPanel.hidden = !targetsToggle.checked;
-  const summary = summarize(stats);
+  const { summary } = scorer;
   statsText.textContent = formatRows(statsRows(summary, videoCanvas.mirrored));
   // The big score in the corner (SPEC 6.2, 6.4): by the chosen mode, the left/right breakout, then hits and streak.
   const board = scoreboardText(summary, scoreModeNow(), videoCanvas.mirrored);
@@ -269,15 +217,10 @@ function renderStats(): void {
   }
   shownScore = board.value;
 }
+/** By the button, a new round, a new source, and a clip's seek or loop. */
 function resetStats(): void {
-  stats = emptyStats();
-  roundThrows = [];
-  throwTimesSec = [];
-  arcade.reset();
+  scorer.reset();
   arcadePopups.clear();
-  arcStore.clear(); // a new round starts with no trails (SPEC 8.1)
-  autoCorrector.clear();
-  runLogRecords.clear();
   renderStats();
 }
 byId('stats-reset', HTMLButtonElement).addEventListener('click', resetStats);
@@ -295,30 +238,16 @@ const historyDialog = new HistoryDialog({
   },
 });
 
-function resetPeakCounts(): void {
-  peakCounts.hit = peakCounts.miss = peakCounts.low = peakCounts.off = 0;
-}
 const roiClient = new RoiClient();
-/** Dev only: `?opts={"resetRadiusPx":30}` overrides tracker options, to try values on a clip. */
-const devTrackerOptions: TrackManagerOptions = import.meta.env.DEV
-  ? (JSON.parse(new URLSearchParams(location.search).get('opts') ?? '{}') as TrackManagerOptions)
-  : {};
 /** Dev only: `?noroi` switches the color search off, to compare the ring error without it. */
 const roiEnabled = !(import.meta.env.DEV && new URLSearchParams(location.search).has('noroi'));
 /** Dev only: `?zone=off` or `?zone={"side":0.3}` switches off or resizes the tracking zone. */
 const zoneMargins = parseZoneParam(
   import.meta.env.DEV ? new URLSearchParams(location.search).get('zone') : null,
 );
-/** Detector boxes and color blobs kept from the tracker for being outside the zone (HUD `zone`). */
-const zoneDropped = { boxes: 0, blobs: 0 };
-/** How far the rings drawn were from the detector's balls, a few frames later (SPEC 2.5). */
-let ringError = new LiveErrorMeter(50);
 /** Main-thread ms per frame spent on tracking: advance, the ROI step and the detector results. */
 const trackerMs = new Ema(0.1);
-/** Share of the ROI searches that found their ball, and the worker's ms per search. */
-const roiHitRate = new Ema(0.1);
-const roiWorkerMs = new Ema(0.1);
-/** Time spent in `tracker.ingest` since the last frame, added to that frame's tracker ms. */
+/** Time spent on detector and color-search results since the last frame, added to that frame's tracker ms. */
 let ingestMs = 0;
 const hud = new Hud(byId('hud', HTMLPreElement));
 const toast = new Toast(byId('toast', HTMLElement));
@@ -357,7 +286,7 @@ const ballCountSelect = byId('ball-count-select', HTMLSelectElement);
 ballCountSelect.value = String(ballCount);
 ballCountSelect.addEventListener('change', () => {
   ballCount = parseBallCount(ballCountSelect.value);
-  tracker.setExpectedBalls(ballCount);
+  tracking.setExpectedBalls(ballCount);
   ballCountWatch.reset();
   // A siteswap for another number of balls no longer applies; a pattern's name stays.
   const patternBalls = siteswapBalls(patternInput.value);
@@ -424,27 +353,23 @@ function logName(): string {
 }
 
 /** The track log so far, as the Save track log button and ?autolog write it. */
-function buildTrackLog(): ReturnType<TrackLog['toJSON']> {
-  const heightPx = trackerHeightPx;
-  zoneForTracker();
-  return trackLog.toJSON({
+function buildTrackLog(): ReturnType<TrackingPipeline['savedLog']> {
+  return tracking.savedLog({
     clip: logName(),
     widthPx: activeSource?.video.videoWidth ?? 0,
-    heightPx,
     app: appVersion,
     ...(detection.info === null ? {} : { detector: detection.info }),
-    options: heightPx > 0 ? { ...trackerOptionsForFrame(heightPx), ...devTrackerOptions } : {},
   });
 }
 function logFileName(): string {
   const base = logName()
     .replace(/\.[^.]+$/, '')
     .replace(/[^\w-]+/g, '_');
-  return `track-log-${base}-${lastFrameSec.toFixed(1)}s.json`;
+  return `track-log-${base}-${tracking.frameSec.toFixed(1)}s.json`;
 }
 
 byId('save-log-button', HTMLButtonElement).addEventListener('click', () => {
-  trackLog.note(lastFrameSec, 'saved'); // marks the moment you pressed the button
+  tracking.note('saved'); // marks the moment you pressed the button
   downloadTextFile(logFileName(), JSON.stringify(buildTrackLog()));
 });
 
@@ -465,7 +390,7 @@ if (autoLog) {
   hooks.__juggleSaveLog = () => saveRoundLog('clip-end');
 }
 async function saveRoundLog(note = 'round-end'): Promise<string> {
-  trackLog.note(lastFrameSec, note);
+  tracking.note(note);
   // Wall clock in the file name only, so repeated runs of one clip do not overwrite each other.
   const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
   const name = logFileName().replace(/\.json$/, `-${stamp}.json`);
@@ -502,17 +427,17 @@ videoCanvas.addOverlay((ctx, view) => {
   drawFeedbackTrails(
     ctx,
     view,
-    tracker.tracks,
+    tracking.tracker.tracks,
     trailStyle,
     metronomePulseToggle.checked ? metronome.pulse() : 0,
   );
 });
 // The visible arcs (SPEC 8.1): the arcs of the last few seconds' scored throws, fading, in the throwing hand's color.
 videoCanvas.addOverlay((ctx, view) => {
-  if (visibleTrailsToggle.checked) drawThrowArcs(ctx, view, arcStore.visible(lastFrameSec));
+  if (visibleTrailsToggle.checked) drawThrowArcs(ctx, view, scorer.arcs.visible(tracking.frameSec));
 });
 videoCanvas.addOverlay((ctx, view) => {
-  if (showTrackerAids()) drawTracks(ctx, view, tracker.tracks);
+  if (showTrackerAids()) drawTracks(ctx, view, tracking.tracker.tracks);
 });
 // The pattern box (SPEC 3.2) lives in unmirrored video pixels and outlasts a source switch: a
 // frame of another size scales it, and hiding it (the toggle) does not clear it.
@@ -543,17 +468,12 @@ function zoneWhen(practice: boolean): PatternBox | null {
     targets: targets.circles,
   });
 }
-/** The zone to filter the tracker's input with, noted in the track log when it changes. */
-function zoneForTracker(): PatternBox | null {
-  const zone = currentZone();
-  trackLog.zone(lastFrameSec, zone);
-  return zone;
-}
 function zoneHudText(): string {
   if (zoneMargins === null) return 'off';
   if (patternBox.box === null) return 'off (no pattern box)';
   if (practiceToggle.checked) return 'off (practice)';
-  return `on, ${String(zoneDropped.boxes)} boxes and ${String(zoneDropped.blobs)} blobs dropped`;
+  const { boxes, blobs } = tracking.zoneDropped;
+  return `on, ${String(boxes)} boxes and ${String(blobs)} blobs dropped`;
 }
 const targetsToggle = byId('targets-toggle', HTMLInputElement);
 const radiusSlider = byId('radius-slider', HTMLInputElement);
@@ -573,7 +493,7 @@ function updateEditing(): void {
   if (targetsOn) targetInput.setEnabled(true);
 }
 boxToggle.addEventListener('change', () => {
-  if (boxToggle.checked) autoCorrector.disarm(); // the setup is being changed by hand
+  if (boxToggle.checked) scorer.stopAutoCorrect(); // the setup is being changed by hand
   updateEditing();
   persistSoon();
 });
@@ -669,7 +589,7 @@ autoCorrectButton.addEventListener('click', () => {
   toast.show(
     autoCorrectToggle.checked ? 'Enabled target auto-correct' : 'Disabled target auto-correct',
   );
-  if (!autoCorrectToggle.checked) autoCorrector.disarm(); // back on takes effect next run
+  if (!autoCorrectToggle.checked) scorer.stopAutoCorrect(); // back on takes effect next run
   persistSoon();
 });
 const bpmSlider = byId('bpm-slider', HTMLInputElement);
@@ -750,13 +670,13 @@ metronomeTailToggle.addEventListener('change', () => {
   persistSoon();
 });
 byId('targets-reset-button', HTMLButtonElement).addEventListener('click', () => {
-  autoCorrector.disarm();
+  scorer.stopAutoCorrect();
   targets.reset();
   videoCanvas.draw();
   persistSoon();
 });
 byId('box-clear-button', HTMLButtonElement).addEventListener('click', () => {
-  autoCorrector.disarm();
+  scorer.stopAutoCorrect();
   patternBox.clear();
   videoCanvas.draw();
   persistSoon();
@@ -855,7 +775,7 @@ fadeSlider.addEventListener('input', () => {
 });
 videoCanvas.addOverlay((ctx, view) => {
   if (practiceToggle.checked) {
-    drawApexMarks(ctx, view, practiceMarks.active(lastFrameSec, trailFadeSec));
+    drawApexMarks(ctx, view, practiceMarks.active(tracking.frameSec, trailFadeSec));
   }
   if (round.startSecondsLeft > 0) drawCountdown(ctx, view, round.startSecondsLeft);
 });
@@ -913,8 +833,7 @@ function cancelRound(): void {
 /** Clears what a running round has on the page: the sounds, the timer and the dashboard. */
 function clearRound(): void {
   metronome.stop();
-  autoCorrector.disarm();
-  runLogRecords.clear();
+  scorer.stopAutoCorrect();
   glide = null;
   roundTimer.hide();
   roundDashboard.hide();
@@ -923,7 +842,7 @@ function clearRound(): void {
 }
 /** Ends the running round now, before its time or with no time set. */
 function endRound(): void {
-  round.end(performance.now(), roundTimeline.elapsedSec);
+  round.end(performance.now(), scorer.elapsedSec);
   onRoundEnding();
 }
 /** The clock has stopped: a final tone now, and the dashboard once the last throws have been scored. */
@@ -956,8 +875,8 @@ function showRoundSummary(): void {
     footageSec,
     bpm,
     patternText: patternInput.value,
-    ballsSeen: ballColors.detected(ballCount),
-    throws: [...roundThrows],
+    ballsSeen: scorer.ballsSeen(ballCount),
+    throws: scorer.throws,
     mode: scoreModeNow(),
     mirrored: videoCanvas.mirrored,
     targets: targets.circles,
@@ -966,8 +885,8 @@ function showRoundSummary(): void {
       heightPx: roundStill?.heightPx ?? (video?.videoHeight || canvas.height),
     },
     stillUrl: roundStill?.canvas.toDataURL('image/jpeg', 0.85) ?? null,
-    arcs: arcStore.counted(),
-    summary: summarize(stats),
+    arcs: scorer.arcs.counted(),
+    summary: scorer.summary,
   });
   if (record.throws > 0) roundHistory.add({ record, detail }); // else there is nothing to keep
   roundDashboard.show({ ...detail, durationSec, plannedSec, history: earlier });
@@ -989,10 +908,8 @@ async function openPastRound(record: RoundRecord): Promise<void> {
 }
 /** The Start countdown is done: scoring begins. */
 function beginRound(): void {
-  ballColors.reset();
-  roundTimeline.reset();
-  // Not if the pattern box was brought up during the countdown: the setup is being changed.
-  if (autoCorrectToggle.checked && !boxToggle.checked) autoCorrector.arm();
+  // No auto-correct if the pattern box was brought up during the countdown: the setup is being changed.
+  scorer.begin(autoCorrectToggle.checked && !boxToggle.checked);
   roundStill = activeSource === null ? null : captureStill(activeSource.video);
   round.begin(performance.now(), drillSec());
   syncStartButton();
@@ -1007,7 +924,7 @@ function tickRound(): void {
     // A paused clip does not play, so the round waits for it.
     paused: activeSource?.kind === 'file' && activeSource.video.paused,
     sniper: roundMode === 'sniper',
-    footageSec: roundTimeline.elapsedSec,
+    footageSec: scorer.elapsedSec,
   });
   if (tick === null) return;
   if (!tick.timed) {
@@ -1042,7 +959,7 @@ window.addEventListener('keydown', (e) => {
   practiceToggle.click(); // as the switch: it fires `change`
 });
 byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
-  const marks = practiceMarks.active(lastFrameSec, trailFadeSec);
+  const marks = practiceMarks.active(tracking.frameSec, trailFadeSec);
   // No box drawn (the usual start): one implied by the throws serves as the targets' frame.
   const box = patternBox.box ?? autoBox(marks, patternBox.frameSize);
   const setup = box === null ? null : suggestSetup(box, marks);
@@ -1090,7 +1007,7 @@ function startScoring(): void {
       showPracticeLabel();
       practiceMarks.clear();
       resetStats();
-      resetPeakCounts();
+      scorer.resetPeakCounts();
       say(
         roundMode === 'sniper' && drillSec() === 0
           ? 'Scoring (targets only shrink in a timed round)'
@@ -1200,7 +1117,7 @@ videoCanvas.addOverlay((ctx, view) => {
   drawFeedback(
     ctx,
     view,
-    feedback.active(lastFrameSec),
+    feedback.active(tracking.frameSec),
     ringAlphaNow(),
     metronomeRippleToggle.checked,
   );
@@ -1220,28 +1137,7 @@ detection.onResult = () => {
   const tSec = detection.latestMediaTimeSec;
   if (tSec !== null) {
     const startMs = performance.now();
-    const balls = detectionsInZone(zoneForTracker(), detection.ballDetections);
-    zoneDropped.boxes += detection.ballDetections.length - balls.length;
-    tracker.ingest(tSec, balls);
-    trackLog.detections(
-      lastFrameSec,
-      tSec,
-      detection.ballDetections.map((d) => ({
-        ...d.box,
-        score: d.score,
-        classId: d.classId,
-        ...(d.color === undefined
-          ? {}
-          : { hueDeg: d.color.hueDeg, saturation: d.color.saturation }),
-      })),
-    );
-    ringError.compare(
-      tSec,
-      balls.map((d) => ({
-        xPx: (d.box.x1 + d.box.x2) / 2,
-        yPx: (d.box.y1 + d.box.y2) / 2,
-      })),
-    );
+    tracking.detections(tSec, detection.ballDetections);
     ingestMs += performance.now() - startMs;
   }
   // A paused frame isn't redrawn by the frame loop, so show its boxes now.
@@ -1249,17 +1145,7 @@ detection.onResult = () => {
 };
 roiClient.onResult = (tSec, results, workerMs) => {
   const startMs = performance.now();
-  const zone = zoneForTracker();
-  for (const r of results) {
-    trackLog.blob(lastFrameSec, tSec, r.id, r.blob);
-    if (r.blob === null) continue;
-    if (zone !== null && !inZone(zone, r.blob.xPx, r.blob.yPx)) zoneDropped.blobs++;
-    else tracker.applyBlob(r.id, r.blob.xPx, r.blob.yPx, tSec);
-  }
-  if (results.length > 0) {
-    roiHitRate.add(results.filter((r) => r.blob !== null).length / results.length);
-  }
-  roiWorkerMs.add(workerMs);
+  tracking.blobs(tSec, results, workerMs);
   ingestMs += performance.now() - startMs;
 };
 detection.onStatusChange = () => {
@@ -1281,58 +1167,27 @@ scheduler.onFrame((frame) => {
   // Boxes from before a seek/loop belong to another moment: drop them.
   if (frame.discontinuity) {
     detection.clearResults();
-    tracker.reset();
-    peakDetector.reset();
+    tracking.discontinuity(frame.mediaTimeSec);
     feedback.clear();
     practiceMarks.clear();
     lastResultText = '–';
-    resetPeakCounts(); // the HUD counts are for this pass of the clip
-    zoneDropped.boxes = zoneDropped.blobs = 0;
+    scorer.resetPeakCounts(); // the HUD counts are for this pass of the clip
     // A clip's seek or loop starts a new pass; a camera has no such thing, so its session goes on.
     // (not mid-round: a clip shorter than the round loops, and the round counts all of it)
     const inRound = round.phase === 'running' || round.phase === 'ending';
     if (activeSource?.kind === 'file' && !inRound) resetStats();
-    trackLog.note(frame.mediaTimeSec, 'discontinuity');
     roiClient.cancel(); // its answer is about the old moment
-    ringError.reset();
-  }
-  const heightPx = activeSource?.video.videoHeight ?? 0;
-  if (heightPx > 0 && heightPx !== trackerHeightPx) {
-    trackerHeightPx = heightPx; // pixel gates and gravity scale with the frame
-    ringError = new LiveErrorMeter(0.05 * heightPx, { maxPairPx: 0.15 * heightPx });
-    peakDetector = new PeakDetector(peakOptionsForFrame(heightPx));
-    tracker = new TrackManager({
-      ...trackerOptionsForFrame(heightPx),
-      expectedBalls: ballCount, // only acts with `fullBirthBoost` (dev: `?opts=`); off by default
-      ...devTrackerOptions,
-      firstId: tracker.nextTrackId,
-      onEvent: (e) => {
-        trackLog.event(e);
-      },
-    });
   }
   const trackStartMs = performance.now();
-  lastFrameSec = frame.mediaTimeSec;
-  roundTimeline.advance(frame.mediaTimeSec, frame.discontinuity);
-  tracker.advance(frame.mediaTimeSec);
-  if (round.phase === 'running') {
-    const confirmed = tracker.tracks.filter((t) => t.status === 'active' || t.status === 'dormant');
-    if (confirmed.some((t) => t.status === 'active'))
-      ballColors.observe(
-        confirmed.map((t) => t.classId).filter((id) => identityClassIds.includes(id)),
-      );
-  }
-  trackLog.frame(frame.mediaTimeSec, tracker.tracks);
-  const scored = scorePeaks(frame.mediaTimeSec);
+  const peaks = tracking.frame(frame.mediaTimeSec, activeSource?.video.videoHeight ?? 0);
+  scorer.frame(frame.mediaTimeSec, frame.discontinuity);
+  if (round.phase === 'running') scorer.observeBalls(tracking.tracker.tracks);
+  const scored = scorePeaks(frame.mediaTimeSec, peaks);
   autoCorrectTargets(frame.mediaTimeSec);
   if (roiEnabled && colorSearchToggle.checked && activeSource !== null && !roiClient.busy) {
-    const regions = tracker.roiRequests();
+    const regions = tracking.roiRequests();
     if (regions.length > 0) void roiClient.search(activeSource.video, frame.mediaTimeSec, regions);
   }
-  ringError.record(
-    frame.mediaTimeSec,
-    tracker.tracks.filter((t) => t.status === 'active'),
-  );
   trackerMs.add(performance.now() - trackStartMs + ingestMs);
   ingestMs = 0;
   if (activeSource !== null) {
@@ -1351,51 +1206,12 @@ scheduler.onFrame((frame) => {
   frameCpuMs.add(performance.now() - startMs); // shown on the next HUD update
 });
 
-const outcomeOf = (result: HitResult | null): 'hit' | 'miss' | 'low' =>
-  result === null ? 'low' : result.hit ? 'hit' : 'miss';
-const loggedTarget = (result: HitResult | null) =>
-  result === null
-    ? undefined
-    : {
-        xPx: result.peak.xPx - result.dxPx,
-        yPx: result.peak.yPx - result.dyPx,
-        radiusPx: result.hitRadiusPx,
-        distPx: result.distPx,
-      };
-
-/**
- * When due (early in a run, once), shifts the targets to fit the throws and
- * scores those throws again against them (SPEC 5.9).
- */
+/** When due (early in a run, once), shifts the targets to fit the throws (SPEC 5.9). */
 function autoCorrectTargets(tSec: number): void {
   if (practiceToggle.checked || !targetsToggle.checked || boxToggle.checked) return;
   if (targets.dragging) return; // not from under the pointer
-  autoCorrector.checkDrop(roundTimeline.elapsedSec);
-  const due = autoCorrector.take(roundTimeline.elapsedSec);
-  if (due === null) return;
-  const radiusPx = targets.circles?.right.radiusPx;
-  if (radiusPx === undefined || !isWorthMoving(due.shift, radiusPx)) return;
-  const shift = targets.shift(due.shift.dxPx, due.shift.dyPx); // less if the frame stops it
-  if (shift === null || (shift.dxPx === 0 && shift.dyPx === 0)) return;
-  const { before, after, run } = autoCorrector.apply({ shift, from: due.from });
-  ({ stats, throws: roundThrows } = rebuildRun(run, roundTimeline));
-  after.forEach((p, i) => {
-    const was = before[i]?.result ?? null;
-    arcStore.setCounted(p.peak, p.result !== null);
-    // The HUD's counts are for this pass of the clip.
-    if (p.segment === roundTimeline.segment) {
-      peakCounts[outcomeOf(was)]--;
-      peakCounts[outcomeOf(p.result)]++;
-    }
-    const record = runLogRecords.get(p.peak);
-    if (record !== undefined) {
-      trackLog.rescorePeak(record, p.peak, outcomeOf(p.result), loggedTarget(p.result));
-    }
-  });
-  trackLog.note(
-    tSec,
-    `targets auto-corrected by ${shift.dxPx.toFixed(0)}, ${shift.dyPx.toFixed(0)} px`,
-  );
+  const shift = scorer.autoCorrect(tSec, targets);
+  if (shift === null) return;
   glide = { shift, startMs: performance.now() };
   renderStats();
   persistSoon();
@@ -1403,105 +1219,68 @@ function autoCorrectTargets(tSec: number): void {
 }
 
 /**
- * Keeps the arc of a scored peak (SPEC 8.1) whether or not Visible arcs is on, since the
- * dashboard shows them; `counted` is whether the peak is a hit or a miss, and auto-correct can
- * score it again.
+ * Scores this frame's peaks against the targets and gives the feedback. Scores only while the
+ * targets are shown and the pattern box is not being edited. Returns the peaks that were scored.
  */
-function keepArc(peak: Peak, counted: boolean): void {
-  const track = tracker.tracks.find((t) => t.id === peak.trackId);
-  if (track === undefined) return;
-  const arc = buildArc(peak, track.trail, tracker.gravityPxPerS2, { ballSizePx: track.sizePx });
-  if (arc !== null) arcStore.add(arc, counted);
-}
-
-/**
- * Finds this frame's peaks and scores them against the targets, adding feedback (and a tone for a
- * hit). Scores only while the targets are shown and the pattern box is not being edited. Returns
- * the peaks that were scored.
- */
-function scorePeaks(tSec: number): { tSec: number }[] {
-  const peaks = peakDetector.update(tSec, tracker.tracks, tracker.gravityPxPerS2);
-  const pair = targets.circles;
+function scorePeaks(tSec: number, peaks: readonly Peak[]): Peak[] {
   // After a drop or a pause the throw rate is no longer on tempo, and the tail should stop.
-  const lastThrowSec = throwTimesSec[throwTimesSec.length - 1];
-  if (metronome.onTempo && lastThrowSec !== undefined && tSec - lastThrowSec >= dropSec)
-    metronome.onTempo = false;
+  if (metronome.onTempo && scorer.tempoLost(tSec)) metronome.onTempo = false;
+  const pair = targets.circles;
   // Not during the Start countdown (a round's Again), and not once the round's dashboard is up.
   const scoring =
+    !practiceToggle.checked &&
     pair !== null &&
     targetsToggle.checked &&
     !boxToggle.checked &&
     round.phase !== 'over' &&
     round.phase !== 'starting';
-  const scored: { tSec: number }[] = [];
+  const scored: Peak[] = [];
   for (const peak of peaks) {
-    if (practiceToggle.checked) {
-      // Practice (SPEC 5.2): the apex leaves a fading dot and is not scored.
-      practiceMarks.add({
-        xPx: peak.xPx,
-        yPx: peak.yPx,
-        tSec: peak.detectedSec,
-        apexSec: peak.tSec,
-      });
-      peakCounts.off++;
-      trackLog.peak(peak, 'off');
-      continue;
-    }
     if (!scoring) {
-      peakCounts.off++;
-      trackLog.peak(peak, 'off');
+      // Practice (SPEC 5.2): the apex leaves a fading dot.
+      if (practiceToggle.checked)
+        practiceMarks.add({
+          xPx: peak.xPx,
+          yPx: peak.yPx,
+          tSec: peak.detectedSec,
+          apexSec: peak.tSec,
+        });
+      scorer.skip(peak);
       continue;
     }
-    const result = evaluatePeak(peak, pair, { radiusScale: round.targetScale });
-    keepArc(peak, result !== null);
-    peakCounts[outcomeOf(result)]++;
-    const record = trackLog.peak(peak, outcomeOf(result), loggedTarget(result));
-    // The metronome rewards the throw rate, not the beat (SPEC 5.10): the tempo of the last few
-    // throws against the BPM, whatever the phase.
-    let tempo: TempoClass | null = null;
-    if (result !== null && metronome.running) {
-      throwTimesSec.push(peak.tSec);
-      if (throwTimesSec.length > maxThrowsKept) throwTimesSec.shift();
-      tempo = classifyTempo(rollingTempo(throwTimesSec), bpmNow());
-      metronome.onTempo = tempo === 'onTempo';
-    }
-    const popups = result === null ? [] : arcade.onThrow(result.hit, tempo);
-    const bonus = popups.reduce((sum, p) => sum + p.points, 0);
-    if (autoCorrector.active) {
-      const at = { tSec: roundTimeline.timeOf(peak.tSec), segment: roundTimeline.segment };
-      autoCorrector.add({
-        peak,
-        targets: pair,
-        radiusScale: round.targetScale,
-        result,
-        ...at,
-        tempo,
-        bonus,
-      });
-      runLogRecords.set(peak, record);
-    }
-    if (result === null) continue; // a low pass
-    feedback.add(result, result.hit && tempo === 'onTempo');
-    stats = addResult(stats, result, tempo);
-    stats = addBonus(stats, bonus);
-    for (const popup of popups) {
-      if (!arcadeToggle.checked) break; // the bonus counts either way; the show is optional
-      arcadePopups.show(popup); // its sound plays as it appears
-    }
-    roundThrows.push(roundThrow(result, roundTimeline));
-    renderStats();
-    if (!result.hit) {
-      // misses.wav, or the synthesized thud while it loads or if the file is missing.
-      if (missSoundToggle.checked && !soundPack.play('misses')) audio.playMiss();
-    } else if (!metronome.running) audio.playHit(result.score); // the ticks are the sound
-    // The side as drawn: the mirrored display swaps the video-space sides.
-    const shownSide = screenSide(result.side, videoCanvas.mirrored);
-    lastResultText = result.hit
-      ? `hit ${shownSide} ${String(result.score)} (dx ${result.dxPx.toFixed(0)}, dy ${result.dyPx.toFixed(0)} px)`
-      : `miss ${shownSide} (${result.distPx.toFixed(0)} px out of ${result.hitRadiusPx.toFixed(0)})`;
+    const { tracks, gravityPxPerS2 } = tracking.tracker;
+    const outcome = scorer.score(peak, {
+      targets: pair,
+      radiusScale: round.targetScale,
+      bpm: metronome.running ? bpmNow() : null,
+      tracks,
+      gravityPxPerS2,
+    });
+    if (outcome === null) continue; // a low pass
+    showScored(outcome);
     scored.push(peak);
   }
   return scored;
+}
+
+/** The feedback for a hit or a miss: on the stage, in the stats and as a sound. */
+function showScored({ result, tempo, popups }: ScoredPeak): void {
+  if (metronome.running) metronome.onTempo = tempo === 'onTempo';
+  feedback.add(result, result.hit && tempo === 'onTempo');
+  if (arcadeToggle.checked) {
+    // The bonus counts either way; the show is optional. Its sound plays as it appears.
+    for (const popup of popups) arcadePopups.show(popup);
+  }
+  renderStats();
+  if (!result.hit) {
+    // misses.wav, or the synthesized thud while it loads or if the file is missing.
+    if (missSoundToggle.checked && !soundPack.play('misses')) audio.playMiss();
+  } else if (!metronome.running) audio.playHit(result.score); // the ticks are the sound
+  // The side as drawn: the mirrored display swaps the video-space sides.
+  const shownSide = screenSide(result.side, videoCanvas.mirrored);
+  lastResultText = result.hit
+    ? `hit ${shownSide} ${String(result.score)} (dx ${result.dxPx.toFixed(0)}, dy ${result.dyPx.toFixed(0)} px)`
+    : `miss ${shownSide} (${result.distPx.toFixed(0)} px out of ${result.hitRadiusPx.toFixed(0)})`;
 }
 
 /** frameIndex is null when filling the HUD without a frame callback (e.g. a paused clip). */
@@ -1518,6 +1297,8 @@ function updateHud(mediaTimeSec: number, frameIndex: number | null): void {
   hud.set('frame cpu', Number.isNaN(frameCpuMs.value) ? '–' : `${frameCpuMs.value.toFixed(2)} ms`);
   hud.set('t', `${mediaTimeSec.toFixed(3)} s`);
   hud.set('frame', frameIndex === null ? '–' : `#${String(frameIndex)}`);
+  const { tracker, frameHeightPx, ringError, roiHitRate, roiWorkerMs } = tracking;
+  const { peakCounts } = scorer;
   const all = tracker.tracks;
   const live = all.filter((t) => t.status === 'active');
   const held = all.filter((t) => t.status === 'dormant');
@@ -1537,8 +1318,8 @@ function updateHud(mediaTimeSec: number, frameIndex: number | null): void {
   hud.set('balls', mismatch === null ? ballsText : `${ballsText}: check the tracking`);
   hud.set(
     'gravity',
-    trackerHeightPx > 0
-      ? `${tracker.gravityPxPerS2.toFixed(0)} px/s² (${(tracker.gravityPxPerS2 / trackerHeightPx).toFixed(2)} H/s², ${String(tracker.gravityFitCount)} fits)`
+    frameHeightPx > 0
+      ? `${tracker.gravityPxPerS2.toFixed(0)} px/s² (${(tracker.gravityPxPerS2 / frameHeightPx).toFixed(2)} H/s², ${String(tracker.gravityFitCount)} fits)`
       : '–',
   );
   hud.set('zone', zoneHudText());
@@ -1627,11 +1408,7 @@ function deactivate(): void {
   frameStats.reset();
   frameCpuMs.reset();
   trackerMs.reset();
-  roiHitRate.reset();
-  roiWorkerMs.reset();
   roiClient.cancel();
-  ringError.reset();
-  peakDetector.reset();
   feedback.clear();
   practiceMarks.clear(); // another source has its own media-time base
   cancelStart();
@@ -1639,11 +1416,10 @@ function deactivate(): void {
   practiceStatus.textContent = '';
   peakLatencyMs.reset();
   lastResultText = '–';
-  resetPeakCounts();
+  scorer.resetPeakCounts();
   resetStats();
   detection.clearResults();
-  tracker.reset();
-  tracker.resetGravity(); // another source, another camera setup
+  tracking.reset(); // another source, another camera setup
   hud.clear();
 }
 
@@ -1678,7 +1454,7 @@ async function activate(source: FrameSource, start: () => Promise<VideoInfo>): P
 function openClip(load: () => Promise<VideoInfo>): Promise<void> {
   return activate(fileSource, async () => {
     loadedClip = null; // the element's previous clip is being replaced
-    trackLog.clear();
+    tracking.log.clear();
     const info = await load();
     loadedClip = info;
     return info;
@@ -1709,7 +1485,7 @@ function syncSourceButtons(kind: SourceKind | null): void {
 
 cameraButton.addEventListener('click', () => {
   if (activeSource === cameraSource) return;
-  trackLog.clear(); // the log would otherwise still hold the clip's records
+  tracking.log.clear(); // the log would otherwise still hold the clip's records
   void activate(cameraSource, () => cameraSource.start());
 });
 
@@ -1781,7 +1557,7 @@ if (
   saved.source === 'camera' &&
   !(import.meta.env.DEV && new URLSearchParams(location.search).has('clip'))
 ) {
-  trackLog.clear();
+  tracking.log.clear();
   void activate(cameraSource, () => cameraSource.start());
 }
 
