@@ -29,18 +29,12 @@ import { loadSettings, saveSettings } from './ui/settingsStore';
 import { PatternBoxInput } from './ui/patternBoxInput';
 import { drawPatternBox, drawTrackingZone } from './ui/patternBoxOverlay';
 import { activeZone, parseZoneParam } from './game/trackingZone';
-import {
-  TargetEditor,
-  maxRadiusFrac,
-  minRadiusFrac,
-  scalePair,
-  type TargetPair,
-} from './game/targets';
+import { TargetEditor, maxRadiusFrac, minRadiusFrac, scalePair } from './game/targets';
 import { isRoundMode, sniperShrinkSec, type RoundMode } from './game/roundMode';
 import { TargetInput } from './ui/targetInput';
 import { drawTargets } from './ui/targetOverlay';
+import { TargetEffects } from './ui/targetEffects';
 import type { Peak } from './track/peakDetector';
-import { translatePair, type Shift } from './game/autoCorrect';
 import { FeedbackLog } from './game/feedback';
 import {
   ApexMarks,
@@ -693,66 +687,22 @@ videoCanvas.addOverlay((ctx, view) => {
   targets.setFrame(view.widthPx, view.heightPx);
   const pair = targets.circles;
   if (targetsToggle.checked && pair !== null) {
+    const nowMs = performance.now();
+    if (targets.dragging) targetEffects.stopGlide(); // they follow the pointer
     drawTargets(
       ctx,
       view,
-      scalePair(glided(pair), round.targetScale),
+      scalePair(targetEffects.placed(pair, nowMs), round.targetScale),
       !boxToggle.checked,
-      ringAlphaNow(),
+      targetEffects.ringAlpha(nowMs),
       metronomePulseToggle.checked ? metronome.pulse() : 0,
     );
   }
 });
-// After an auto-correction (SPEC 5.9) the circles are drawn gliding from where they were.
-const glideMs = 500;
-let glide: { shift: Shift; startMs: number } | null = null;
-let glideRedrawPending = false;
-function glided(pair: TargetPair): TargetPair {
-  if (glide === null) return pair;
-  const k = (performance.now() - glide.startMs) / glideMs;
-  if (k >= 1 || targets.dragging) {
-    glide = null;
-    return pair;
-  }
-  if (!glideRedrawPending) {
-    glideRedrawPending = true;
-    requestAnimationFrame(() => {
-      glideRedrawPending = false;
-      videoCanvas.draw();
-    });
-  }
-  const remaining = (1 - k) ** 3; // the share of the way still to go: fast at first, easing in
-  return translatePair(pair, {
-    dxPx: -remaining * glide.shift.dxPx,
-    dyPx: -remaining * glide.shift.dyPx,
-  });
-}
-// The outlines fade out while a timed round runs (the fill and center dots stay), and back in after it.
-const ringFadeMs = 800;
-let ringFrom = 1;
-let ringTo = 1;
-let ringStartMs = 0;
-let ringRedrawPending = false;
-function ringAlphaNow(): number {
-  const k = Math.min(1, (performance.now() - ringStartMs) / ringFadeMs);
-  // A paused frame has no loop to redraw during the fade. One redraw at a time: this is called by
-  // two overlays per draw, so scheduling one each would double the redraws every frame.
-  if (k < 1 && !ringRedrawPending) {
-    ringRedrawPending = true;
-    requestAnimationFrame(() => {
-      ringRedrawPending = false;
-      videoCanvas.draw();
-    });
-  }
-  return ringFrom + (ringTo - ringFrom) * k;
-}
-function fadeRingsTo(alpha: number): void {
-  if (alpha === ringTo) return;
-  ringFrom = ringAlphaNow();
-  ringTo = alpha;
-  ringStartMs = performance.now();
+/** The circles glide after an auto-correction, and their outlines fade out during a timed round. */
+const targetEffects = new TargetEffects(() => {
   videoCanvas.draw();
-}
+});
 // Practice mode (SPEC 5.2): apex dots that fade, and the countdown to scoring.
 const practiceToggle = byId('practice-toggle', HTMLInputElement);
 const practiceButton = byId('practice-button', HTMLButtonElement);
@@ -834,10 +784,10 @@ function cancelRound(): void {
 function clearRound(): void {
   metronome.stop();
   scorer.stopAutoCorrect();
-  glide = null;
+  targetEffects.stopGlide();
   roundTimer.hide();
   roundDashboard.hide();
-  fadeRingsTo(1);
+  targetEffects.fadeRingsTo(1, performance.now());
   syncStartButton();
 }
 /** Ends the running round now, before its time or with no time set. */
@@ -913,7 +863,7 @@ function beginRound(): void {
   roundStill = activeSource === null ? null : captureStill(activeSource.video);
   round.begin(performance.now(), drillSec());
   syncStartButton();
-  if (round.plannedSec > 0) fadeRingsTo(0);
+  if (round.plannedSec > 0) targetEffects.fadeRingsTo(0, performance.now());
   tickRound();
   phaseTimer = setInterval(tickRound, 100);
   round.bpm = roundMode === 'beat' ? bpmNow() : 0;
@@ -1118,7 +1068,7 @@ videoCanvas.addOverlay((ctx, view) => {
     ctx,
     view,
     feedback.active(tracking.frameSec),
-    ringAlphaNow(),
+    targetEffects.ringAlpha(performance.now()),
     metronomeRippleToggle.checked,
   );
 });
@@ -1212,7 +1162,7 @@ function autoCorrectTargets(tSec: number): void {
   if (targets.dragging) return; // not from under the pointer
   const shift = scorer.autoCorrect(tSec, targets);
   if (shift === null) return;
-  glide = { shift, startMs: performance.now() };
+  targetEffects.startGlide(shift, performance.now());
   renderStats();
   persistSoon();
   toast.show('Targets adjusted');
