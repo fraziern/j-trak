@@ -25,7 +25,10 @@ class Tones : GameSounds {
     private val tickTone = sine(TICK_HZ, TICK_SEC, TICK_VOLUME)
     private val finalTickTone = sine(TICK_FINAL_HZ, TICK_SEC, TICK_VOLUME)
     private val beepTone = sine(BEEP_HZ, BEEP_SEC, BEEP_VOLUME)
-    private val endTone = sine(BEEP_HZ, END_SEC, BEEP_VOLUME)
+
+    // The start of a round rises (two notes up) and its end falls, so they are told apart without looking.
+    private val startTone = sine(START_LOW_HZ, START_NOTE_SEC, BEEP_VOLUME) + sine(START_HIGH_HZ, START_NOTE_SEC * 2, BEEP_VOLUME)
+    private val endTone = sine(END_HIGH_HZ, END_NOTE_SEC, BEEP_VOLUME) + sine(END_LOW_HZ, END_NOTE_SEC * 2, BEEP_VOLUME)
 
     override fun hit(score: Int) = play(hits[score.coerceIn(0, MAX_SCORE)])
 
@@ -34,6 +37,8 @@ class Tones : GameSounds {
     override fun countdownBeep() = play(beepTone)
 
     override fun end() = play(endTone)
+
+    override fun start() = play(startTone)
 
     private fun sine(
         hz: Double,
@@ -99,7 +104,12 @@ class Tones : GameSounds {
         const val TICK_VOLUME = 0.4
         const val BEEP_HZ = 1320.0
         const val BEEP_SEC = 0.9
-        const val END_SEC = 1.8
+        const val START_LOW_HZ = 660.0
+        const val START_HIGH_HZ = 990.0
+        const val START_NOTE_SEC = 0.15
+        const val END_HIGH_HZ = 880.0
+        const val END_LOW_HZ = 440.0
+        const val END_NOTE_SEC = 0.4
         const val BEEP_VOLUME = 0.4
     }
 }

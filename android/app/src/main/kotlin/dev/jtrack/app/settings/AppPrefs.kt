@@ -15,4 +15,14 @@ data class AppPrefs(
     val textSize: TextSize = TextSize.NORMAL,
     /** A short buzz for each scored hit and miss. */
     val haptics: Boolean = true,
+    /** The seconds counted down before a round starts. */
+    val countdownSec: Int = DEFAULT_COUNTDOWN_S,
+    /** The countdown, start, end and the setup steps are spoken (TextToSpeech). */
+    val spoken: Boolean = true,
+    /** A deliberate double tap on the picture starts a round (a single tap never does). */
+    val doubleTapStart: Boolean = false,
 )
+
+/** The countdown lengths on offer, in seconds. */
+val COUNTDOWN_CHOICES_S: List<Int> = listOf(3, 5, 10)
+const val DEFAULT_COUNTDOWN_S = 5

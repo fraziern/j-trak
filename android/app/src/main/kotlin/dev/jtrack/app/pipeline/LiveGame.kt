@@ -62,6 +62,9 @@ interface GameSounds {
     fun countdownBeep()
 
     fun end()
+
+    /** The round begins: a rising pair of notes, unlike the countdown's ticks and the end. */
+    fun start()
 }
 
 /** Short buzzes for the player's hands (a phone propped 2 m away is felt, not seen, when held). */
@@ -69,6 +72,11 @@ interface GameHaptics {
     fun hit()
 
     fun miss()
+}
+
+/** Spoken cues (the countdown, start, end and the setup steps). */
+interface GameSpeech {
+    fun say(text: String)
 }
 
 /** What the settings sheet changes: the web's settings that apply, and the app's own [prefs]. */
@@ -111,6 +119,8 @@ class GameView(
     val message: String?,
     val round: RoundView,
     val options: GameOptions,
+    /** The throws marked in Practice so far (Suggest targets needs [MIN_MARKS_FOR_SUGGESTION]). */
+    val practiceThrows: Int,
 )
 
 /**
@@ -163,6 +173,14 @@ class LiveGame(
 
     /** The app's buzzes; null for none. */
     @Volatile var haptics: GameHaptics? = null
+
+    /** The app's voice; null for none. */
+    @Volatile var speech: GameSpeech? = null
+
+    /** Speaks [text] when spoken cues are on (any thread). */
+    fun speak(text: String) {
+        if (options.prefs.spoken) speech?.say(text)
+    }
 
     /** The app's sounds; null for none. */
     @Volatile var sounds: GameSounds? = null
@@ -398,8 +416,25 @@ class LiveGame(
             cancelDrags()
             editMode = EditMode.OFF
             overSummary = null
-            flow.start(nowMs())
+            flow.start(nowMs(), options.prefs.countdownSec.toDouble())
             say(null)
+        }
+    }
+
+    /** A long press on the picture puts the targets back at their default place (not during a round). */
+    fun longPress() {
+        synchronized(lock) {
+            if (flow.phase != RoundPhase.IDLE || targetEditor.circles == null) return
+            targetEditor.reset()
+            say("Targets reset")
+            onSetupChanged?.invoke()
+        }
+    }
+
+    /** A deliberate double tap on the picture starts a round, if that is switched on. */
+    fun doubleTap() {
+        synchronized(lock) {
+            if (options.prefs.doubleTapStart && flow.phase == RoundPhase.IDLE && editMode == EditMode.OFF) startRound()
         }
     }
 
@@ -456,6 +491,7 @@ class LiveGame(
                     beginRound(now)
                 } else if (s.changed) {
                     sounds?.tick(false)
+                    speak(s.secondsLeft.toString())
                 }
             }
             RoundPhase.RUNNING -> {
@@ -486,7 +522,8 @@ class LiveGame(
         scorer.resetPeakCounts()
         scorer.begin(options.autoCorrect)
         tracking.log.clear() // the round's log starts here
-        sounds?.tick(true)
+        sounds?.start()
+        speak("Go")
         flow.begin(now, drillSec.toDouble())
         clockSec = if (drillSec > 0) drillSec else 0
         say("Scoring")
@@ -495,6 +532,7 @@ class LiveGame(
     /** The clock has stopped: a last tone now, and the summary once the last throws have been scored. */
     private fun onRoundEnding(now: Double) {
         sounds?.end()
+        speak("Time")
         closeAtMs = now + GRACE_MS
     }
 
@@ -612,6 +650,7 @@ class LiveGame(
                         durationSec = flow.durationSec,
                     ),
                 options = options,
+                practiceThrows = marks.count,
             )
         }
 

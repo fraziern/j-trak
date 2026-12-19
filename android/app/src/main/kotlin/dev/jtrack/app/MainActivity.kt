@@ -52,7 +52,7 @@ class LiveViewModel(
     }
 
     override fun onCleared() {
-        pipeline.stop()
+        pipeline.release()
     }
 
     private companion object {

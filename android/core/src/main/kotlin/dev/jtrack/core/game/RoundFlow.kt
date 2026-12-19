@@ -70,11 +70,14 @@ class RoundFlow {
     private var startMs = 0.0
     private var lastTickMs = 0.0
 
-    /** Starts the Start countdown. */
-    fun start(nowMs: Double) {
+    /** Starts the Start countdown, [seconds] long. */
+    fun start(
+        nowMs: Double,
+        seconds: Double = DEFAULT_COUNTDOWN_SEC,
+    ) {
         cancel()
         phase = RoundPhase.STARTING
-        clock.start(nowMs)
+        clock.start(nowMs, seconds)
     }
 
     /** Cancels the Start countdown; any other phase goes on. */

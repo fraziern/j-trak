@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import dev.jtrack.app.audio.Haptics
+import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.FrameSlot
@@ -69,9 +70,11 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
+    private val speech = Speech(appContext)
     val game =
         LiveGame().also {
             it.sounds = Tones()
+            it.speech = speech
             it.haptics = Haptics(appContext)
             it.onRoundLog = ::saveRoundLog
         }
@@ -207,6 +210,12 @@ class LivePipeline(
                 clipActive = false
             }
         }, "clip").start()
+    }
+
+    /** The pipeline is done for good (its owner is gone): stops it and frees the voice. */
+    fun release() {
+        stop()
+        speech.shutdown()
     }
 
     fun stop() {

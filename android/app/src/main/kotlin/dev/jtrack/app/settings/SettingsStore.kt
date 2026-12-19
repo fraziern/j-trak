@@ -3,6 +3,7 @@ package dev.jtrack.app.settings
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.jtrack.app.pipeline.TOUCH_MAX_RADIUS_FRAC
@@ -16,6 +17,9 @@ private val Context.dataStore by preferencesDataStore("jtrak")
 private val SETTINGS_KEY = stringPreferencesKey("settings")
 private val TEXT_SIZE_KEY = stringPreferencesKey("textSize")
 private val HAPTICS_KEY = booleanPreferencesKey("haptics")
+private val COUNTDOWN_KEY = intPreferencesKey("countdownSec")
+private val SPOKEN_KEY = booleanPreferencesKey("spoken")
+private val DOUBLE_TAP_KEY = booleanPreferencesKey("doubleTapStart")
 
 /**
  * The saved setup, kept in a DataStore as the web app's settings JSON text (core `parseSettings` and
@@ -37,6 +41,9 @@ class SettingsStore(
         return AppPrefs(
             textSize = TextSize.entries.firstOrNull { it.name == p[TEXT_SIZE_KEY] } ?: TextSize.NORMAL,
             haptics = p[HAPTICS_KEY] ?: true,
+            countdownSec = p[COUNTDOWN_KEY]?.takeIf { it in COUNTDOWN_CHOICES_S } ?: DEFAULT_COUNTDOWN_S,
+            spoken = p[SPOKEN_KEY] ?: true,
+            doubleTapStart = p[DOUBLE_TAP_KEY] ?: false,
         )
     }
 
@@ -44,6 +51,9 @@ class SettingsStore(
         context.dataStore.edit {
             it[TEXT_SIZE_KEY] = prefs.textSize.name
             it[HAPTICS_KEY] = prefs.haptics
+            it[COUNTDOWN_KEY] = prefs.countdownSec
+            it[SPOKEN_KEY] = prefs.spoken
+            it[DOUBLE_TAP_KEY] = prefs.doubleTapStart
         }
     }
 

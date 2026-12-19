@@ -39,7 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,10 +77,12 @@ import dev.jtrack.app.pipeline.HudState
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.pipeline.LiveView
+import dev.jtrack.app.settings.COUNTDOWN_CHOICES_S
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.FLASH_SEC
+import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.MISS_MARKER_SEC
 import dev.jtrack.core.game.POPUP_SEC
 import dev.jtrack.core.game.RoundPhase
@@ -87,6 +91,7 @@ import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.fadeAlpha
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.track.TrackStatus
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
@@ -182,6 +187,11 @@ fun LiveScreen(
     val savedRound by pipeline.savedRound.collectAsState()
     var sheetOpen by remember { mutableStateOf(false) }
     val shown = view?.game
+
+    // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
+    var wizardOn by remember { mutableStateOf<Boolean?>(null) }
+    if (wizardOn == null && shown != null) wizardOn = shown.targets == null
+    if (shown != null && shown.round.phase != RoundPhase.IDLE && wizardOn == true) wizardOn = false
     val textScale =
         shown
             ?.options
@@ -200,7 +210,16 @@ fun LiveScreen(
             Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
             shown?.let {
                 RoundOverlay(pipeline.game, it, savedRound, textScale, railClear, Modifier.fillMaxSize())
-                it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
+                it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(12.dp)) }
+                if (wizardOn == true && it.round.phase == RoundPhase.IDLE && it.editMode == EditMode.OFF) {
+                    SetupWizard(
+                        pipeline.game,
+                        it,
+                        textScale,
+                        { wizardOn = false },
+                        Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp + railClear, bottom = 12.dp),
+                    )
+                }
             }
         }
     }
@@ -278,6 +297,9 @@ private fun VideoCanvas(
     Canvas(
         modifier.fillMaxSize().systemGestureExclusion().pointerInput(Unit) {
             val tolPx = 24.dp.toPx()
+            val slopPx = viewConfiguration.touchSlop
+            var lastTapAt = 0L
+            var lastTapPos = Offset.Zero
 
             fun toVideo(p: Offset): Pair<Double, Double>? {
                 val cur = latest.value ?: return null
@@ -299,11 +321,49 @@ private fun VideoCanvas(
                 var startSpreadPx = 0f
                 var pinching = false
                 var twoDown = false
+                var moved = false
+                var longFired = false
+                var multi = false
+                val startedNs = System.nanoTime()
                 while (true) {
-                    val event = awaitPointerEvent()
+                    val canLong = !moved && !longFired && !multi
+                    val event =
+                        if (canLong) {
+                            val leftMs = LONG_PRESS_MS - (System.nanoTime() - startedNs) / NS_PER_MS
+                            withTimeoutOrNull(leftMs.coerceAtLeast(1L)) { awaitPointerEvent() }
+                        } else {
+                            awaitPointerEvent()
+                        }
+                    if (event == null) {
+                        // Held still long enough: reset the targets, and ignore the rest of this touch.
+                        longFired = true
+                        pipeline.game.pointerCancel()
+                        pipeline.game.longPress()
+                        continue
+                    }
                     val pressed = event.changes.filter { it.pressed }
+                    if (longFired) {
+                        event.changes.forEach { it.consume() }
+                        if (pressed.isEmpty()) break
+                        continue
+                    }
+                    if (pressed.size >= 2) multi = true
+                    if (pressed.any { (it.position - down.position).getDistance() > slopPx }) moved = true
                     if (pressed.isEmpty()) {
                         if (pinching) pipeline.game.pinchEnd() else pipeline.game.pointerUp()
+                        val upAt = event.changes.firstOrNull()?.uptimeMillis ?: down.uptimeMillis
+                        if (!moved && !multi && upAt - down.uptimeMillis < TAP_MS) {
+                            if (lastTapAt > 0 &&
+                                down.uptimeMillis - lastTapAt < DOUBLE_TAP_MS &&
+                                (down.position - lastTapPos).getDistance() < slopPx * 4
+                            ) {
+                                lastTapAt = 0L
+                                pipeline.game.doubleTap()
+                            } else {
+                                lastTapAt = upAt
+                                lastTapPos = down.position
+                            }
+                        }
                         break
                     }
                     if (pressed.size >= 2) {
@@ -568,8 +628,74 @@ private fun Hud(
     }
 }
 
+/** The steps of the setup wizard, one tap each. */
+private enum class WizardStep(
+    val say: String,
+) {
+    PROP("Prop the phone and step back"),
+    THROW("Throw a few times"),
+    SUGGEST("Now set the targets"),
+    START("Ready. Press start"),
+}
+
+private fun wizardStep(g: GameView): WizardStep =
+    when {
+        g.targets != null -> WizardStep.START
+        !g.practice -> WizardStep.PROP
+        g.practiceThrows < MIN_MARKS_FOR_SUGGESTION -> WizardStep.THROW
+        else -> WizardStep.SUGGEST
+    }
+
+/** One step at a time for a propped phone: big text, one big button, spoken when spoken cues are on. */
+@Composable
+private fun SetupWizard(
+    game: LiveGame,
+    g: GameView,
+    textScale: Float,
+    skip: () -> Unit,
+    modifier: Modifier,
+) {
+    val step = wizardStep(g)
+    LaunchedEffect(step) { game.speak(step.say) }
+    val number = step.ordinal + 1
+    Column(
+        modifier.background(Color(0xCC000000)).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(GAP),
+    ) {
+        Text("Step $number of 4", color = Color.LightGray, fontSize = 14.sp * textScale)
+        val line =
+            when (step) {
+                WizardStep.THROW -> "${step.say} (${g.practiceThrows} of $MIN_MARKS_FOR_SUGGESTION)"
+                else -> step.say
+            }
+        Text(line, color = Color.White, fontSize = 24.sp * textScale, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
+            when (step) {
+                WizardStep.PROP -> WizardButton("Ready") { game.setPractice(true) }
+                WizardStep.THROW -> Unit
+                WizardStep.SUGGEST -> WizardButton("Suggest targets") { game.suggestTargets() }
+                WizardStep.START -> WizardButton("Start") { game.startRound() }
+            }
+            TextButton(onClick = skip, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Skip", color = Color.LightGray) }
+        }
+    }
+}
+
+@Composable
+private fun WizardButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Button(onClick = onClick, modifier = Modifier.heightIn(min = ROW_MIN)) { Text(text, fontSize = 20.sp) }
+}
+
 private val TOUCH_MIN = 48.dp
 private val START_SIZE = 72.dp
+private const val LONG_PRESS_MS = 800L
+private const val TAP_MS = 250L
+private const val DOUBLE_TAP_MS = 350L
+private const val NS_PER_MS = 1_000_000L
 private val GAP = 8.dp
 private val RAIL_MARGIN = 12.dp
 private val SIDE_PANEL_WIDTH = 300.dp
@@ -608,6 +734,19 @@ private fun SettingsSheet(
                 { sizes.getOrNull(t - 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(textSize = it))) } },
                 { sizes.getOrNull(t + 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(textSize = it))) } },
             )
+            val counts = COUNTDOWN_CHOICES_S
+            val c = counts.indexOf(o.prefs.countdownSec)
+            Stepper(
+                "Countdown",
+                "${o.prefs.countdownSec} s",
+                idle,
+                { counts.getOrNull(c - 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(countdownSec = it))) } },
+                { counts.getOrNull(c + 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(countdownSec = it))) } },
+            )
+            SwitchRow("Spoken cues", o.prefs.spoken) { game.setOptions(o.copy(prefs = o.prefs.copy(spoken = it))) }
+            SwitchRow("Double tap starts a round", o.prefs.doubleTapStart) {
+                game.setOptions(o.copy(prefs = o.prefs.copy(doubleTapStart = it)))
+            }
             SwitchRow("Auto-correct targets", o.autoCorrect) { game.setOptions(o.copy(autoCorrect = it)) }
             SwitchRow("Mirror the picture", o.mirror) { game.setOptions(o.copy(mirror = it)) }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.setOptions(o.copy(prefs = o.prefs.copy(haptics = it))) }
