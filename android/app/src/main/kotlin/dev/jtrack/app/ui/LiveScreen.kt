@@ -7,15 +7,20 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +38,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -47,7 +55,11 @@ import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MISS_MARKER_SEC
 import dev.jtrack.core.game.POPUP_SEC
+import dev.jtrack.core.game.RoundPhase
+import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.fadeAlpha
+import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.track.TrackStatus
 import java.util.Locale
 
@@ -116,6 +128,8 @@ private val scorePaint =
         setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK)
     }
 
+private const val PERCENT = 100.0
+
 private const val FLASH_FILL_ALPHA = 0.6f
 
 private val classColors =
@@ -138,6 +152,7 @@ fun LiveScreen(
     val view by pipeline.view.collectAsState()
     val hud by pipeline.hud.collectAsState()
     val latest = rememberUpdatedState(view)
+    val savedRound by pipeline.savedRound.collectAsState()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val v = view
         if (v != null) {
@@ -228,12 +243,16 @@ fun LiveScreen(
         Hud(hud, view?.game, permissionDenied, Modifier.padding(8.dp))
         view?.game?.let {
             Controls(pipeline.game, it, Modifier.align(Alignment.CenterEnd).padding(12.dp))
+            RoundOverlay(pipeline.game, it, savedRound, Modifier.fillMaxSize())
             it.message?.let { m -> Message(m, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
         }
     }
 }
 
-/** The setup controls as an icon rail on the right edge: practice, suggest targets, edit targets, reset. */
+/**
+ * The controls as an icon rail on the right edge. Idle: start, the round length, practice, suggest targets, edit
+ * targets, reset. During a round only Stop.
+ */
 @Composable
 private fun Controls(
     game: LiveGame,
@@ -241,13 +260,103 @@ private fun Controls(
     modifier: Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
-        RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
-        val editing = g.editMode != EditMode.OFF
-        RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
-            game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
+        when (g.round.phase) {
+            RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop") { game.stopRound() }
+            RoundPhase.ENDING, RoundPhase.OVER -> Unit
+            RoundPhase.IDLE -> {
+                RailButton(Icons.Default.PlayArrow, "Start") { game.startRound() }
+                RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") {
+                    game.cycleDrill()
+                }
+                RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
+                RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
+                val editing = g.editMode != EditMode.OFF
+                RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
+                    game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
+                }
+                RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() }
+            }
         }
-        RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() }
+    }
+}
+
+/** The round length on its chip: the clock for a timed round, an infinity sign for an untimed run. */
+private fun drillChip(seconds: Int): String = if (seconds == 0) "\u221E" else formatClock(seconds.toDouble())
+
+@Composable
+private fun RailChip(
+    text: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
+    ) {
+        Text(text, fontSize = 13.sp)
+    }
+}
+
+/** The Start countdown's number, the round clock and score, and the summary of a finished round. */
+@Composable
+private fun RoundOverlay(
+    game: LiveGame,
+    g: GameView,
+    savedRound: String?,
+    modifier: Modifier,
+) {
+    val r = g.round
+    Box(modifier) {
+        when (r.phase) {
+            RoundPhase.STARTING ->
+                Text(
+                    r.startSecondsLeft.toString(),
+                    color = Color.White,
+                    fontSize = 160.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            RoundPhase.RUNNING, RoundPhase.ENDING ->
+                Column(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 84.dp)
+                        .background(Color(0x99000000))
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    val clock = formatClock(r.clockSec.toDouble())
+                    Text(if (r.timed) clock else "$clock \u2191", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                    Text("${g.summary.totalScore} pts", color = Color.White, fontSize = 24.sp)
+                    Text("${g.summary.hits}/${g.summary.scored} hits", color = Color.White, fontSize = 16.sp)
+                }
+            RoundPhase.OVER -> r.over?.let { RoundSummary(game, it, r.durationSec, savedRound, Modifier.align(Alignment.Center)) }
+            RoundPhase.IDLE -> Unit
+        }
+    }
+}
+
+@Composable
+private fun RoundSummary(
+    game: LiveGame,
+    s: StatsSummary,
+    durationSec: Double,
+    savedRound: String?,
+    modifier: Modifier,
+) {
+    Column(
+        modifier.background(Color(0xDD000000)).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Round over", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("${s.totalScore} points", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        val accuracy = s.accuracy?.let { String.format(Locale.US, " (%.0f%%)", it * PERCENT) }.orEmpty()
+        Text("${s.hits} hits of ${s.scored} throws$accuracy", color = Color.White, fontSize = 18.sp)
+        Text("Best streak ${s.bestStreak}, ${formatClock(durationSec)} long", color = Color.White, fontSize = 18.sp)
+        Text(savedRound?.let { "Log saved: $it" } ?: "Saving the log...", color = Color.LightGray, fontSize = 13.sp)
+        Button(onClick = { game.dismissRound() }) { Text("Done") }
     }
 }
 

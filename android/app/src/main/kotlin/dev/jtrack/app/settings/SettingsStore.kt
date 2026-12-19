@@ -1,0 +1,33 @@
+package dev.jtrack.app.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dev.jtrack.core.game.Settings
+import dev.jtrack.core.game.parseSettings
+import dev.jtrack.core.game.serializeSettings
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore("jtrak")
+private val SETTINGS_KEY = stringPreferencesKey("settings")
+
+/**
+ * The saved setup, kept in a DataStore as the web app's settings JSON text (core `parseSettings` and
+ * `serializeSettings`: same keys and version rules, and a bad save gives the defaults, never an error).
+ */
+class SettingsStore(
+    private val context: Context,
+) {
+    suspend fun load(): Settings =
+        parseSettings(
+            context.dataStore.data
+                .map { it[SETTINGS_KEY] }
+                .first(),
+        )
+
+    suspend fun save(settings: Settings) {
+        context.dataStore.edit { it[SETTINGS_KEY] = serializeSettings(settings) }
+    }
+}

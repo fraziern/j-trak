@@ -13,18 +13,42 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.jtrack.app.pipeline.LivePipeline
+import dev.jtrack.app.settings.SettingsStore
 import dev.jtrack.app.ui.LiveScreen
 import dev.jtrack.core.detect.YuvColorSpace
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Owns the live pipeline so rotation and folding (handled with configChanges) do not restart the camera. */
 class LiveViewModel(
     val pipeline: LivePipeline,
+    private val store: SettingsStore,
 ) : ViewModel() {
+    private val changes = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        // The saved setup comes back first; only then are changes saved, so the defaults never overwrite it.
+        viewModelScope.launch {
+            pipeline.game.applySettings(store.load())
+            pipeline.game.onSetupChanged = { changes.trySend(Unit) }
+            for (change in changes) {
+                delay(SAVE_DELAY_MS)
+                store.save(pipeline.game.settings())
+            }
+        }
+    }
+
     override fun onCleared() {
         pipeline.stop()
+    }
+
+    private companion object {
+        const val SAVE_DELAY_MS = 300L
     }
 }
 
@@ -41,7 +65,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val factory = viewModelFactory { initializer { LiveViewModel(LivePipeline(applicationContext)) } }
+        val factory =
+            viewModelFactory { initializer { LiveViewModel(LivePipeline(applicationContext), SettingsStore(applicationContext)) } }
         model = ViewModelProvider(this, factory)[LiveViewModel::class.java]
         updateDisplayRotation()
         setContent {

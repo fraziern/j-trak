@@ -24,3 +24,24 @@ Commits `54781e5` to `8e9e57b`. The right edge of the screen has an icon rail: p
 Also note: does the rail get in your way (should it be on the left)? Any icon you could not tell apart?
 
 **Result:** (write here)
+
+---
+
+## N5 slice 3: rounds, sounds and saved setup (built, not yet tested)
+
+The rail (right edge) now also has a play button (Start) and, under it, a chip with the round length (∞ = untimed, otherwise `m:ss`). Tap the chip to step through the lengths. Use a 1-minute round for this test.
+
+1. **No targets, no round.** With a fresh install (or after clearing the app's data) tap Start. [ ] A message tells you to use Practice and Suggest targets first. [ ] No countdown starts.
+2. **Set up.** Practice, juggle, Suggest targets (as in the section above), then tap the pencil to finish editing if it is purple.
+3. **Length chip.** Tap the chip. [ ] It steps through ∞, 0:30, 1:00, 1:30, 2:00, 3:00 and back. Set it to 1:00.
+4. **Countdown.** Tap Start. [ ] A big 3, 2, 1 shows with a tick for each number. [ ] The rail shows only an X (Stop). [ ] Throws during the countdown are not scored.
+5. **Round.** [ ] A higher tick, then the clock at the top right counts down from 1:00 and the points and hits go up. [ ] Each hit plays a tone (higher for a throw nearer the center). [ ] The last 3 seconds beep and a long beep ends it. [ ] The targets may move a little early on (auto-correct says "Targets adjusted").
+6. **Summary.** [ ] After about half a second a "Round over" card shows points, hits of throws, accuracy, best streak and the length. [ ] It says "Log saved: rounds/round-<time>.log.json". Tap Done: [ ] the rail comes back.
+7. **Stop early.** Start another round and tap X after 10 seconds. [ ] It ends with the long beep and shows the summary.
+8. **Untimed.** Set the chip to ∞ and Start. [ ] The clock counts up (with an up arrow) and keeps going until you tap X.
+9. **Saved setup.** Close the app completely (swipe it away) and open it again. [ ] The circles are where you left them, the pin is not purple (Practice is off), and the chip shows your length. Tap Start: [ ] it counts down without Practice first.
+10. **Fold.** Start a 1-minute round, then fold and unfold the phone mid-round. [ ] The camera, the round clock and the score carry on (a brief flicker is fine).
+
+Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/` and scores it with `npm run eval:peaks`; that is the N5 "Done when" number.
+
+**Result:** (write here)

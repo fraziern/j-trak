@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
+import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.FrameSlot
 import dev.jtrack.app.detect.DetectionResult
@@ -20,7 +21,11 @@ import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.util.Ema
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /** The lines of the HUD. */
 data class HudState(
@@ -63,7 +68,29 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
-    val game = LiveGame()
+    val game =
+        LiveGame().also {
+            it.sounds = Tones()
+            it.onRoundLog = ::saveRoundLog
+        }
+
+    private val saver = Executors.newSingleThreadExecutor()
+    private val savedRoundFlow = MutableStateFlow<String?>(null)
+
+    /** The file the last finished round's track log went to (under the app's files folder), or null. */
+    val savedRound: StateFlow<String?> get() = savedRoundFlow
+
+    private fun saveRoundLog(json: String) {
+        savedRoundFlow.value = null
+        saver.execute {
+            val dir = File(appContext.getExternalFilesDir(null), "rounds").also { it.mkdirs() }
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val file = File(dir, "round-$stamp.log.json")
+            file.writeText(json)
+            Log.i("jtrak", "ROUND LOG ${file.absolutePath}")
+            savedRoundFlow.value = "rounds/${file.name}"
+        }
+    }
 
     /** Everything one start..stop of the camera owns, so a late stop or restart can never touch another run's state. */
     private class Run {

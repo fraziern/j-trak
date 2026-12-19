@@ -72,7 +72,7 @@ class ClipRunner(
             }
         }
         val out = File(clip.parentFile, clip.nameWithoutExtension + ".log.json")
-        val meta = TrackLogMeta(clip.name, info.widthPx, info.heightPx, "android", "ball-416", MODEL_SIZE_PX, "android-cpu")
+        val meta = trackLogMeta(clip.name, info.widthPx, info.heightPx)
         out.writeText(game.logJson(meta))
         val sec = (System.nanoTime() - startNs) / 1e9
         Log.i(
@@ -96,10 +96,18 @@ class ClipRunner(
 
     private companion object {
         const val TAG = "jtrak"
-        const val MODEL_SIZE_PX = 416
         const val PREVIEW_WIDTH_PX = 640
         const val PREVIEW_EVERY = 4
         const val US_PER_SEC = 1e6
         const val NS_PER_US = 1000L
     }
 }
+
+private const val MODEL_SIZE_PX = 416
+
+/** The track log's header for a run of the app's own detector (the CPU `ball-416` model). */
+internal fun trackLogMeta(
+    name: String,
+    widthPx: Int,
+    heightPx: Int,
+) = TrackLogMeta(name, widthPx, heightPx, "android", "ball-416", MODEL_SIZE_PX, "android-cpu")

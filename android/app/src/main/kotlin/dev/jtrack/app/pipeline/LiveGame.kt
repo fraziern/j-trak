@@ -4,18 +4,30 @@ import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
+import dev.jtrack.core.game.DEFAULT_DRILL_SEC
 import dev.jtrack.core.game.DEFAULT_FADE_SEC
+import dev.jtrack.core.game.DRILL_LENGTHS_SEC
 import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
+import dev.jtrack.core.game.Place
+import dev.jtrack.core.game.RoundFlow
+import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.RoundScorer
+import dev.jtrack.core.game.RoundTick
+import dev.jtrack.core.game.SavedBox
 import dev.jtrack.core.game.ScoringSetup
+import dev.jtrack.core.game.Settings
+import dev.jtrack.core.game.ShiftableTargets
+import dev.jtrack.core.game.Shifted
 import dev.jtrack.core.game.StatsSummary
 import dev.jtrack.core.game.TargetEditor
 import dev.jtrack.core.game.TargetPair
+import dev.jtrack.core.game.TickContext
 import dev.jtrack.core.game.autoBox
+import dev.jtrack.core.game.defaultSettings
 import dev.jtrack.core.game.suggestSetup
 import dev.jtrack.core.track.TrackLogMeta
 import dev.jtrack.core.track.TrackStatus
@@ -34,6 +46,34 @@ class TrackDot(
 /** What a touch on the picture edits. */
 enum class EditMode { OFF, TARGETS }
 
+/** The sounds the game asks for (made by the app; null in tests). */
+interface GameSounds {
+    fun hit(score: Int)
+
+    /** The Start countdown's tick; [final] is the one that starts the round. */
+    fun tick(final: Boolean)
+
+    /** One of the beeps in the last seconds of a timed round. */
+    fun countdownBeep()
+
+    fun end()
+}
+
+/** Where a round is, for the screen. */
+class RoundView(
+    val phase: RoundPhase,
+    /** The Start countdown's number; 0 outside it. */
+    val startSecondsLeft: Int,
+    /** A timed round: the seconds left; an untimed run: the seconds gone; shown while running. */
+    val clockSec: Int,
+    val timed: Boolean,
+    /** The round's length in seconds, 0 for an untimed run (also the setting while idle). */
+    val drillSec: Int,
+    /** The finished round's stats, while its summary is up. */
+    val over: StatsSummary?,
+    val durationSec: Double,
+)
+
 /** What the live screen draws of the game. */
 class GameView(
     val tSec: Double,
@@ -45,6 +85,7 @@ class GameView(
     val marks: List<FadingMark>,
     val editMode: EditMode,
     val message: String?,
+    val round: RoundView,
 )
 
 /**
@@ -70,6 +111,30 @@ class LiveGame(
 
     // No setup is saved yet, so the app starts with no targets: begin in Practice, which Suggest targets then uses.
     private var practice = true
+    private val flow = RoundFlow()
+    private var drillSec = DEFAULT_DRILL_SEC
+    private var clockSec = 0
+    private var closeAtMs = 0.0
+    private var overSummary: StatsSummary? = null
+    private var base = defaultSettings
+    private val shiftable =
+        object : ShiftableTargets {
+            override val circles get() = targetEditor.circles
+
+            override fun shift(
+                dxPx: Double,
+                dyPx: Double,
+            ): Shifted? = targetEditor.shift(dxPx, dyPx)
+        }
+
+    /** The app's sounds; null for none. */
+    @Volatile var sounds: GameSounds? = null
+
+    /** Called with a finished round's track log (the web's JSON text), on the camera thread. */
+    @Volatile var onRoundLog: ((String) -> Unit)? = null
+
+    /** Called when the box, targets or round length change, so the app can save them. */
+    @Volatile var onSetupChanged: (() -> Unit)? = null
     private var editMode = EditMode.OFF
     private var message: String? = null
     private var messageUntilSec = 0.0
@@ -107,12 +172,18 @@ class LiveGame(
             val t = timeOf(sensorTimestampNs)
             frameSec = t
             scorer.frame(t, false)
+            tickRound(nowMs())
             for (peak in tracking.frame(t, frameHeightPx)) onPeak(peak)
+            autoCorrectTargets(t)
         }
     }
 
     private fun onPeak(peak: dev.jtrack.core.track.Peak) {
         val targets = targetEditor.circles
+        if (flow.phase == RoundPhase.STARTING || flow.phase == RoundPhase.OVER) {
+            scorer.skip(peak) // not scored: the countdown, or the summary is up
+            return
+        }
         if (practice || targets == null) {
             scorer.skip(peak)
             if (practice) marks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec))
@@ -121,6 +192,7 @@ class LiveGame(
         val setup = ScoringSetup(targets, tracks = tracking.tracker.tracks, gravityPxPerS2 = tracking.tracker.gravityPxPerS2)
         val scored = scorer.score(peak, setup) ?: return
         feedback.add(scored.result, onTempo = false)
+        if (scored.result.hit) sounds?.hit(scored.result.score)
     }
 
     /** The detector's balls for the frame with this timestamp, which may be a few frames old (detector thread). */
@@ -138,6 +210,7 @@ class LiveGame(
 
     fun setPractice(on: Boolean) {
         synchronized(lock) {
+            if (on) cancelRound() // moving the setup ends a round
             practice = on
             if (on) {
                 feedback.clear()
@@ -155,6 +228,7 @@ class LiveGame(
      */
     fun setEditMode(mode: EditMode) {
         synchronized(lock) {
+            if (mode != EditMode.OFF) cancelRound()
             cancelDrags()
             editMode = mode
             if (mode == EditMode.TARGETS && boxEditor.box == null && frameWidthPx > 0) {
@@ -180,12 +254,16 @@ class LiveGame(
             targetEditor.setRadiusFrac(setup.target.xFrac / 2)
             targetEditor.setTarget(setup.target)
             say("Targets set from ${m.size} throws" + if (setup.boxMoved) ", box centered on them" else "")
+            onSetupChanged?.invoke()
         }
     }
 
     /** Puts the target back at its default place in the box. */
     fun resetTargets() {
-        synchronized(lock) { targetEditor.reset() }
+        synchronized(lock) {
+            targetEditor.reset()
+            onSetupChanged?.invoke()
+        }
     }
 
     fun clearBox() {
@@ -220,7 +298,10 @@ class LiveGame(
 
     fun pointerUp() {
         synchronized(lock) {
-            if (editMode == EditMode.TARGETS) targetEditor.pointerUp()
+            if (editMode == EditMode.TARGETS) {
+                targetEditor.pointerUp()
+                onSetupChanged?.invoke()
+            }
         }
     }
 
@@ -240,7 +321,10 @@ class LiveGame(
     }
 
     fun pinchEnd() {
-        synchronized(lock) { pinchStartRadiusFrac = null }
+        synchronized(lock) {
+            pinchStartRadiusFrac = null
+            onSetupChanged?.invoke()
+        }
     }
 
     fun pointerCancel() {
@@ -253,6 +337,164 @@ class LiveGame(
     }
 
     private var pinchStartRadiusFrac: Double? = null
+
+    // ---- rounds
+
+    private fun nowMs(): Double = System.nanoTime() / NS_PER_MS
+
+    /** Counts down, then scores a round of the set length (0: untimed, until Stop). Needs targets. */
+    fun startRound() {
+        synchronized(lock) {
+            if (flow.phase == RoundPhase.STARTING || flow.phase == RoundPhase.RUNNING) return
+            if (boxEditor.box == null || targetEditor.circles == null) {
+                say("Turn on Practice, throw a few, then Suggest targets")
+                return
+            }
+            cancelDrags()
+            editMode = EditMode.OFF
+            overSummary = null
+            flow.start(nowMs())
+            say(null)
+        }
+    }
+
+    /** Ends a running round now (the Stop button). */
+    fun stopRound() {
+        synchronized(lock) {
+            when (flow.phase) {
+                RoundPhase.RUNNING -> {
+                    flow.end(nowMs(), scorer.elapsedSec)
+                    onRoundEnding(nowMs())
+                }
+                RoundPhase.STARTING -> flow.cancelStart()
+                else -> Unit
+            }
+        }
+    }
+
+    /** Closes the summary of a finished round. */
+    fun dismissRound() {
+        synchronized(lock) { cancelRound() }
+    }
+
+    private fun cancelRound() {
+        flow.cancel()
+        overSummary = null
+        scorer.stopAutoCorrect()
+    }
+
+    /** The next round length on offer (off, 30 s, ... 3 min), for the next round. */
+    fun cycleDrill() {
+        synchronized(lock) {
+            if (flow.phase != RoundPhase.IDLE) return
+            val i = DRILL_LENGTHS_SEC.indexOf(drillSec)
+            drillSec = DRILL_LENGTHS_SEC[(i + 1) % DRILL_LENGTHS_SEC.size]
+            onSetupChanged?.invoke()
+        }
+    }
+
+    private fun tickRound(now: Double) {
+        when (flow.phase) {
+            RoundPhase.STARTING -> {
+                val s = flow.tickStart(now) ?: return
+                if (s.finished) {
+                    beginRound(now)
+                } else if (s.changed) {
+                    sounds?.tick(false)
+                }
+            }
+            RoundPhase.RUNNING -> {
+                val t = flow.tick(now, TickContext(paused = false, sniper = false, footageSec = scorer.elapsedSec)) ?: return
+                when (t) {
+                    is RoundTick.Untimed -> clockSec = t.elapsedSec.toInt()
+                    is RoundTick.Timed -> {
+                        clockSec = t.secondsLeft
+                        if (t.finished) {
+                            onRoundEnding(now)
+                        } else if (t.changed && t.secondsLeft <= BEEP_FROM_SEC) {
+                            sounds?.countdownBeep()
+                        }
+                    }
+                }
+            }
+            RoundPhase.ENDING -> if (now >= closeAtMs) closeRound()
+            else -> Unit
+        }
+    }
+
+    /** The Start countdown is done: scoring begins from nothing. */
+    private fun beginRound(now: Double) {
+        practice = false
+        marks.clear()
+        feedback.clear()
+        scorer.reset()
+        scorer.resetPeakCounts()
+        scorer.begin(true)
+        tracking.log.clear() // the round's log starts here
+        sounds?.tick(true)
+        flow.begin(now, drillSec.toDouble())
+        clockSec = if (drillSec > 0) drillSec else 0
+        say("Scoring")
+    }
+
+    /** The clock has stopped: a last tone now, and the summary once the last throws have been scored. */
+    private fun onRoundEnding(now: Double) {
+        sounds?.end()
+        closeAtMs = now + GRACE_MS
+    }
+
+    private fun closeRound() {
+        flow.close()
+        scorer.stopAutoCorrect()
+        overSummary = scorer.summary
+        onRoundLog?.invoke(tracking.savedLogJson(logMeta()))
+    }
+
+    private fun logMeta() = trackLogMeta("live round", frameWidthPx.toInt(), frameHeightPx.toInt())
+
+    /** Early in a round, once: moves the targets to fit the throws (SPEC 5.9). */
+    private fun autoCorrectTargets(tSec: Double) {
+        if (flow.phase != RoundPhase.RUNNING || targetEditor.dragging) return
+        if (scorer.autoCorrect(tSec, shiftable) != null) {
+            say("Targets adjusted")
+            onSetupChanged?.invoke()
+        }
+    }
+
+    // ---- saved setup
+
+    /** The saved setup: the targets' box and place and the round length; the other settings are kept as loaded. */
+    fun settings(): Settings =
+        synchronized(lock) {
+            base.copy(
+                box = boxEditor.box?.let { SavedBox(it.x1, it.y1, it.x2, it.y2, frameWidthPx, frameHeightPx) },
+                target = targetEditor.target?.let { Place(it.xFrac, it.yFrac) },
+                radiusFrac = targetEditor.radiusFrac,
+                drillSec = drillSec,
+            )
+        }
+
+    /** Restores a saved setup. With saved targets the app starts scoring-ready, else in Practice. */
+    fun applySettings(saved: Settings) {
+        synchronized(lock) {
+            base = saved
+            drillSec = saved.drillSec
+            val box = saved.box
+            if (box == null || flow.phase != RoundPhase.IDLE) return
+            // The box is in the frame it was saved in; the live frame (if any yet) scales it.
+            boxEditor.setFrame(box.frameWidthPx, box.frameHeightPx)
+            targetEditor.setFrame(box.frameWidthPx, box.frameHeightPx)
+            boxEditor.setBox(box.toPatternBox())
+            targetEditor.setRadiusFrac(saved.radiusFrac)
+            saved.target?.let { targetEditor.setTarget(it) }
+            if (frameWidthPx > 0) {
+                boxEditor.setFrame(frameWidthPx, frameHeightPx)
+                targetEditor.setFrame(frameWidthPx, frameHeightPx)
+            }
+            practice = false
+            marks.clear()
+        }
+    }
 
     private fun say(text: String?) {
         message = text
@@ -271,6 +513,16 @@ class LiveGame(
                 marks = if (practice) marks.active(frameSec, DEFAULT_FADE_SEC) else emptyList(),
                 editMode = editMode,
                 message = if (frameSec < messageUntilSec) message else null,
+                round =
+                    RoundView(
+                        phase = flow.phase,
+                        startSecondsLeft = flow.startSecondsLeft,
+                        clockSec = clockSec,
+                        timed = flow.plannedSec > 0,
+                        drillSec = drillSec,
+                        over = overSummary,
+                        durationSec = flow.durationSec,
+                    ),
             )
         }
 
@@ -287,6 +539,9 @@ class LiveGame(
     private companion object {
         const val DEFAULT_BALLS = 3
         const val NS_PER_SEC = 1e9
+        const val NS_PER_MS = 1e6
+        const val GRACE_MS = 400.0
+        const val BEEP_FROM_SEC = 3
         const val MESSAGE_SEC = 4.0
 
         /** The largest circle radius a touch can make, in box widths: lets the two circles overlap by half a diameter. */
