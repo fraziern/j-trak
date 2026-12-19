@@ -2,6 +2,7 @@ package dev.jtrack.core.track
 
 import dev.jtrack.core.detect.ColorSample
 import dev.jtrack.core.detect.identityClassIds
+import dev.jtrack.core.util.jsNumberToString
 import dev.jtrack.core.util.requireNumber
 
 /**
@@ -197,3 +198,66 @@ data class Track(
 
 /** The balls that are known for sure: in flight or caught (active), or held (dormant). */
 fun confirmedTracks(tracks: List<Track>): List<Track> = tracks.filter { it.status != TrackStatus.TENTATIVE }
+
+/**
+ * The options as JSON for a log's `meta.options`, so a run can be reproduced: the web app writes the same fields
+ * (`JSON.stringify` of the options object). Infinite numbers are `null`, as JSON.stringify writes them; the callback,
+ * the ball count and the first ID are left out.
+ */
+fun trackerOptionsJson(o: TrackManagerOptions): String {
+    val fields = linkedMapOf<String, String>()
+
+    fun put(
+        name: String,
+        value: Double,
+    ) {
+        fields[name] = if (value.isFinite()) jsNumberToString(value) else "null"
+    }
+    put("gatePx", o.gatePx)
+    put("dormantGatePx", o.dormantGatePx)
+    put("maxMissedRounds", o.maxMissedRounds.toDouble())
+    put("minBirthScore", o.minBirthScore)
+    put("confirmHits", o.confirmHits.toDouble())
+    put("tentativeReachPxPerS", o.tentativeReachPxPerS)
+    put("fullBirthBoost", o.fullBirthBoost)
+    put("heldSpeedPxPerS", o.heldSpeedPxPerS)
+    put("dormantTimeoutSec", o.dormantTimeoutSec)
+    put("maxCoastSec", o.maxCoastSec)
+    put("coastTrailSec", o.coastTrailSec)
+    put("blobReachSizes", o.blobReachSizes)
+    put("colorFreeHueDeg", o.colorFreeHueDeg)
+    fields["colorAssociation"] = o.colorAssociation.toString()
+    put("colorRejectHueDeg", o.colorRejectHueDeg)
+    put("maxSpeedPxPerS", o.maxSpeedPxPerS)
+    put("maxFlightSpeedPxPerS", o.maxFlightSpeedPxPerS)
+    put("maxYPx", o.maxYPx)
+    put("reachSpeedPxPerS", o.reachSpeedPxPerS)
+    put("restartVelocitySigmaPxPerS", o.restartVelocitySigmaPxPerS)
+    fields["identityClasses"] = o.identityClasses.joinToString(",", "[", "]")
+    fields["classGate"] = o.classGate.toString()
+    put("classVetoScore", o.classVetoScore)
+    put("classMismatchCostPx", o.classMismatchCostPx)
+    put("parkSec", o.parkSec)
+    put("maxReachPx", o.maxReachPx ?: (6 * o.dormantGatePx))
+    put("holdRadiusPx", o.holdRadiusPx)
+    put("resetRadiusPx", o.resetRadiusPx)
+    put("blobResetRadiusPx", o.blobResetRadiusPx ?: o.resetRadiusPx)
+    put("restartSigmas", o.restartSigmas)
+    put("trailBreakPx", o.trailBreakPx)
+    put("holdWindowSec", o.holdWindowSec)
+    put("trailSec", o.trailSec)
+    put("roiSigmaPx", o.roiSigmaPx)
+    fields["filter"] =
+        """{"gPxPerS2":${jsNumberToString(o.filter.gPxPerS2)},""" +
+        """"measurementSigmaPx":${jsNumberToString(o.filter.measurementSigmaPx)},""" +
+        """"accelSigmaPxPerS2":${jsNumberToString(o.filter.accelSigmaPxPerS2)},""" +
+        """"initialVelocitySigmaPxPerS":${jsNumberToString(o.filter.initialVelocitySigmaPxPerS)},""" +
+        """"knownVelocitySigmaPxPerS":${jsNumberToString(o.filter.knownVelocitySigmaPxPerS)}}"""
+    fields["learnGravity"] = o.learnGravity.toString()
+    fields["gravityFit"] =
+        """{"minSamples":${o.gravityFit.minSamples},"minSpanSec":${jsNumberToString(o.gravityFit.minSpanSec)},""" +
+        """"maxRmsPx":${jsNumberToString(o.gravityFit.maxRmsPx)}}"""
+    put("gravityWindowSec", o.gravityWindowSec)
+    put("gravityEverySec", o.gravityEverySec)
+    return fields.entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
+}
