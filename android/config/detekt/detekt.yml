@@ -21,6 +21,8 @@ naming:
   MatchingDeclarationName:
     active: false
 complexity:
+  LongMethod:
+    threshold: 90
   LongParameterList:
     functionThreshold: 8
     constructorThreshold: 10

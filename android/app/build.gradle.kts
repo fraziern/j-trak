@@ -16,6 +16,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // arm64 only: the ONNX Runtime library is large and the target phones are arm64 (SPEC N10)
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     buildTypes {
@@ -81,6 +83,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.onnxruntime.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
