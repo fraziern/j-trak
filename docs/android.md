@@ -39,7 +39,7 @@ Debug builds use the Android debug key that Gradle creates; nothing to set up. R
 
 ## What the app does today (N2)
 
-Launching it opens the front camera (1280x720 YUV at 60 fps where the device lists it), runs the `ball-416` model on the CPU at a cadence set from the measured round trip, and shows the upright picture (mirrored like a selfie) with the detector's boxes and a HUD: capture fps, camera id and timestamp source, preprocessing, model and post-processing ms, detections per second, thermal status. Since N5 slice 1 it also tracks the balls, finds the peaks and scores them against a fixed default box and targets, drawing the tracked balls, the targets, hit and miss feedback and the score. The box and targets cannot be edited yet, there are no rounds, and nothing is saved from a live session. A clip run (below) goes through the same tracker and scorer, so its log contains the peaks. Backgrounding the app stops the camera; coming back restarts it.
+Launching it opens the front camera (1280x720 YUV at 60 fps where the device lists it), runs the `ball-416` model on the CPU at a cadence set from the measured round trip, and shows the upright picture (mirrored like a selfie) with the detector's boxes and a HUD: capture fps, camera id and timestamp source, preprocessing, model and post-processing ms, detections per second, thermal status. Since N5 it also tracks the balls, finds the peaks and scores them against the targets, drawing the tracked balls, the targets, hit and miss feedback and the score. The box and targets are set by touch (Edit: box / targets, or Practice then Suggest targets), but there are no rounds and nothing is saved from a live session; the setup is lost when the app closes. A clip run (below) goes through the same tracker and scorer, so its log contains the peaks. Backgrounding the app stops the camera; coming back restarts it.
 
 The scoring and setup code of `src/game/` (pattern box, targets, hits, stats, practice, settings, history records, round metrics and analysis) is in `core` too (N4), tested by `./gradlew :core:test`; the web tests are translated one to one, and `PipelineTest` runs the tracker, peak detector, hit evaluation and stats together on the synthetic cascade. The round scorer, round flow, throw arcs, finished-round record, history export file and arcade popups follow with the milestones that use them (N5, N7, N8).
 
@@ -65,7 +65,7 @@ Plays a recorded clip frame by frame through the same detector and writes the we
 ```bash
 adb shell mkdir -p /sdcard/Android/data/dev.jtrack.app/files          # Git Bash: set MSYS_NO_PATHCONV=1 first
 adb push fixtures-private/test/<clip>.mp4 /sdcard/Android/data/dev.jtrack.app/files/
-adb shell am start -n dev.jtrack.app/.MainActivity --es clip <clip>.mp4 [--es cs BT709_LIMITED]
+adb shell am start -n dev.jtrack.app/.MainActivity --es clip <clip>.mp4 [--es cs BT709_LIMITED] [--ez practice true]
 # wait for "CLIP DONE" in: adb logcat -s jtrak
 adb pull /sdcard/Android/data/dev.jtrack.app/files/<clip>.log.json fixtures-private/logs/android-<clip>.json
 npm run eval:detections -- fixtures-private/logs/android-<clip>.json
