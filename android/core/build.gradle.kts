@@ -16,10 +16,10 @@ java {
 }
 
 dependencies {
-    testImplementation(libs.junit)
+    // Reads and writes the web app's JSON (settings, history, track logs); Apache-2.0. Not part of the public API.
+    implementation(libs.kotlinx.serialization.json)
 
-    // Reads recorded track logs in the replay test (test scope only; Apache-2.0).
-    testImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.junit)
 }
 
 detekt {
