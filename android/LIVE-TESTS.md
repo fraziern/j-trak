@@ -62,3 +62,18 @@ The rail now ends with a menu (three bars) button. Start is larger than the othe
 8. **Saved.** Change Text size, Mirror and Balls, close the app completely and reopen. [ ] All kept.
 
 **Result:** (write here)
+
+---
+
+## N6 slice 2: foldable layouts (built, not yet tested)
+
+1. **Inner screen.** Open the Fold fully. [ ] The picture is on the left, a panel on the right with the clock or "Practice"/"Ready", points, hits and streak, and the rail buttons beside it. [ ] Touch editing of the circles still lines up with the picture (drag a circle: it follows your finger).
+2. **Cover screen.** Close the phone and use the cover display. [ ] The picture fills the screen with the rail on its right edge, no side panel. [ ] Every rail button is reachable (scroll the rail if needed).
+3. **Tabletop.** Open the phone halfway and stand it on a table (hinge horizontal). [ ] The picture fills the top half, stats and a row of buttons the bottom half. [ ] The camera is on the half you want (note which one the front camera sits on).
+4. **Practice across a fold.** Start Practice and juggle, then fold and unfold twice. [ ] Marks keep appearing, no restart, the circles stay.
+5. **Round across a fold.** Start a 1-minute round, change posture once. [ ] The clock, score and round carry on; the summary still shows at the end.
+6. **Sheet.** In each posture open the menu. [ ] The sheet is usable and closes.
+
+Note anything that is cut off, too small, or on the wrong half.
+
+**Result:** (write here)

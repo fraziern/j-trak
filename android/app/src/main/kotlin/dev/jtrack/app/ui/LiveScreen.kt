@@ -4,13 +4,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +40,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -69,6 +74,7 @@ import dev.jtrack.app.pipeline.GameView
 import dev.jtrack.app.pipeline.HudState
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.pipeline.LivePipeline
+import dev.jtrack.app.pipeline.LiveView
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
@@ -163,118 +169,199 @@ private val classColors =
         Color(0xFF64DCFF),
     )
 
-/** The live camera picture (mirrored like a selfie, display only), the detector's boxes and the HUD. */
+/** The live camera picture (mirrored like a selfie, display only), the overlays and the controls, in the posture's layout. */
 @Composable
 fun LiveScreen(
     pipeline: LivePipeline,
     permissionDenied: Boolean,
+    posture: Posture,
 ) {
     val view by pipeline.view.collectAsState()
     val hud by pipeline.hud.collectAsState()
     val latest = rememberUpdatedState(view)
     val savedRound by pipeline.savedRound.collectAsState()
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val v = view
-        if (v != null) {
-            Canvas(
-                Modifier.fillMaxSize().systemGestureExclusion().pointerInput(Unit) {
-                    val tolPx = 24.dp.toPx()
+    var sheetOpen by remember { mutableStateOf(false) }
+    val shown = view?.game
+    val textScale =
+        shown
+            ?.options
+            ?.prefs
+            ?.textSize
+            ?.scale ?: 1f
 
-                    fun toVideo(p: Offset): Pair<Double, Double>? {
-                        val cur = latest.value ?: return null
-                        val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
-                        val drawW = cur.uprightWidthPx * scale
-                        val left = (size.width - drawW) / 2
-                        val top = (size.height - cur.uprightHeightPx * scale) / 2
-                        val x = if (cur.mirrored) left + drawW - p.x else p.x - left
-                        return Pair((x / scale).toDouble(), ((p.y - top) / scale).toDouble())
-                    }
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val cur = latest.value
-                        val v2 = toVideo(down.position)
-                        if (cur != null && v2 != null) {
-                            val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
-                            pipeline.game.pointerDown(v2.first, v2.second, (tolPx / scale).toDouble())
-                        }
-                        var startSpreadPx = 0f
-                        var pinching = false
-                        var twoDown = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val pressed = event.changes.filter { it.pressed }
-                            if (pressed.isEmpty()) {
-                                if (pinching) pipeline.game.pinchEnd() else pipeline.game.pointerUp()
-                                break
-                            }
-                            if (pressed.size >= 2) {
-                                val spread = (pressed[0].position - pressed[1].position).getDistance()
-                                if (!twoDown) {
-                                    // Two fingers down (again): measure from here, so the radius does not jump.
-                                    twoDown = true
-                                    startSpreadPx = spread
-                                    if (!pinching) {
-                                        pinching = true
-                                        pipeline.game.pointerCancel()
-                                    }
-                                    pipeline.game.pinchBegin()
-                                } else if (startSpreadPx > 1f) {
-                                    pipeline.game.pinchTo((spread / startSpreadPx).toDouble())
-                                }
-                            } else if (!pinching) {
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: pressed[0]
-                                toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) }
-                            }
-                            if (pressed.size < 2) twoDown = false
-                            event.changes.forEach { it.consume() }
-                        }
-                    }
-                },
-            ) {
-                val scale = minOf(size.width / v.uprightWidthPx, size.height / v.uprightHeightPx)
-                val drawW = v.uprightWidthPx * scale
-                val drawH = v.uprightHeightPx * scale
-                val left = (size.width - drawW) / 2
-                val top = (size.height - drawH) / 2
-
-                // Mirroring is a display-only transform: the data stays in unmirrored pixels.
-                fun mapX(x: Double): Float {
-                    val px = (x * scale).toFloat()
-                    return if (v.mirrored) left + drawW - px else left + px
-                }
-                // The bitmap is drawn unmirrored and flipped by scaling the canvas about the picture's center.
-                scale(if (v.mirrored) -1f else 1f, 1f, Offset(left + drawW / 2, top + drawH / 2)) {
-                    drawImage(
-                        v.picture.asImageBitmap(),
-                        srcSize = IntSize(v.picture.width, v.picture.height),
-                        dstOffset = IntOffset(left.toInt(), top.toInt()),
-                        dstSize = IntSize(drawW.toInt(), drawH.toInt()),
-                    )
-                }
-                val g = v.game
-                if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW)
-                for (d in v.detections) {
-                    val xa = mapX(d.box.x1)
-                    val xb = mapX(d.box.x2)
-                    val color = classColors.getOrElse(d.classId) { Color.Yellow }
-                    drawRect(
-                        color,
-                        topLeft = Offset(minOf(xa, xb), top + (d.box.y1 * scale).toFloat()),
-                        size = Size(kotlin.math.abs(xb - xa), ((d.box.y2 - d.box.y1) * scale).toFloat()),
-                        style = Stroke(width = 3f),
-                    )
-                }
+    /** The picture with what is drawn over it; [railClear] keeps the round clock out from under a rail on the picture. */
+    @Composable
+    fun Picture(
+        modifier: Modifier,
+        railClear: Dp,
+    ) {
+        Box(modifier.background(Color.Black)) {
+            VideoCanvas(pipeline, view, latest, Modifier)
+            Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
+            shown?.let {
+                RoundOverlay(pipeline.game, it, savedRound, textScale, railClear, Modifier.fillMaxSize())
+                it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
             }
         }
-        var sheetOpen by remember { mutableStateOf(false) }
-        val shown = view?.game
-        Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
-        shown?.let {
-            val textScale = it.options.prefs.textSize.scale
-            Controls(pipeline.game, it, { sheetOpen = true }, Modifier.align(Alignment.CenterEnd).padding(12.dp))
-            RoundOverlay(pipeline.game, it, savedRound, textScale, Modifier.fillMaxSize())
-            it.message?.let { m -> Message(m, textScale, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
-            if (sheetOpen) SettingsSheet(pipeline.game, it, { sheetOpen = false })
+    }
+
+    val openMenu = { sheetOpen = true }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        when (posture.layout) {
+            Layout.COVER ->
+                Box(Modifier.fillMaxSize()) {
+                    Picture(Modifier.fillMaxSize(), START_SIZE + RAIL_MARGIN * 2)
+                    shown?.let { Controls(pipeline.game, it, openMenu, false, Modifier.align(Alignment.CenterEnd).padding(RAIL_MARGIN)) }
+                }
+            Layout.INNER ->
+                Row(Modifier.fillMaxSize()) {
+                    Picture(Modifier.weight(1f).fillMaxHeight(), 0.dp)
+                    shown?.let {
+                        Row(
+                            Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().padding(RAIL_MARGIN),
+                            horizontalArrangement = Arrangement.spacedBy(GAP),
+                        ) {
+                            StatsPanel(it, textScale, Modifier.weight(1f))
+                            Controls(pipeline.game, it, openMenu, false, Modifier)
+                        }
+                    }
+                }
+            Layout.TABLETOP ->
+                Column(Modifier.fillMaxSize()) {
+                    // The picture fills the half above the hinge; the controls and stats the half below.
+                    val topDp = with(LocalDensity.current) { posture.hingeTopPx.toDp() }
+                    Picture(Modifier.height(topDp).fillMaxWidth(), 0.dp)
+                    shown?.let {
+                        Row(Modifier.weight(1f).fillMaxWidth().padding(RAIL_MARGIN), horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                            StatsPanel(it, textScale, Modifier.weight(1f))
+                            Controls(pipeline.game, it, openMenu, true, Modifier)
+                        }
+                    }
+                }
+        }
+        shown?.let { if (sheetOpen) SettingsSheet(pipeline.game, it) { sheetOpen = false } }
+    }
+}
+
+/** The stats shown beside or under the picture when it has a panel: the clock, score, hits and streak. */
+@Composable
+private fun StatsPanel(
+    g: GameView,
+    textScale: Float,
+    modifier: Modifier,
+) {
+    val r = g.round
+    val s = g.summary
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(GAP)) {
+        if (r.phase == RoundPhase.RUNNING || r.phase == RoundPhase.ENDING) {
+            val clock = formatClock(r.clockSec.toDouble())
+            Text(if (r.timed) clock else "$clock \u2191", color = Color.White, fontSize = 36.sp * textScale, fontWeight = FontWeight.Bold)
+        } else {
+            Text(if (g.practice) "Practice" else "Ready", color = Color.White, fontSize = 24.sp * textScale)
+        }
+        Text("${s.totalScore} pts", color = Color.White, fontSize = 28.sp * textScale, fontWeight = FontWeight.Bold)
+        Text("${s.hits}/${s.scored} hits", color = Color.White, fontSize = 18.sp * textScale)
+        Text("streak ${s.streak}, best ${s.bestStreak}", color = Color.White, fontSize = 18.sp * textScale)
+    }
+}
+
+/** The picture, with the pattern, targets and boxes drawn over it, and the touch editing of the setup. */
+@Composable
+private fun VideoCanvas(
+    pipeline: LivePipeline,
+    view: LiveView?,
+    latest: State<LiveView?>,
+    modifier: Modifier,
+) {
+    val v = view
+    if (v == null) return
+    Canvas(
+        modifier.fillMaxSize().systemGestureExclusion().pointerInput(Unit) {
+            val tolPx = 24.dp.toPx()
+
+            fun toVideo(p: Offset): Pair<Double, Double>? {
+                val cur = latest.value ?: return null
+                val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
+                val drawW = cur.uprightWidthPx * scale
+                val left = (size.width - drawW) / 2
+                val top = (size.height - cur.uprightHeightPx * scale) / 2
+                val x = if (cur.mirrored) left + drawW - p.x else p.x - left
+                return Pair((x / scale).toDouble(), ((p.y - top) / scale).toDouble())
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val cur = latest.value
+                val v2 = toVideo(down.position)
+                if (cur != null && v2 != null) {
+                    val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
+                    pipeline.game.pointerDown(v2.first, v2.second, (tolPx / scale).toDouble())
+                }
+                var startSpreadPx = 0f
+                var pinching = false
+                var twoDown = false
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.isEmpty()) {
+                        if (pinching) pipeline.game.pinchEnd() else pipeline.game.pointerUp()
+                        break
+                    }
+                    if (pressed.size >= 2) {
+                        val spread = (pressed[0].position - pressed[1].position).getDistance()
+                        if (!twoDown) {
+                            // Two fingers down (again): measure from here, so the radius does not jump.
+                            twoDown = true
+                            startSpreadPx = spread
+                            if (!pinching) {
+                                pinching = true
+                                pipeline.game.pointerCancel()
+                            }
+                            pipeline.game.pinchBegin()
+                        } else if (startSpreadPx > 1f) {
+                            pipeline.game.pinchTo((spread / startSpreadPx).toDouble())
+                        }
+                    } else if (!pinching) {
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: pressed[0]
+                        toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) }
+                    }
+                    if (pressed.size < 2) twoDown = false
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        },
+    ) {
+        val scale = minOf(size.width / v.uprightWidthPx, size.height / v.uprightHeightPx)
+        val drawW = v.uprightWidthPx * scale
+        val drawH = v.uprightHeightPx * scale
+        val left = (size.width - drawW) / 2
+        val top = (size.height - drawH) / 2
+
+        // Mirroring is a display-only transform: the data stays in unmirrored pixels.
+        fun mapX(x: Double): Float {
+            val px = (x * scale).toFloat()
+            return if (v.mirrored) left + drawW - px else left + px
+        }
+        // The bitmap is drawn unmirrored and flipped by scaling the canvas about the picture's center.
+        scale(if (v.mirrored) -1f else 1f, 1f, Offset(left + drawW / 2, top + drawH / 2)) {
+            drawImage(
+                v.picture.asImageBitmap(),
+                srcSize = IntSize(v.picture.width, v.picture.height),
+                dstOffset = IntOffset(left.toInt(), top.toInt()),
+                dstSize = IntSize(drawW.toInt(), drawH.toInt()),
+            )
+        }
+        val g = v.game
+        if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW)
+        for (d in v.detections) {
+            val xa = mapX(d.box.x1)
+            val xb = mapX(d.box.x2)
+            val color = classColors.getOrElse(d.classId) { Color.Yellow }
+            drawRect(
+                color,
+                topLeft = Offset(minOf(xa, xb), top + (d.box.y1 * scale).toFloat()),
+                size = Size(kotlin.math.abs(xb - xa), ((d.box.y2 - d.box.y1) * scale).toFloat()),
+                style = Stroke(width = 3f),
+            )
         }
     }
 }
@@ -288,13 +375,10 @@ private fun Controls(
     game: LiveGame,
     g: GameView,
     openMenu: () -> Unit,
+    horizontal: Boolean,
     modifier: Modifier,
 ) {
-    Column(
-        modifier.systemGestureExclusion().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(GAP),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val buttons: @Composable () -> Unit = {
         when (g.round.phase) {
             RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop", size = START_SIZE) { game.stopRound() }
             RoundPhase.ENDING, RoundPhase.OVER -> Unit
@@ -313,6 +397,19 @@ private fun Controls(
                 RailButton(Icons.Default.Menu, "Settings") { openMenu() }
             }
         }
+    }
+    if (horizontal) {
+        Row(
+            modifier.systemGestureExclusion().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(GAP),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { buttons() }
+    } else {
+        Column(
+            modifier.systemGestureExclusion().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(GAP),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { buttons() }
     }
 }
 
@@ -341,6 +438,7 @@ private fun RoundOverlay(
     g: GameView,
     savedRound: String?,
     textScale: Float,
+    railClear: Dp,
     modifier: Modifier,
 ) {
     val r = g.round
@@ -358,7 +456,7 @@ private fun RoundOverlay(
                 Column(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 12.dp + START_SIZE + 12.dp)
+                        .padding(top = 12.dp, end = 12.dp + railClear)
                         .background(Color(0x99000000))
                         .padding(8.dp),
                     horizontalAlignment = Alignment.End,
@@ -473,6 +571,8 @@ private fun Hud(
 private val TOUCH_MIN = 48.dp
 private val START_SIZE = 72.dp
 private val GAP = 8.dp
+private val RAIL_MARGIN = 12.dp
+private val SIDE_PANEL_WIDTH = 300.dp
 private val ROW_MIN = 56.dp
 
 /** The settings sheet: round length, ball count, auto-correct, mirror, text size, haptics and the tracker details. */

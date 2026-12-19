@@ -8,9 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -19,9 +21,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.window.layout.WindowInfoTracker
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.settings.SettingsStore
 import dev.jtrack.app.ui.LiveScreen
+import dev.jtrack.app.ui.postureOf
 import dev.jtrack.core.detect.YuvColorSpace
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -75,8 +79,10 @@ class MainActivity : ComponentActivity() {
         updateDisplayRotation()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
+            val layoutInfo by WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).collectAsState(initial = null)
+            val posture = postureOf(LocalConfiguration.current.screenWidthDp, layoutInfo)
             MaterialTheme {
-                LiveScreen(model.pipeline, permissionDenied)
+                LiveScreen(model.pipeline, permissionDenied, posture)
             }
         }
     }
