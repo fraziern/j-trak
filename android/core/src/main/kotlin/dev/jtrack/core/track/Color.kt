@@ -107,3 +107,63 @@ fun sampleBoxColor(
     if (hueDeg < 0) hueDeg += 360
     return ColorSample(hueDeg, sSum / n, vSum / n, n)
 }
+
+/**
+ * A track's learned color: a running average of its samples. Port of `ColorLearner`.
+ *
+ * [rate] is the weight of a new sample once the average has settled. A sample whose hue is more than [maxHueJumpDeg]
+ * from the average, once there are 5, is an outlier and is skipped; if [restartAfter] samples in a row are outliers
+ * the average was wrong, and it starts over.
+ */
+class ColorLearner(
+    private val rate: Double = 0.1,
+    private val maxHueJumpDeg: Double = 60.0,
+    private val restartAfter: Int = 15,
+) {
+    private var cosAvg = 0.0
+    private var sinAvg = 0.0
+    private var sat = 0.0
+    private var value = 0.0
+    private var count = 0
+    private var pixelTotal = 0
+    private var rejectedInARow = 0
+
+    /** How many samples were accepted. */
+    val samples: Int get() = count
+
+    /** Adds a sample; false if it was skipped as an outlier. */
+    fun add(sample: ColorSample): Boolean {
+        val current = signature
+        if (current != null && count >= MIN_SETTLED && hueDistanceDeg(sample.hueDeg, current.hueDeg) > maxHueJumpDeg) {
+            rejectedInARow++
+            if (rejectedInARow < restartAfter) return false
+            cosAvg = 0.0
+            sinAvg = 0.0
+            sat = 0.0
+            value = 0.0
+            count = 0
+            pixelTotal = 0
+        }
+        rejectedInARow = 0
+        val w = max(1.0 / (count + 1), rate)
+        val rad = sample.hueDeg * Math.PI / 180
+        cosAvg += w * (cos(rad) - cosAvg)
+        sinAvg += w * (sin(rad) - sinAvg)
+        sat += w * (sample.saturation - sat)
+        value += w * (sample.value - value)
+        count++
+        pixelTotal += sample.pixels
+        return true
+    }
+
+    /** The learned color (`pixels` is the total over the accepted samples), or null before any. */
+    val signature: ColorSample?
+        get() {
+            if (count == 0) return null
+            var hueDeg = atan2(sinAvg, cosAvg) * 180 / Math.PI
+            if (hueDeg < 0) hueDeg += 360
+            return ColorSample(hueDeg, sat, value, pixelTotal)
+        }
+}
+
+private const val MIN_SETTLED = 5
