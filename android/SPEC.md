@@ -191,7 +191,7 @@ The web app's acceptance, on the phone: peak error on the fixture-clip replays (
 - **Foldables:** Jetpack WindowManager.
 - **Build:** Gradle (Kotlin DSL), R8, an `android/core` JVM module for the pure logic.
 - **Tests:** JUnit on `core` (the translated web tests plus the golden replays); instrumented tests on the device for the camera, lifecycle and folding.
-- **License:** AGPL-3.0 for the repo. Allowed: Kotlin, AndroidX, Compose, Room, DataStore (Apache-2.0), ONNX Runtime (MIT). kotlinx-serialization-json (Apache-2.0) in `core`, which reads and writes the web app's JSON (settings, history, track logs); it is not exposed in the public API. Anything else is checked against CLAUDE.md before it is added.
+- **License:** AGPL-3.0 for the repo. Allowed: Kotlin, AndroidX, Compose, Room, DataStore (Apache-2.0), ONNX Runtime (MIT). kotlinx-serialization-json (Apache-2.0) in `core`, which reads and writes the web app's JSON (settings, history, track logs); its types stay out of the module's public API (only text-in, text-out functions are public). Anything else is checked against CLAUDE.md before it is added.
 
 ## 9. Acceptance criteria
 

@@ -134,6 +134,12 @@ class HistoryTest {
     }
 
     @Test
+    fun `skips a record with a fractional count`() {
+        val got = parseHistory(text(listOf(roundObject(extra = mapOf("hits" to 2.5)), roundObject(2))))
+        assertEquals(listOf(2), got.map { it.points })
+    }
+
+    @Test
     fun `drops an analysis with a negative count`() {
         val back = parseHistory(serializeHistory(listOf(round().copy(analysis = analysis.copy(drops = -1)))))
         eq(1, back.size)

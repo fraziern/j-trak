@@ -10,6 +10,9 @@ const val DEFAULT_BALL_COUNT = 3
 
 fun isBallCount(v: Int): Boolean = v in BALL_COUNTS
 
+// JS `Number(text)` reads plain decimals (not "4d" or "4f", which Kotlin would accept).
+private val decimal = Regex("""[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?""")
+
 /**
  * A stored number or a menu's text as a ball count; anything else is the default. A string is trimmed; a number must
  * be whole. (Settings check [isBallCount] on the stored number, so a saved string is rejected there.)
@@ -17,7 +20,7 @@ fun isBallCount(v: Int): Boolean = v in BALL_COUNTS
 fun parseBallCount(v: Any?): Int {
     val n =
         when (v) {
-            is String -> if (v.isBlank()) null else v.trim().toDoubleOrNull()
+            is String -> v.trim().takeIf { decimal.matches(it) }?.toDoubleOrNull()
             is Number -> v.toDouble()
             else -> null
         }

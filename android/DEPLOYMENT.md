@@ -69,7 +69,7 @@ The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.
 
 - **Planned:** an About screen links the source repository at the exact commit the APK was built from, and shows the version.
 - Keep `LICENSE` with the source; ship the license and notice texts for third-party components in the app (About screen).
-- **kotlinx-serialization-json** (Apache-2.0) is a dependency of `core` (it reads and writes the web app's settings, history and track-log JSON); it is not a public API of the module.
+- **kotlinx-serialization-json** (Apache-2.0) is a dependency of `core` (it reads and writes the web app's settings, history and track-log JSON); its types are not part of the module's public API.
 - **ONNX Runtime** is MIT-licensed. **Kotlin, AndroidX, Compose, Room, DataStore** are Apache-2.0, which is compatible with AGPL-3.0. Any other dependency is checked against CLAUDE.md before it is added.
 - The fine-tuned weights ship with the app and are covered by the AGPL; the private training footage stays private (web SPEC D12).
 

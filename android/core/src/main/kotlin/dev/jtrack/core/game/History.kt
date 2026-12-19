@@ -31,6 +31,7 @@ const val MAX_RECORDS = 1000
 /** The longest pattern name kept. */
 const val MAX_PATTERN_LENGTH = 24
 
+// Approximates JS `\s` and `trim()`: Java and Kotlin differ on a few exotic characters (U+0085, U+FEFF, U+001C-1F).
 private val spaceRuns = Regex("""(?U)\s+""")
 
 /**
@@ -74,8 +75,7 @@ fun patternsOf(records: List<RoundRecord>) = records.mapNotNull { it.pattern }.d
 
 /**
  * What a round's throws say about consistency and endurance, worked out when the round ends (`roundAnalysis`).
- * Null: too
- * few throws to say. Spreads are in target radii.
+ * Null: too few throws to say. Spreads are in target radii.
  */
 data class RoundAnalysis(
     /** RMS distance of the peaks from their targets' centers: accuracy and consistency together. */
@@ -220,7 +220,7 @@ private fun parseMetronome(v: JsonElement?): MetronomeRecord? {
 
 /** One saved round, or null when it is not one. */
 @Suppress("ReturnCount")
-fun parseRound(v: JsonElement?): RoundRecord? {
+internal fun parseRound(v: JsonElement?): RoundRecord? {
     val o = v as? JsonObject ?: return null
     val endedAtMs = o["endedAtMs"].count() ?: return null
     val durationSec = o["durationSec"].count() ?: return null

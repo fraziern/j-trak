@@ -12,6 +12,9 @@ class BallCountTest {
     fun parsesBallCountsFromNumbersOrMenuText() {
         assertEquals(4, parseBallCount(4))
         assertEquals(5, parseBallCount("5"))
+        assertEquals(3, parseBallCount("4d"))
+        assertEquals(3, parseBallCount("4.5"))
+        assertEquals(4, parseBallCount("4.0"))
         assertEquals(3, parseBallCount(" 3 "))
     }
 
