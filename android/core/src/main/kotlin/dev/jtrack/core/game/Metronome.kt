@@ -101,7 +101,7 @@ fun classifyTempo(
 }
 
 /** Throws needed before Match my throws suggests a tempo. */
-private const val MIN_MARKS_FOR_SUGGESTION = 4
+private const val MIN_APEXES_FOR_BPM = 4
 
 /** The rolling tempo only looks at the last few beats, so this many recent throw times are enough. */
 const val MAX_THROWS_KEPT = 32
@@ -114,7 +114,7 @@ fun bpmFromApexes(
     apexTimesSec: List<Double>,
     balls: Int = DEFAULT_BALL_COUNT,
 ): Double? {
-    if (apexTimesSec.size < MIN_MARKS_FOR_SUGGESTION) return null
+    if (apexTimesSec.size < MIN_APEXES_FOR_BPM) return null
     val sorted = apexTimesSec.sorted()
     val gaps = (1 until sorted.size).map { sorted[it] - sorted[it - 1] }.filter { it >= SAME_BEAT_SEC }
     if (gaps.isEmpty()) return null
