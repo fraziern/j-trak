@@ -798,8 +798,8 @@ private fun SettingsSheet(
                 "Balls",
                 o.ballCount.toString(),
                 idle,
-                { BALL_COUNTS.getOrNull(i - 1)?.let { game.setOptions(o.copy(ballCount = it)) } },
-                { BALL_COUNTS.getOrNull(i + 1)?.let { game.setOptions(o.copy(ballCount = it)) } },
+                { BALL_COUNTS.getOrNull(i - 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
+                { BALL_COUNTS.getOrNull(i + 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
             )
             val sizes = TextSize.entries
             val t = sizes.indexOf(o.prefs.textSize)
@@ -807,8 +807,8 @@ private fun SettingsSheet(
                 "Text size",
                 o.prefs.textSize.label,
                 true,
-                { sizes.getOrNull(t - 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(textSize = it))) } },
-                { sizes.getOrNull(t + 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(textSize = it))) } },
+                { sizes.getOrNull(t - 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(textSize = it)) } } },
+                { sizes.getOrNull(t + 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(textSize = it)) } } },
             )
             val counts = COUNTDOWN_CHOICES_S
             val c = counts.indexOf(o.prefs.countdownSec)
@@ -816,18 +816,18 @@ private fun SettingsSheet(
                 "Countdown",
                 "${o.prefs.countdownSec} s",
                 idle,
-                { counts.getOrNull(c - 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(countdownSec = it))) } },
-                { counts.getOrNull(c + 1)?.let { game.setOptions(o.copy(prefs = o.prefs.copy(countdownSec = it))) } },
+                { counts.getOrNull(c - 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(countdownSec = it)) } } },
+                { counts.getOrNull(c + 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(countdownSec = it)) } } },
             )
-            SwitchRow("Spoken cues", o.prefs.spoken) { game.setOptions(o.copy(prefs = o.prefs.copy(spoken = it))) }
+            SwitchRow("Spoken cues", o.prefs.spoken) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(spoken = it)) } }
             SwitchRow("Double tap starts a round", o.prefs.doubleTapStart) {
-                game.setOptions(o.copy(prefs = o.prefs.copy(doubleTapStart = it)))
+                game.changeOptions { c -> c.copy(prefs = c.prefs.copy(doubleTapStart = it)) }
             }
-            SwitchRow("Auto-correct targets", o.autoCorrect) { game.setOptions(o.copy(autoCorrect = it)) }
-            SwitchRow("Trails behind the balls", o.trails) { game.setOptions(o.copy(trails = it)) }
-            SwitchRow("Mirror the picture", o.mirror) { game.setOptions(o.copy(mirror = it)) }
-            SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.setOptions(o.copy(prefs = o.prefs.copy(haptics = it))) }
-            SwitchRow("Tracker details", o.hudVisible) { game.setOptions(o.copy(hudVisible = it)) }
+            SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
+            SwitchRow("Trails behind the balls", o.trails) { game.changeOptions { c -> c.copy(trails = it) } }
+            SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
+            SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
+            SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
             Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) { Text("Close") }
             Box(Modifier.size(GAP))
         }

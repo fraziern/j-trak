@@ -164,6 +164,9 @@ class LiveGame(
     private var closeAtMs = 0.0
     private var overSummary: StatsSummary? = null
     private var interruption: String? = null
+
+    /** Frames are coming: false from an [interrupt] to the next frame. */
+    private var cameraOn = false
     private var base = defaultSettings
     private val shiftable =
         object : ShiftableTargets {
@@ -195,7 +198,7 @@ class LiveGame(
     /** The app's sounds; null for none. */
     @Volatile var sounds: GameSounds? = null
 
-    /** Called with a finished round's track log (the web's JSON text), on the camera thread. */
+    /** Called with a finished round's track log (the web's JSON text), on the thread that ended it. */
     @Volatile var onRoundLog: ((String) -> Unit)? = null
 
     /** Called when the box, targets or round length change, so the app can save them. */
@@ -210,6 +213,7 @@ class LiveGame(
      */
     fun interrupt(why: String) {
         synchronized(lock) {
+            cameraOn = false
             when (flow.phase) {
                 RoundPhase.STARTING -> {
                     flow.cancelStart()
@@ -263,6 +267,7 @@ class LiveGame(
             }
             val t = timeOf(sensorTimestampNs)
             frameSec = t
+            cameraOn = true
             scorer.frame(t, false)
             tickRound(nowMs())
             for (peak in tracking.frame(t, frameHeightPx)) onPeak(peak)
@@ -445,6 +450,10 @@ class LiveGame(
     fun startRound() {
         synchronized(lock) {
             if (flow.phase == RoundPhase.STARTING || flow.phase == RoundPhase.RUNNING) return
+            if (!cameraOn) {
+                say("Waiting for the camera")
+                return
+            }
             if (boxEditor.box == null || targetEditor.circles == null) {
                 say("Turn on Practice, throw a few, then Suggest targets")
                 return
@@ -627,10 +636,12 @@ class LiveGame(
     fun options(): GameOptions = synchronized(lock) { options }
 
     /** Changes the settings the sheet offers (and saves them). */
-    fun setOptions(o: GameOptions) {
+    fun changeOptions(change: (GameOptions) -> GameOptions) {
         synchronized(lock) {
+            // From the options now, not the ones on screen, which may be older.
+            val wanted = change(options)
             // The ball count is not changed during a round (the tracker would change its rules mid-count).
-            val o = if (flow.phase == RoundPhase.IDLE) o else o.copy(ballCount = options.ballCount)
+            val o = if (flow.phase == RoundPhase.IDLE) wanted else wanted.copy(ballCount = options.ballCount)
             applyOptions(o)
             onSetupChanged?.invoke()
         }

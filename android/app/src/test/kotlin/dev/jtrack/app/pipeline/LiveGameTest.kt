@@ -20,8 +20,7 @@ class LiveGameTest {
     private fun phase() = game.snapshot().round.phase
 
     private fun startRound(countdownSec: Int) {
-        val o = game.options()
-        game.setOptions(o.copy(prefs = o.prefs.copy(countdownSec = countdownSec)))
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = countdownSec)) }
         frameAt(0.0)
         game.setEditMode(EditMode.TARGETS) // makes default targets
         game.startRound()
@@ -84,6 +83,20 @@ class LiveGameTest {
     }
 
     @Test
+    fun noRoundStartsWithoutACamera() {
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS)
+        game.interrupt("another app took the camera")
+        game.startRound()
+        assertEquals(RoundPhase.IDLE, phase())
+        assertEquals("Waiting for the camera", game.snapshot().message)
+        game.reset()
+        frameAt(1.0)
+        game.startRound()
+        assertEquals(RoundPhase.STARTING, phase())
+    }
+
+    @Test
     fun anExpiredMessageDoesNotReturnAfterARestart() {
         frameAt(0.0)
         frameAt(600.0)
@@ -101,7 +114,7 @@ class LiveGameTest {
         game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.NEON))
         assertTrue(game.options().trails)
         assertEquals(TrailStyle.NEON, game.settings().trailStyle)
-        game.setOptions(game.options().copy(trails = false))
+        game.changeOptions { it.copy(trails = false) }
         assertEquals(TrailStyle.OFF, game.settings().trailStyle)
         game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.OFF))
         assertFalse(game.options().trails)

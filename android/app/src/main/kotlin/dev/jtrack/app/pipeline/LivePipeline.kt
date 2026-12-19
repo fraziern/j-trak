@@ -147,10 +147,15 @@ class LivePipeline(
 
     /** Starts the camera, detector and preview threads. Safe to call again after [stop]; a second call while running does nothing. */
     fun start() {
-        wanted = true
+        synchronized(lifecycle) { wanted = true }
+        startIfWanted()
+    }
+
+    /** Starts a run unless one is going or [stop] has been called: a retry must not undo a stop. */
+    private fun startIfWanted() {
         val run =
             synchronized(lifecycle) {
-                if (current != null || clipActive) return
+                if (!wanted || current != null || clipActive) return
                 Run().also { current = it }
             }
         resetStats()
@@ -194,7 +199,7 @@ class LivePipeline(
             opening?.stop()
             if (!run.alive) return // stopped while it opened: not an error
             Log.e(TAG, "start failed", t)
-            cameraGone(run, "the camera did not start (${t.message})")
+            cameraGone(run, "the camera or detector did not start (${t.message})")
         }
     }
 
@@ -215,15 +220,20 @@ class LivePipeline(
         synchronized(lifecycle) {
             if (current !== run) return
             current = null
+            // Under the lock, so it cannot land on a run started after this one.
+            game.interrupt(why)
+            hudFlow.update { it.copy(error = "$why; trying again") }
         }
         shutdown(run)
-        game.interrupt(why)
-        hudFlow.update { it.copy(error = "$why; trying again") }
-        refreshView()
         val waitMs = (RETRY_MS shl failures.coerceAtMost(MAX_BACKOFF_STEPS))
         failures++
-        Thread.sleep(waitMs)
-        if (wanted) start()
+        // No frames come while waiting, so the screen is kept up to date from here.
+        val untilNs = System.nanoTime() + waitMs * NS_PER_MS.toLong()
+        while (wanted && current == null && System.nanoTime() < untilNs) {
+            refreshView()
+            Thread.sleep(REFRESH_MS)
+        }
+        startIfWanted()
     }
 
     /** Publishes the game's state over the last picture: with the camera stopped, no new frame would show it. */
@@ -267,8 +277,11 @@ class LivePipeline(
     }
 
     fun stop() {
-        wanted = false
-        val run = synchronized(lifecycle) { current.also { current = null } } ?: return
+        val run =
+            synchronized(lifecycle) {
+                wanted = false
+                current.also { current = null }
+            } ?: return
         shutdown(run)
         game.interrupt("the app left the screen")
         refreshView()
@@ -481,6 +494,7 @@ class LivePipeline(
         /** The wait before a lost camera is tried again; doubles with each failure, to 32 s. */
         private const val RETRY_MS = 2000L
         private const val MAX_BACKOFF_STEPS = 4
+        private const val REFRESH_MS = 100L
         private const val HUD_PERIOD_MS = 500L
         private const val LOG_PERIOD_NS = 5_000_000_000L
         private const val FPS_WINDOW_FRAMES = 600L

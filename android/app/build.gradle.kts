@@ -109,7 +109,8 @@ androidComponents {
             tasks.register<CheckNoNetwork>("checkNoNetwork$name") {
                 manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
             }
-        tasks.matching { it.name == "assemble$name" || it.name == "check" }.configureEach { dependsOn(checkNoNetwork) }
+        val guarded = setOf("package$name", "package${name}Bundle", "assemble$name", "check") // install and bundle need package
+        tasks.matching { it.name in guarded }.configureEach { dependsOn(checkNoNetwork) }
     }
 }
 
