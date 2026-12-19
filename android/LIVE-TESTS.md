@@ -16,7 +16,7 @@ Commits `54781e5` to `8e9e57b`. The right edge of the screen has an icon rail: p
 2. **Practice marks.** Juggle for 20 to 30 seconds. [x] A white dot fades in at the top of each throw. [x] The score stays 0.
 3. **Suggest targets.** Tap the star. [x] A message says how many throws it used. [x] Two circles appear at your throw peaks, big enough to touch in the middle.
 4. **Edit.** Tap the pencil. [x] It turns purple (same pencil icon). [x] Drag one circle: it moves and its mirror follows. [x] Drag from a circle's edge: it resizes. [x] Drag on the video between or outside the circles: both circles move together.
-5. **Pinch.** Still editing, pinch with two fingers (start on a circle, then start on the background). [x] Both circles grow and shrink smoothly, without jumping or moving. [x] You can make them big enough to overlap by about half a diameter.
+5. **Pinch.** Still editing, pinch with two fingers (start on a circle, then start on the background). [x] Both circles grow and shrink smoothly, without jumping or moving. [ ] Growing them stops, or pushes them apart, when the two circles touch: they never overlap.
 6. **Done.** Tap the pencil again. [x] It turns back to its normal color. [x] Touching the screen no longer moves anything.
 7. **Scoring.** Tap the pin to turn Practice off and juggle. [x] A hit flashes the whole circle blue with a score popup. [x] A miss flashes it orange, with a cross at the peak. [x] Both are easy to see from where you stand. [x] The points in the side panel (inner screen) count up. [x] Each ball in the air has a short tail in its own color that does not cover it.
 8. **Reset.** Tap the circular arrow. [x] The circles go back to the top corners of the pattern area.
