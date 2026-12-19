@@ -34,6 +34,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        // The window library's classes use android.graphics.Rect; its stubs return defaults in JVM tests.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {
@@ -93,4 +98,5 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.window)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
 }

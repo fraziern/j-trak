@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -61,7 +62,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -125,15 +129,26 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
         val radius = (e.radiusPx * scale).toFloat()
         if (flash > 0f) {
             // The whole circle flashes (green for a hit, red for a miss) with a white outline, as on the web.
-            val fill = if (e.hit) Color(0xFF66FF66) else Color(0xFFFF3030)
+            val fill = if (e.hit) HIT_COLOR else MISS_COLOR
             drawCircle(fill.copy(alpha = flash * FLASH_FILL_ALPHA), radius, center)
             drawCircle(Color.White.copy(alpha = flash), radius, center, style = Stroke(width = 4f))
         }
         val dot = fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat()
         if (dot > 0f) {
             val peak = Offset(mx(e.peakXPx), my(e.peakYPx))
-            drawCircle(Color.White.copy(alpha = dot), 8f, peak)
-            drawCircle(Color.Black.copy(alpha = dot), 8f, peak, style = Stroke(width = 2f))
+            if (e.hit) {
+                drawCircle(Color.White.copy(alpha = dot), 8f, peak)
+                drawCircle(Color.Black.copy(alpha = dot), 8f, peak, style = Stroke(width = 2f))
+            } else {
+                // A cross for a miss, so hit and miss differ by shape as well as color.
+                val arm = 10f
+                for (sign in listOf(-1f, 1f)) {
+                    val a = Offset(peak.x - arm, peak.y - arm * sign)
+                    val b = Offset(peak.x + arm, peak.y + arm * sign)
+                    drawLine(Color.Black.copy(alpha = dot), a, b, strokeWidth = 8f)
+                    drawLine(Color.White.copy(alpha = dot), a, b, strokeWidth = 4f)
+                }
+            }
         }
         val popup = fadeAlpha(a.ageSec, POPUP_SEC).toFloat()
         if (e.hit && popup > 0f) {
@@ -162,6 +177,10 @@ private val scorePaint =
 private const val PERCENT = 100.0
 
 private const val FLASH_FILL_ALPHA = 0.6f
+
+// Blue and orange stay apart for color-blind players (red against green does not); a miss also gets a cross.
+private val HIT_COLOR = Color(0xFF2E9BFF)
+private val MISS_COLOR = Color(0xFFFF9500)
 
 private val classColors =
     listOf(
@@ -295,100 +314,106 @@ private fun VideoCanvas(
     val v = view
     if (v == null) return
     Canvas(
-        modifier.fillMaxSize().systemGestureExclusion().pointerInput(Unit) {
-            val tolPx = 24.dp.toPx()
-            val slopPx = viewConfiguration.touchSlop
-            var lastTapAt = 0L
-            var lastTapPos = Offset.Zero
+        modifier
+            .fillMaxSize()
+            .semantics {
+                contentDescription =
+                    "Camera picture with the targets. Drag a circle to move it; hold still to reset the targets."
+            }.systemGestureExclusion()
+            .pointerInput(Unit) {
+                val tolPx = 24.dp.toPx()
+                val slopPx = viewConfiguration.touchSlop
+                var lastTapAt = 0L
+                var lastTapPos = Offset.Zero
 
-            fun toVideo(p: Offset): Pair<Double, Double>? {
-                val cur = latest.value ?: return null
-                val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
-                val drawW = cur.uprightWidthPx * scale
-                val left = (size.width - drawW) / 2
-                val top = (size.height - cur.uprightHeightPx * scale) / 2
-                val x = if (cur.mirrored) left + drawW - p.x else p.x - left
-                return Pair((x / scale).toDouble(), ((p.y - top) / scale).toDouble())
-            }
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val cur = latest.value
-                val v2 = toVideo(down.position)
-                if (cur != null && v2 != null) {
+                fun toVideo(p: Offset): Pair<Double, Double>? {
+                    val cur = latest.value ?: return null
                     val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
-                    pipeline.game.pointerDown(v2.first, v2.second, (tolPx / scale).toDouble())
+                    val drawW = cur.uprightWidthPx * scale
+                    val left = (size.width - drawW) / 2
+                    val top = (size.height - cur.uprightHeightPx * scale) / 2
+                    val x = if (cur.mirrored) left + drawW - p.x else p.x - left
+                    return Pair((x / scale).toDouble(), ((p.y - top) / scale).toDouble())
                 }
-                var startSpreadPx = 0f
-                var pinching = false
-                var twoDown = false
-                var moved = false
-                var longFired = false
-                var multi = false
-                val startedNs = System.nanoTime()
-                while (true) {
-                    val canLong = !moved && !longFired && !multi
-                    val event =
-                        if (canLong) {
-                            val leftMs = LONG_PRESS_MS - (System.nanoTime() - startedNs) / NS_PER_MS
-                            withTimeoutOrNull(leftMs.coerceAtLeast(1L)) { awaitPointerEvent() }
-                        } else {
-                            awaitPointerEvent()
-                        }
-                    if (event == null) {
-                        // Held still long enough: reset the targets, and ignore the rest of this touch.
-                        longFired = true
-                        pipeline.game.pointerCancel()
-                        pipeline.game.longPress()
-                        continue
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val cur = latest.value
+                    val v2 = toVideo(down.position)
+                    if (cur != null && v2 != null) {
+                        val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
+                        pipeline.game.pointerDown(v2.first, v2.second, (tolPx / scale).toDouble())
                     }
-                    val pressed = event.changes.filter { it.pressed }
-                    if (longFired) {
-                        event.changes.forEach { it.consume() }
-                        if (pressed.isEmpty()) break
-                        continue
-                    }
-                    if (pressed.size >= 2) multi = true
-                    if (pressed.any { (it.position - down.position).getDistance() > slopPx }) moved = true
-                    if (pressed.isEmpty()) {
-                        if (pinching) pipeline.game.pinchEnd() else pipeline.game.pointerUp()
-                        val upAt = event.changes.firstOrNull()?.uptimeMillis ?: down.uptimeMillis
-                        if (!moved && !multi && upAt - down.uptimeMillis < TAP_MS) {
-                            if (lastTapAt > 0 &&
-                                down.uptimeMillis - lastTapAt < DOUBLE_TAP_MS &&
-                                (down.position - lastTapPos).getDistance() < slopPx * 4
-                            ) {
-                                lastTapAt = 0L
-                                pipeline.game.doubleTap()
+                    var startSpreadPx = 0f
+                    var pinching = false
+                    var twoDown = false
+                    var moved = false
+                    var longFired = false
+                    var multi = false
+                    val startedNs = System.nanoTime()
+                    while (true) {
+                        val canLong = !moved && !longFired && !multi
+                        val event =
+                            if (canLong) {
+                                val leftMs = LONG_PRESS_MS - (System.nanoTime() - startedNs) / NS_PER_MS
+                                withTimeoutOrNull(leftMs.coerceAtLeast(1L)) { awaitPointerEvent() }
                             } else {
-                                lastTapAt = upAt
-                                lastTapPos = down.position
+                                awaitPointerEvent()
                             }
+                        if (event == null) {
+                            // Held still long enough: reset the targets, and ignore the rest of this touch.
+                            longFired = true
+                            pipeline.game.pointerCancel()
+                            pipeline.game.longPress()
+                            continue
                         }
-                        break
-                    }
-                    if (pressed.size >= 2) {
-                        val spread = (pressed[0].position - pressed[1].position).getDistance()
-                        if (!twoDown) {
-                            // Two fingers down (again): measure from here, so the radius does not jump.
-                            twoDown = true
-                            startSpreadPx = spread
-                            if (!pinching) {
-                                pinching = true
-                                pipeline.game.pointerCancel()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (longFired) {
+                            event.changes.forEach { it.consume() }
+                            if (pressed.isEmpty()) break
+                            continue
+                        }
+                        if (pressed.size >= 2) multi = true
+                        if (pressed.any { (it.position - down.position).getDistance() > slopPx }) moved = true
+                        if (pressed.isEmpty()) {
+                            if (pinching) pipeline.game.pinchEnd() else pipeline.game.pointerUp()
+                            val upAt = event.changes.firstOrNull()?.uptimeMillis ?: down.uptimeMillis
+                            if (!moved && !multi && upAt - down.uptimeMillis < TAP_MS) {
+                                if (lastTapAt > 0 &&
+                                    down.uptimeMillis - lastTapAt < DOUBLE_TAP_MS &&
+                                    (down.position - lastTapPos).getDistance() < slopPx * 4
+                                ) {
+                                    lastTapAt = 0L
+                                    pipeline.game.doubleTap()
+                                } else {
+                                    lastTapAt = upAt
+                                    lastTapPos = down.position
+                                }
                             }
-                            pipeline.game.pinchBegin()
-                        } else if (startSpreadPx > 1f) {
-                            pipeline.game.pinchTo((spread / startSpreadPx).toDouble())
+                            break
                         }
-                    } else if (!pinching) {
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: pressed[0]
-                        toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) }
+                        if (pressed.size >= 2) {
+                            val spread = (pressed[0].position - pressed[1].position).getDistance()
+                            if (!twoDown) {
+                                // Two fingers down (again): measure from here, so the radius does not jump.
+                                twoDown = true
+                                startSpreadPx = spread
+                                if (!pinching) {
+                                    pinching = true
+                                    pipeline.game.pointerCancel()
+                                }
+                                pipeline.game.pinchBegin()
+                            } else if (startSpreadPx > 1f) {
+                                pipeline.game.pinchTo((spread / startSpreadPx).toDouble())
+                            }
+                        } else if (!pinching) {
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: pressed[0]
+                            toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) }
+                        }
+                        if (pressed.size < 2) twoDown = false
+                        event.changes.forEach { it.consume() }
                     }
-                    if (pressed.size < 2) twoDown = false
-                    event.changes.forEach { it.consume() }
                 }
-            }
-        },
+            },
     ) {
         val scale = minOf(size.width / v.uprightWidthPx, size.height / v.uprightHeightPx)
         val drawW = v.uprightWidthPx * scale
@@ -556,7 +581,7 @@ private fun RoundSummary(
         Text("${s.hits} hits of ${s.scored} throws$accuracy", color = Color.White, fontSize = 18.sp)
         Text("Best streak ${s.bestStreak}, ${formatClock(durationSec)} long", color = Color.White, fontSize = 18.sp)
         Text(savedRound ?: "Saving the log...", color = Color.LightGray, fontSize = 13.sp)
-        Button(onClick = { game.dismissRound() }) { Text("Done") }
+        Button(onClick = { game.dismissRound() }, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
     }
 }
 
@@ -581,7 +606,12 @@ private fun Message(
     textScale: Float,
     modifier: Modifier,
 ) {
-    Text(text, color = Color.Yellow, fontSize = 14.sp * textScale, modifier = modifier.background(Color(0x99000000)).padding(6.dp))
+    Text(
+        text,
+        color = Color.Yellow,
+        fontSize = 14.sp * textScale,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }.background(Color(0x99000000)).padding(6.dp),
+    )
 }
 
 @Composable
@@ -783,8 +813,12 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row toggles (a bigger target, and one TalkBack item that reads the label and the state).
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = ROW_MIN).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, Modifier.weight(1f), fontSize = 18.sp)
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

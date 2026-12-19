@@ -93,3 +93,16 @@ Clear the app's data first (or tap Reset targets and kill the app) so there is n
 7. **Saved.** Close and reopen. [ ] With saved targets the wizard may flash for a moment; note how it looks.
 
 **Result:** (write here)
+
+---
+
+## N6 slice 4: audit (built, not yet tested)
+
+1. **Hit and miss colors.** Play a round. [ ] A hit flashes the target blue with a score; a miss flashes it orange with a cross at the peak. [ ] You can tell them apart at 2 m.
+2. **Touch targets.** Settings Developer options, "Show layout bounds" or, better, tap each control with a thumb. [ ] Nothing is hard to hit: rail, wizard buttons, sheet rows (tap anywhere on a switch row's line), Done on the summary.
+3. **TalkBack.** Turn it on (Settings, Accessibility). [ ] Each rail button reads its name (Start, Practice, Suggest targets, Edit targets, Reset targets, Settings), toggles say on or off. [ ] A switch row reads as "Mirror the picture, switch, on". [ ] Steppers read "Balls: less" and "Balls: more". [ ] A new status message is announced. Note anything unlabeled or in a strange order. Turn TalkBack off again.
+4. **Fold in practice.** Practice on and juggling; fold and unfold three times, also into tabletop. [ ] Marks keep coming, nothing restarts or crashes.
+5. **Fold in a round.** Start a 1-minute round and fold or unfold once mid-round. [ ] The round finishes, the summary shows and the log is saved. Repeat in tabletop.
+6. **Full run, no keyboard.** Propped on a table on the inner screen, then on the cover screen and in tabletop: [ ] wizard, setup and a whole round using only the on-screen controls.
+
+**Result:** (write here)
