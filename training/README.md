@@ -174,7 +174,7 @@ Small indoor losses (G1 `_02` and E1 recall, K1, L2 and G3 precision) were accep
 
 ### Default `ball-416` retrained with `M1_plain_4b_07` (2026-12-09)
 
-The shipped `ball-416` is now `m1-07` (`runs/ball-color-m1-07`): the `m1-55550` recipe (fine-tuned from `yolo26n-m1draft`, 100 epochs at 416, `--val A2`) plus the 60 labeled frames of `20261209_M1_plain_4b_07.mp4` (875 training frames; the previous model is `fixtures-private/models/backup/pre-m1-07-ball-416.onnx`). Same 7 classes. `evaluate.py --name m1-07`, recall / precision, `m1-55550` → `m1-07`:
+The shipped `ball-416` became `m1-07` (`runs/ball-color-m1-07`): the `m1-55550` recipe (fine-tuned from `yolo26n-m1draft`, 100 epochs at 416, `--val A2`) plus the 60 labeled frames of `20261209_M1_plain_4b_07.mp4` (875 training frames; the previous model is `fixtures-private/models/backup/pre-m1-07-ball-416.onnx`). Same 7 classes. `evaluate.py --name m1-07`, recall / precision, `m1-55550` → `m1-07`:
 
 | Clip                 | Recall      | Precision   | Color       |
 | -------------------- | ----------- | ----------- | ----------- |
@@ -190,6 +190,30 @@ The shipped `ball-416` is now `m1-07` (`runs/ball-color-m1-07`): the `m1-55550` 
 | A2 (val)             | 90.7 → 90.7 | 99.0 → 98.0 | 99.0 → 99.0 |
 
 Peaks (3 headless `live:round --eval peaks` runs per clip, matched / extra): L2 49.0 / 0.3 → 50 / 0, K1 50 / 0 → 50 / 0, J1 50 / 0.7 → 49.7 / 2.3, G3 51 / 4.7 → 51 / 4.0, A1 45.7 / 1.0 → 45.7 / 1.0; mean error 0.06–0.10 diameters on both. The 4-ball clips were not rerun. The one loss is G1 `_02` precision (about 3 more false boxes of 72 balls). Label check: clean on every clip but `M1_552_06`, which has 1 `unknown` box at 36.71 s (not new).
+
+### Default `ball-416` retrained with the N1 and O1 rooms (2026-12-19)
+
+The shipped `ball-416` is now `n1` (`runs/ball-color-n1`): the `m1-07` recipe plus the labeled frames of `20261219_N1_plain_3b_01.mp4` (60) and `20261219_O1_plain_3b_01.mp4` (59), phone recordings of 3 plain balls (red, blue, purple) in two rooms where the old model tracked poorly (994 training frames; the previous model is `fixtures-private/models/backup/pre-n1-ball-416.onnx`). Same 7 classes. `ball-320` was not retrained. `evaluate.py --name n1`, `m1-07` → `n1`:
+
+| Clip                         | Recall      | Precision   | Color       |
+| ---------------------------- | ----------- | ----------- | ----------- |
+| `N1_plain_3b_02` (test only) | 65.2 → 96.3 | 77.9 → 98.5 | 100 → 98.5  |
+| G1 `_01`, G2                 | unchanged   | unchanged   | unchanged   |
+| G1 `_02`                     | 97.2 → 95.8 | 89.7 → 92.0 | 100 → 100   |
+| G3                           | 100 → 100   | 97.9 → 97.9 | 100 → 97.8  |
+| K1                           | 99.3 → 98.7 | 97.4 → 100  | 100 → 100   |
+| L2                           | 100 → 100   | 98.0 → 99.3 | 99.3 → 99.3 |
+| J1 `_01`                     | 98.7 → 97.4 | 99.3 → 99.3 | 98.0 → 96.6 |
+| `M1_05`                      | 96.4 → 96.4 | 100 → 98.4  | 99.5 → 98.9 |
+| `M1_552_02`                  | 90.9 → 90.9 | 96.6 → 97.7 | 96.4 → 95.3 |
+| `M1_552_06`                  | 86.2 → 86.7 | 94.5 → 94.0 | 95.5 → 94.9 |
+| A2 (val)                     | 90.7 → 90.7 | 98.0 → 99.0 | 99.0 → 98.0 |
+
+On every sixth frame of the juggling in the unlabeled videos, all 3 balls are found in 12 → 85% of frames of `N1_plain_3b_02` and 84 → 94% of a video in a third room that was not trained on. Purple recall with the right name on `N1_plain_3b_02` goes from 16 to 40 of 44.
+
+Peaks (3 headless `live:round --eval peaks` runs per clip, matched / extra; the `m1-07` numbers are from 2026-12-09): L2 50 / 0 → 50 / 0.3, K1 50 / 0 → 50 / 0.3, J1 49.7 / 2.3 → 49.3 / 2.7, G3 51 / 4.0 → 51 / 4.7, A1 45.7 / 1.0 → 45.7 / 1.3; mean error 0.06–0.10 diameters. The 4-ball clips' peaks were not rerun.
+
+Losses: purple is called red more often (`M1_552_06`: 41 → 36 of 48 named right), green on J1 51 → 47 of 51, and a green bag in the third room is boxed as a green ball in 84 → 95% of frames (train on that video to fix it). `N1_plain_3b_02` shares its room and the player's clothes with a training clip, so it does not show how the model does in a new place. Label check: clean on every clip but `M1_552_06`, which has 1 `unknown` box at 36.71 s (not new).
 
 ## Licenses
 
