@@ -1,0 +1,36 @@
+package dev.jtrack.core.track
+
+import dev.jtrack.core.detect.Box
+import dev.jtrack.core.detect.ColorSample
+import dev.jtrack.core.detect.Detection
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TrackLogWriterTest {
+    private val meta = TrackLogMeta("clip \"A\".mp4", 1280, 720, "test", "ball-416", 416, "android-cpu")
+
+    @Test
+    fun writesTheWebFormatWithFrameAndDetectionRecords() {
+        val w = TrackLogWriter()
+        w.frame(0.0333333)
+        w.detections(
+            0.0333333,
+            0.0333333,
+            listOf(
+                Detection(Box(10.4, 20.5, 30.6, 40.0), 0.8349, 0, ColorSample(120.4, 0.834, 0.9, 30)),
+                Detection(Box(1.0, 2.0, 3.0, 4.0), 0.5, 3),
+            ),
+        )
+        w.detections(0.05, 0.05, emptyList())
+        val json = w.toJson(meta)
+        assertEquals(
+            """{"format":"juggle-targets-track-log","version":1,"meta":{"clip":"clip \"A\".mp4","widthPx":1280,""" +
+                """"heightPx":720,"options":{},"app":"test","detector":{"model":"ball-416","selected":"ball-416",""" +
+                """"inputSizePx":416,"backend":"android-cpu","gpu":null,"trial":false,"fallbackReason":null}},""" +
+                """"records":[{"k":"f","t":0.033,"tracks":[]},""" +
+                """{"k":"d","now":0.033,"t":0.033,"boxes":[[10,21,31,40,0.83,120,0.83],[1,2,3,4,0.5]],"cls":[0,3]},""" +
+                """{"k":"d","now":0.05,"t":0.05,"boxes":[]}]}""",
+            json,
+        )
+    }
+}

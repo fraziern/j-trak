@@ -52,6 +52,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Dev: `am start ... --es clip <file name in the app's external files dir>` runs a clip, not the camera
+        val clip = intent.getStringExtra("clip")
+        if (clip != null) {
+            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip))
+            return
+        }
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             model.pipeline.start()
         } else {

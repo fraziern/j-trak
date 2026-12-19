@@ -112,6 +112,22 @@ class LivePipeline(
         }
     }
 
+    /** Dev tool: runs a clip through the detector instead of the camera and writes its track log (see ClipRunner). */
+    fun startClip(clip: java.io.File) {
+        if (running) return
+        running = true
+        Thread({
+            try {
+                ClipRunner(appContext, { viewFlow.value = it }, { hudFlow.value = hudFlow.value.copy(camera = it) }).run(clip)
+            } catch (t: Throwable) {
+                Log.e(TAG, "clip failed", t)
+                hudFlow.value = hudFlow.value.copy(error = t.toString())
+            } finally {
+                running = false
+            }
+        }, "clip").start()
+    }
+
     fun stop() {
         running = false
         detectSlot.close()
