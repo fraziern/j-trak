@@ -39,7 +39,22 @@ Debug builds use the Android debug key that Gradle creates; nothing to set up. R
 
 ## What the app does today (N2)
 
-Launching it opens the front camera (1280x720 YUV at 60 fps where the device lists it), runs the `ball-416` model on the CPU at a cadence set from the measured round trip, and shows the upright picture (mirrored like a selfie) with the detector's boxes and a HUD: capture fps, camera id and timestamp source, preprocessing, model and post-processing ms, detections per second, thermal status. It does not track, score or save anything yet (N3 onward). Backgrounding the app stops the camera; coming back restarts it.
+Launching it opens the front camera (1280x720 YUV at 60 fps where the device lists it), runs the `ball-416` model on the CPU at a cadence set from the measured round trip, and shows the upright picture (mirrored like a selfie) with the detector's boxes and a HUD: capture fps, camera id and timestamp source, preprocessing, model and post-processing ms, detections per second, thermal status. The app does not track, score or save anything yet: the tracker, peak detector and track-log writer are in `core` (N3) but not wired into the screen until N5. Backgrounding the app stops the camera; coming back restarts it.
+
+### Replay a track log through the Kotlin tracker (dev)
+
+The tracker and peak detector in `android/core` give the web app's results bit for bit. To check that on a recorded track log (the web's, or one the phone wrote), from the repo root:
+
+```bash
+# Kotlin (use absolute paths: the test runs in android/core): JTRACK_REPLAY_LOG takes one log, or several separated by |; JTRACK_REPLAY_OUT is a file, or a folder (one file per log)
+cd android && JTRACK_REPLAY_LOG=<abs path>/fixtures-private/logs/<log>.json JTRACK_REPLAY_OUT=<abs path>/peaks-kt.json ./gradlew :core:test --tests '*ReplayLogTest*'; cd ..
+# TypeScript: the same log through tools/replayPeaks.ts, writing its peaks
+DUMP_PEAKS=<peaks-ts.json> npx vite-node tools/replayPeaks.ts -- fixtures-private/logs/<log>.json
+# Compare (also scores against the clip's marks in fixtures-private/peaks/ if there are any)
+npx vite-node tools/scorePeakList.ts -- fixtures-private/logs/<log>.json <peaks-kt.json> <peaks-ts.json>
+```
+
+`scorePeakList` prints the `eval:peaks` score of the Kotlin peaks and, with the second list, how many peaks agree and the largest time and position differences (both 0 when the port is exact). Without `JTRACK_REPLAY_LOG` the replay test is skipped. It reads the logs with kotlinx-serialization-json, a test-only dependency.
 
 ### Run a clip through the detector (dev)
 
