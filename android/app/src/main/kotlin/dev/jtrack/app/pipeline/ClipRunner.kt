@@ -10,7 +10,6 @@ import dev.jtrack.app.detect.OnnxDetector
 import dev.jtrack.core.detect.YuvColorSpace
 import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.track.TrackLogMeta
-import dev.jtrack.core.track.TrackLogWriter
 import java.io.File
 import java.util.Locale
 
@@ -25,7 +24,7 @@ class ClipRunner(
     private val colorSpace: YuvColorSpace = YuvColorSpace.BT601_FULL,
 ) {
     fun run(clip: File): File {
-        val log = TrackLogWriter()
+        val game = LiveGame()
         val slot = FrameSlot()
         var info = VideoInfo(0, 0, 0)
         var frames = 0
@@ -41,15 +40,26 @@ class ClipRunner(
                 val frame = checkNotNull(slot.take(1))
                 val result = detector.detect(frame)
                 val tSec = ptsUs / US_PER_SEC
-                log.frame(tSec)
-                log.detections(tSec, tSec, result.detections)
+                val ns = ptsUs * NS_PER_US
+                game.onFrame(ns, result.uprightWidthPx, result.uprightHeightPx)
+                game.onDetections(ns, result.detections)
                 if (frames % PREVIEW_EVERY == 0) {
                     val w = PREVIEW_WIDTH_PX
                     val h = w * result.uprightHeightPx / result.uprightWidthPx
                     if (argb.size != w * h) argb = IntArray(w * h)
                     yuvToUprightArgb(frame.yuv, rotation, w, h, colorSpace, argb)
                     val bmp = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
-                    publish(LiveView(bmp, result.detections, result.uprightWidthPx, result.uprightHeightPx, false, frames.toLong()))
+                    publish(
+                        LiveView(
+                            bmp,
+                            result.detections,
+                            result.uprightWidthPx,
+                            result.uprightHeightPx,
+                            false,
+                            frames.toLong(),
+                            game.snapshot(),
+                        ),
+                    )
                     status("${clip.name} frame $frames t=${String.format(Locale.US, "%.2f", tSec)}s")
                 }
                 slot.release()
@@ -62,7 +72,7 @@ class ClipRunner(
         }
         val out = File(clip.parentFile, clip.nameWithoutExtension + ".log.json")
         val meta = TrackLogMeta(clip.name, info.widthPx, info.heightPx, "android", "ball-416", MODEL_SIZE_PX, "android-cpu")
-        out.writeText(log.toJson(meta))
+        out.writeText(game.logJson(meta))
         val sec = (System.nanoTime() - startNs) / 1e9
         Log.i(
             TAG,
@@ -89,5 +99,6 @@ class ClipRunner(
         const val PREVIEW_WIDTH_PX = 640
         const val PREVIEW_EVERY = 4
         const val US_PER_SEC = 1e6
+        const val NS_PER_US = 1000L
     }
 }

@@ -10,6 +10,7 @@ import dev.jtrack.core.game.StatsSummary
 import dev.jtrack.core.game.TargetPair
 import dev.jtrack.core.game.defaultTarget
 import dev.jtrack.core.game.targetCircles
+import dev.jtrack.core.track.TrackLogMeta
 import dev.jtrack.core.track.TrackStatus
 import dev.jtrack.core.track.TrackingPipeline
 
@@ -132,6 +133,9 @@ class LiveGame(
                 feedback = feedback.active(frameSec),
             )
         }
+
+    /** The track log so far as the web's JSON text. */
+    fun logJson(meta: TrackLogMeta): String = synchronized(lock) { tracking.savedLogJson(meta) }
 
     /** The scorer's peak counts, for the HUD. */
     fun peakCountsText(): String =
