@@ -22,10 +22,54 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jtrack.app.pipeline.GameView
 import dev.jtrack.app.pipeline.HudState
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.core.detect.ballColorNames
+import dev.jtrack.core.game.FLASH_SEC
+import dev.jtrack.core.game.fadeAlpha
+import dev.jtrack.core.track.TrackStatus
 import java.util.Locale
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
+    g: GameView,
+    mirrored: Boolean,
+    scale: Float,
+    left: Float,
+    top: Float,
+    drawW: Float,
+) {
+    fun mx(x: Double): Float = if (mirrored) left + drawW - (x * scale).toFloat() else left + (x * scale).toFloat()
+
+    fun my(y: Double): Float = top + (y * scale).toFloat()
+    g.box?.let {
+        val xa = mx(it.x1)
+        val xb = mx(it.x2)
+        drawRect(
+            Color(0x66FFFFFF),
+            topLeft = Offset(minOf(xa, xb), my(it.y1)),
+            size = Size(kotlin.math.abs(xb - xa), ((it.y2 - it.y1) * scale).toFloat()),
+            style = Stroke(width = 2f),
+        )
+    }
+    g.targets?.let { t ->
+        for (c in listOf(t.left, t.right)) {
+            drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
+        }
+    }
+    for (tr in g.tracks) {
+        if (tr.status == TrackStatus.TENTATIVE) continue
+        val color = classColors.getOrElse(tr.classId) { Color.Yellow }
+        drawCircle(color, (tr.sizePx * scale / 2).toFloat(), Offset(mx(tr.xPx), my(tr.yPx)), style = Stroke(width = 4f))
+    }
+    for (a in g.feedback) {
+        val e = a.entry
+        val alpha = fadeAlpha(a.ageSec, FLASH_SEC).toFloat()
+        val color = (if (e.hit) Color(0xFF00E060) else Color(0xFFFF4040)).copy(alpha = alpha)
+        drawCircle(color, (e.radiusPx * scale).toFloat(), Offset(mx(e.targetXPx), my(e.targetYPx)), style = Stroke(width = 6f))
+        drawCircle(color, 8f, Offset(mx(e.peakXPx), my(e.peakYPx)))
+    }
+}
 
 private val classColors =
     listOf(
@@ -70,6 +114,8 @@ fun LiveScreen(
                         dstSize = IntSize(drawW.toInt(), drawH.toInt()),
                     )
                 }
+                val g = v.game
+                if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW)
                 for (d in v.detections) {
                     val xa = mapX(d.box.x1)
                     val xb = mapX(d.box.x2)
@@ -83,13 +129,14 @@ fun LiveScreen(
                 }
             }
         }
-        Hud(hud, permissionDenied, Modifier.padding(8.dp))
+        Hud(hud, view?.game, permissionDenied, Modifier.padding(8.dp))
     }
 }
 
 @Composable
 private fun Hud(
     hud: HudState,
+    game: GameView?,
     permissionDenied: Boolean,
     modifier: Modifier,
 ) {
@@ -107,6 +154,14 @@ private fun Hud(
         Text("ms ${hud.detectMs}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("boxes ${hud.boxes}  thermal ${hud.thermal}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         hud.warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
+        game?.let { g ->
+            Text(
+                "score ${g.summary.totalScore}  hits ${g.summary.hits}/${g.summary.scored}  streak ${g.summary.streak}",
+                color = Color.White,
+                fontFamily = style,
+                fontSize = 11.sp,
+            )
+        }
         hud.error?.let { Text("error: $it", color = Color.Red, fontSize = 11.sp) }
         Text(ballColorNames.joinToString(" "), color = Color.Gray, fontFamily = style, fontSize = 9.sp)
     }

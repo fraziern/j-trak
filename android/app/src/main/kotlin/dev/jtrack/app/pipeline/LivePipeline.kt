@@ -43,6 +43,7 @@ class LiveView(
     val uprightHeightPx: Int,
     val mirrored: Boolean,
     val sequence: Long,
+    val game: GameView? = null,
 )
 
 /**
@@ -62,6 +63,7 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
+    private val game = LiveGame()
 
     /** Everything one start..stop of the camera owns, so a late stop or restart can never touch another run's state. */
     private class Run {
@@ -106,6 +108,7 @@ class LivePipeline(
                 Run().also { current = it }
             }
         resetStats()
+        game.reset()
         Thread({ startBlocking(run) }, "pipeline-start").start()
     }
 
@@ -206,6 +209,11 @@ class LivePipeline(
             if (firstTsNs < 0) firstTsNs = image.timestamp
             lastTsNs = image.timestamp
         }
+        game.onFrame(
+            image.timestamp,
+            uprightWidth(image.width, image.height, rotation),
+            uprightHeight(image.width, image.height, rotation),
+        )
         val due = synchronized(cadence) { cadence.onFrame(nowNs / NS_PER_MS, false) }
         if (due && run.detectSlot.offer(image, rotation, nowNs)) synchronized(cadence) { cadence.started() }
         run.previewSlot.offer(image, rotation, nowNs)
@@ -233,6 +241,7 @@ class LivePipeline(
                         boxCount = result.detections.size
                     }
                     latestDetections = result
+                    game.onDetections(frame.sensorTimestampNs, result.detections)
                 } catch (t: Throwable) {
                     Log.e(TAG, "detection failed", t)
                     hudFlow.value = hudFlow.value.copy(error = t.toString())
@@ -264,7 +273,8 @@ class LivePipeline(
                 }
                 bmp.setPixels(argb, 0, w, 0, 0, w, h)
                 val dets = latestDetections
-                viewFlow.value = LiveView(bmp, dets?.detections.orEmpty(), uw, uh, run.camera?.info?.isFront ?: true, sequence)
+                viewFlow.value =
+                    LiveView(bmp, dets?.detections.orEmpty(), uw, uh, run.camera?.info?.isFront ?: true, sequence, game.snapshot())
                 sequence++
             } finally {
                 run.previewSlot.release()
