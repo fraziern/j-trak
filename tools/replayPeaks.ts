@@ -5,10 +5,13 @@
  *
  *   TRACK_OPTS='{"confirmHits":2}' PEAK_OPTS='{"minSamples":4}' npx vite-node tools/replayPeaks.ts -- <track-log.json>
  *
+ * DUMP_PEAKS=<file> also writes the peaks it found (time, position, track, class) as JSON, to compare with the
+ * Kotlin replay of the same log (`android/core` `ReplayLogTest`, `tools/scorePeakList.ts`).
+ *
  * Limit: a blob goes to the track ID it had live, so once the replay's IDs differ, later blobs may
  * land on another ball's track (see `replayGate.ts`).
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Detection } from '../src/detect/types';
 import { defaultMatchOptions, evaluatePeaks, summarizeEval } from '../src/peaks/peakEval';
@@ -42,6 +45,7 @@ const detector = new PeakDetector({
   ...(JSON.parse(process.env.PEAK_OPTS ?? '{}') as object),
 });
 const found: { tSec: number; xPx: number; yPx: number; outcome: string }[] = [];
+const dump: { tSec: number; xPx: number; yPx: number; trackId: number; classId: number }[] = [];
 const sizes: number[] = [];
 /** The live tracks (id, x, y) of the latest frame record: where a blob's live track was. */
 let liveTracks: number[][] = [];
@@ -51,6 +55,7 @@ for (const r of applyZone(log.records)) {
     mgr.advance(r.t);
     for (const p of detector.update(r.t, mgr.tracks, mgr.gravityPxPerS2)) {
       found.push({ tSec: p.tSec, xPx: p.xPx, yPx: p.yPx, outcome: '' });
+      dump.push({ tSec: p.tSec, xPx: p.xPx, yPx: p.yPx, trackId: p.trackId, classId: p.classId });
     }
   } else if (r.k === 'd' && r.boxes !== undefined && r.t !== undefined) {
     const dets: Detection[] = r.boxes.map((b, i) => ({
@@ -74,6 +79,8 @@ for (const r of applyZone(log.records)) {
     if (best !== null) mgr.applyBlob(best.id, r.x, r.y, r.t);
   }
 }
+if (process.env.DUMP_PEAKS !== undefined)
+  writeFileSync(process.env.DUMP_PEAKS, JSON.stringify(dump));
 sizes.sort((a, b) => a - b);
 const diameterPx = sizes[Math.floor(sizes.length / 2)] ?? 0;
 const stem = log.meta.clip.replace(/\.[^.]+$/, '');

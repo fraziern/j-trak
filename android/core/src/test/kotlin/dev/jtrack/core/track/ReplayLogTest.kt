@@ -1,0 +1,164 @@
+package dev.jtrack.core.track
+
+import dev.jtrack.core.detect.Box
+import dev.jtrack.core.detect.Detection
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.hypot
+
+/**
+ * Replays a recorded web track log through [TrackManager] and [PeakDetector], the way `tools/replayPeaks.ts` does, and
+ * writes the peaks it finds, for `tools/scorePeakList.ts` to score and to compare with the TypeScript run. Runs only
+ * when `JTRACK_REPLAY_LOG` names a log (the logs are private, in `fixtures-private/logs/`; several are separated by
+ * `|`); `JTRACK_REPLAY_OUT` names the peak list to write, or with several logs a directory that gets one file per log
+ * (same name). See `docs/android.md`.
+ */
+class ReplayLogTest {
+    @Test
+    fun `replays a recorded track log into a peak list`() {
+        val logPath = System.getenv("JTRACK_REPLAY_LOG")
+        assumeTrue("JTRACK_REPLAY_LOG is not set", logPath != null)
+        val outPath = checkNotNull(System.getenv("JTRACK_REPLAY_OUT")) { "JTRACK_REPLAY_OUT is not set" }
+        for (path in checkNotNull(logPath).split('|')) {
+            val log = Json.parseToJsonElement(File(path).readText()).jsonObject
+            val meta = log.getValue("meta").jsonObject
+            val heightPx = meta.getValue("heightPx").jsonPrimitive.double
+            val peaks = replay(heightPx, applyZone(log.getValue("records").jsonArray))
+            val out = File(outPath)
+            (if (out.isDirectory) File(out, File(path).name) else out).writeText(peaksJson(peaks))
+        }
+    }
+
+    private fun replay(
+        heightPx: Double,
+        records: List<JsonObject>,
+    ): List<Peak> {
+        val mgr = TrackManager(trackerOptionsForFrame(heightPx))
+        val detector = PeakDetector(peakOptionsForFrame(heightPx))
+        val found = mutableListOf<Peak>()
+        // The live tracks (id, x, y) of the latest frame record: where a blob's live track was.
+        var liveTracks: List<List<Double>> = emptyList()
+        for (r in records) {
+            when (r.str("k")) {
+                "f" -> {
+                    val t = r.num("t")
+                    liveTracks =
+                        r.getValue("tracks").jsonArray.map { tr ->
+                            tr.jsonArray.take(3).map { it.jsonPrimitive.double }
+                        }
+                    mgr.advance(t)
+                    found.addAll(detector.update(t, mgr.tracks, mgr.gravityPxPerS2))
+                }
+                "d" -> mgr.ingest(r.num("t"), detectionsOf(r))
+                "b" -> applyLiveBlob(mgr, r, liveTracks, heightPx)
+            }
+        }
+        return found
+    }
+
+    /** The replay's IDs differ from the live ones once the tracker changes: give the blob to the nearest track. */
+    private fun applyLiveBlob(
+        mgr: TrackManager,
+        r: JsonObject,
+        liveTracks: List<List<Double>>,
+        heightPx: Double,
+    ) {
+        val id = r.getValue("id").jsonPrimitive.int
+        val x = r["x"]?.jsonPrimitive?.doubleOrNull ?: return
+        val y = r["y"]?.jsonPrimitive?.doubleOrNull ?: return
+        val live = liveTracks.firstOrNull { it[0].toInt() == id } ?: return
+        var best: Pair<Int, Double>? = null
+        for (t in mgr.tracks) {
+            val d = hypot(t.xPx - live[1], t.yPx - live[2])
+            val closest = best == null || d < best.second
+            if (t.id > 0 && d < 0.06 * heightPx && closest) best = Pair(t.id, d)
+        }
+        best?.let { mgr.applyBlob(it.first, x, y, r.num("t")) }
+    }
+
+    private fun detectionsOf(r: JsonObject): List<Detection> {
+        val cls = r["cls"]?.jsonArray
+        return r.getValue("boxes").jsonArray.mapIndexed { i, b ->
+            val v = b.jsonArray.map { it.jsonPrimitive.double }
+            Detection(Box(v[0], v[1], v[2], v[3]), v.getOrElse(4) { 0.0 }, cls?.getOrNull(i)?.jsonPrimitive?.int ?: 0)
+        }
+    }
+
+    /**
+     * The records as the tracker saw them live: boxes outside the zone in force are removed and blobs outside it read
+     * as not found. Port of `applyZone` in `src/track/trackLog.ts`.
+     */
+    private fun applyZone(records: JsonArray): List<JsonObject> {
+        var zone: Box? = null
+        return records.map { e ->
+            val r = e.jsonObject
+            val z = zone
+            when {
+                r.str("k") == "z" -> {
+                    zone = (r["zone"] as? JsonArray)?.let { a -> boxFromLog(a.map { it.jsonPrimitive.double }) }
+                    r
+                }
+                z != null && r.str("k") == "d" && r.containsKey("boxes") -> zoneFilteredBoxes(z, r)
+                z != null && r.str("k") == "b" -> {
+                    val x = r["x"]?.jsonPrimitive?.doubleOrNull
+                    val y = r["y"]?.jsonPrimitive?.doubleOrNull
+                    if (x != null && y != null && !inZone(z, x, y)) {
+                        JsonObject(r + mapOf("x" to JsonNull, "y" to JsonNull))
+                    } else {
+                        r
+                    }
+                }
+                else -> r
+            }
+        }
+    }
+
+    private fun zoneFilteredBoxes(
+        zone: Box,
+        r: JsonObject,
+    ): JsonObject {
+        val boxes = r.getValue("boxes").jsonArray
+        val cls = r["cls"] as? JsonArray
+        val keep =
+            boxes.indices.filter { i ->
+                val b = boxFromLog(boxes[i].jsonArray.map { it.jsonPrimitive.double })
+                inZone(zone, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2)
+            }
+        val out = r.toMutableMap()
+        out["boxes"] = JsonArray(keep.map { boxes[it] })
+        if (cls != null) out["cls"] = JsonArray(keep.map { cls.getOrElse(it) { JsonPrimitive(0) } })
+        return JsonObject(out)
+    }
+
+    private fun boxFromLog(v: List<Double>) =
+        Box(
+            v.getOrElse(0) {
+                0.0
+            },
+            v.getOrElse(1) { 0.0 },
+            v.getOrElse(2) { 0.0 },
+            v.getOrElse(3) { 0.0 },
+        )
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    private fun JsonObject.num(key: String): Double = getValue(key).jsonPrimitive.double
+
+    private fun peaksJson(peaks: List<Peak>): String =
+        peaks.joinToString(",", "[", "]") {
+            """{"tSec":${it.tSec},"xPx":${it.xPx},"yPx":${it.yPx},"trackId":${it.trackId},"classId":${it.classId}}"""
+        }
+}
