@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -267,7 +268,9 @@ fun LiveScreen(
             Layout.TABLETOP ->
                 Column(Modifier.fillMaxSize()) {
                     // The picture fills the half above the hinge; the controls and stats the half below.
-                    val topDp = with(LocalDensity.current) { posture.hingeTopPx.toDp() }
+                    // Clamped, in case the hinge lies outside the window (split screen): both halves stay usable.
+                    val screenDp = LocalConfiguration.current.screenHeightDp.dp
+                    val topDp = with(LocalDensity.current) { posture.hingeTopPx.toDp() }.coerceIn(screenDp * 0.25f, screenDp * 0.75f)
                     Picture(Modifier.height(topDp).fillMaxWidth(), 0.dp)
                     shown?.let {
                         Row(Modifier.weight(1f).fillMaxWidth().padding(RAIL_MARGIN), horizontalArrangement = Arrangement.spacedBy(GAP)) {
@@ -751,7 +754,7 @@ private fun SettingsSheet(
             Stepper(
                 "Balls",
                 o.ballCount.toString(),
-                true,
+                idle,
                 { BALL_COUNTS.getOrNull(i - 1)?.let { game.setOptions(o.copy(ballCount = it)) } },
                 { BALL_COUNTS.getOrNull(i + 1)?.let { game.setOptions(o.copy(ballCount = it)) } },
             )

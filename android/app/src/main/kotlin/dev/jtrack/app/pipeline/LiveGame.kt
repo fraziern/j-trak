@@ -165,7 +165,7 @@ class LiveGame(
             ): Shifted? = targetEditor.shift(dxPx, dyPx)
         }
 
-    private var options = GameOptions()
+    @Volatile private var options = GameOptions()
 
     /** The mirror setting, for the camera thread that builds the picture. */
     @Volatile var mirror = true
@@ -582,6 +582,8 @@ class LiveGame(
     /** Changes the settings the sheet offers (and saves them). */
     fun setOptions(o: GameOptions) {
         synchronized(lock) {
+            // The ball count is not changed during a round (the tracker would change its rules mid-count).
+            val o = if (flow.phase == RoundPhase.IDLE) o else o.copy(ballCount = options.ballCount)
             applyOptions(o)
             onSetupChanged?.invoke()
         }

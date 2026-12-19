@@ -10,13 +10,15 @@ class Speech(
     context: Context,
 ) : GameSpeech {
     @Volatile private var ready = false
-    private val tts: TextToSpeech =
-        TextToSpeech(context.applicationContext) { status ->
-            ready = status == TextToSpeech.SUCCESS
-        }
+    private lateinit var tts: TextToSpeech
 
     init {
-        tts.language = Locale.US
+        tts =
+            TextToSpeech(context.applicationContext) { status ->
+                // The language can only be set once the engine is up; with no English voice the app stays silent.
+                val lang = if (status == TextToSpeech.SUCCESS) tts.setLanguage(Locale.US) else TextToSpeech.ERROR
+                ready = lang != TextToSpeech.LANG_MISSING_DATA && lang != TextToSpeech.LANG_NOT_SUPPORTED && lang != TextToSpeech.ERROR
+            }
     }
 
     /** Says [text] now, cutting off what is still being said (a late "3" is worse than none). */
