@@ -13,6 +13,7 @@ import dev.jtrack.core.game.DEFAULT_TRAIL_STYLE
 import dev.jtrack.core.game.DRILL_LENGTHS_SEC
 import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
+import dev.jtrack.core.game.HitResult
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
@@ -35,6 +36,7 @@ import dev.jtrack.core.game.autoBox
 import dev.jtrack.core.game.ballTrail
 import dev.jtrack.core.game.defaultSettings
 import dev.jtrack.core.game.suggestSetup
+import dev.jtrack.core.track.Peak
 import dev.jtrack.core.track.TrackLogMeta
 import dev.jtrack.core.track.TrackStatus
 import dev.jtrack.core.track.TrackingPipeline
@@ -122,20 +124,20 @@ class GameView(
     val targets: TargetPair?,
     val summary: StatsSummary,
     val feedback: List<ActiveFeedback>,
-    val practice: Boolean,
+    /** The dots the throws between rounds leave, fading. */
     val marks: List<FadingMark>,
     val editMode: EditMode,
     val message: String?,
     val round: RoundView,
     val options: GameOptions,
-    /** The throws marked in Practice so far (Suggest targets needs [MIN_MARKS_FOR_SUGGESTION]). */
-    val practiceThrows: Int,
+    /** The targets are the ones a saved setup came with, not made since. */
+    val setupRestored: Boolean,
 )
 
 /**
- * The tracker, peak detector, scorer and setup of the live screen. In practice every peak leaves a fading mark and
- * nothing is scored; otherwise peaks are scored against the targets (none, and so nothing scored, until Suggest
- * targets or a drag makes them). Not thread-safe by itself; every call takes [lock], so the camera thread (frames),
+ * The tracker, peak detector, scorer and setup of the live screen. Between rounds every peak leaves a fading mark, and
+ * is judged against the targets (none until Suggest targets or Edit targets makes them) for its feedback only; in a
+ * round the throws count. Not thread-safe by itself; every call takes [lock], so the camera thread (frames),
  * the detector thread (measurements) and the UI thread (touch) can share it.
  */
 class LiveGame(
@@ -153,11 +155,8 @@ class LiveGame(
     private var frameWidthPx = 0.0
     private var frameHeightPx = 0.0
 
-    // No setup is saved yet, so the app starts with no targets: begin in Practice, which Suggest targets then uses.
-    private var practice = true
-
-    /** The player (or a dev extra) has chosen Practice on or off, so loading the saved setup leaves it alone. */
-    private var practiceChosen = false
+    /** The setup came from [applySettings], so a tutorial has nothing to teach. */
+    private var setupRestored = false
     private val flow = RoundFlow()
     private var drillSec = DEFAULT_DRILL_SEC
     private var clockSec = 0
@@ -251,7 +250,7 @@ class LiveGame(
     /** Seconds since the first frame, from the camera's sensor timestamp. */
     private fun timeOf(sensorTimestampNs: Long): Double = (sensorTimestampNs - firstTsNs) / NS_PER_SEC
 
-    /** A new frame (camera thread): moves the tracks to it and scores (or marks) the peaks found. */
+    /** A new frame (camera thread): moves the tracks to it and judges the peaks found. */
     fun onFrame(
         sensorTimestampNs: Long,
         uprightWidthPx: Int,
@@ -275,28 +274,36 @@ class LiveGame(
         }
     }
 
-    private fun onPeak(peak: dev.jtrack.core.track.Peak) {
+    private fun onPeak(peak: Peak) {
         val targets = targetEditor.circles
         if (flow.phase == RoundPhase.STARTING || flow.phase == RoundPhase.OVER) {
-            scorer.skip(peak) // not scored: the countdown, or the summary is up
+            scorer.skip(peak) // not judged: the countdown, or the summary is up
             return
         }
-        if (practice || targets == null) {
+        val inRound = flow.phase != RoundPhase.IDLE
+        if (!inRound) marks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec))
+        if (targets == null) {
             scorer.skip(peak)
-            if (practice) marks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec))
             return
         }
-        val setup = ScoringSetup(targets, tracks = tracking.tracker.tracks, gravityPxPerS2 = tracking.tracker.gravityPxPerS2)
-        val scored = scorer.score(peak, setup) ?: return
-        feedback.add(scored.result, onTempo = false)
-        if (scored.result.hit) sounds?.hit(scored.result.score)
+        val result = (if (inRound) scoreInRound(peak, targets) else scorer.judge(peak, targets)) ?: return
+        feedback.add(result, showScore = inRound)
+        if (result.hit) sounds?.hit(result.score)
         if (options.prefs.haptics) {
-            if (scored.result.hit) {
+            if (result.hit) {
                 haptics?.hit()
             } else {
                 haptics?.miss()
             }
         }
+    }
+
+    private fun scoreInRound(
+        peak: Peak,
+        targets: TargetPair,
+    ): HitResult? {
+        val setup = ScoringSetup(targets, tracks = tracking.tracker.tracks, gravityPxPerS2 = tracking.tracker.gravityPxPerS2)
+        return scorer.score(peak, setup)?.result
     }
 
     /** The detector's balls for the frame with this timestamp, which may be a few frames old (detector thread). */
@@ -311,21 +318,6 @@ class LiveGame(
     }
 
     // ---- setup (UI thread)
-
-    fun setPractice(on: Boolean) {
-        synchronized(lock) {
-            practiceChosen = true
-            if (on) cancelRound() // moving the setup ends a round
-            practice = on
-            if (on) {
-                feedback.clear()
-                say(if (on) "Throw a few, then Suggest targets" else null)
-            } else {
-                marks.clear()
-                say(null)
-            }
-        }
-    }
 
     /**
      * Turns target editing on or off. The box is only the targets' reference frame and is never shown or edited:
@@ -344,14 +336,14 @@ class LiveGame(
         }
     }
 
-    /** Places the box and target from the practice throws (the web's Suggest targets). */
+    /** Places the box and target from the dots still on screen (the web's Suggest targets). */
     fun suggestTargets() {
         synchronized(lock) {
-            val m = marks.positions()
+            val m = marks.positions(frameSec, DEFAULT_FADE_SEC)
             val box = boxEditor.box ?: autoBox(m, boxEditor.frameSize)
             val setup = if (box == null) null else suggestSetup(box, m)
             if (setup == null) {
-                say("Need $MIN_MARKS_FOR_SUGGESTION+ practice throws (${m.size} so far)")
+                say("Need $MIN_MARKS_FOR_SUGGESTION+ throws (${m.size} so far)")
                 return
             }
             if (boxEditor.box == null || setup.boxMoved) boxEditor.setBox(setup.box)
@@ -455,7 +447,7 @@ class LiveGame(
                 return
             }
             if (boxEditor.box == null || targetEditor.circles == null) {
-                say("Turn on Practice, throw a few, then Suggest targets")
+                say("Throw a few, then Suggest targets")
                 return
             }
             cancelDrags()
@@ -508,6 +500,7 @@ class LiveGame(
         overSummary = null
         interruption = null
         scorer.stopAutoCorrect()
+        scorer.reset() // the round's score is not shown between rounds
     }
 
     /** The next round length on offer (off, 30 s, ... 3 min), for the next round. */
@@ -562,7 +555,6 @@ class LiveGame(
 
     /** The Start countdown is done: scoring begins from nothing. */
     private fun beginRound(now: Double) {
-        practice = false
         marks.clear()
         feedback.clear()
         scorer.reset()
@@ -655,7 +647,7 @@ class LiveGame(
         return SavedBox(box.x1, box.y1, box.x2, box.y2, width, height)
     }
 
-    /** Restores a saved setup. With saved targets the app starts scoring-ready, else in Practice. */
+    /** Restores a saved setup: with saved targets the app is ready for a round. */
     fun applySettings(
         saved: Settings,
         prefs: AppPrefs = AppPrefs(),
@@ -686,12 +678,11 @@ class LiveGame(
                 boxEditor.setFrame(frameWidthPx, frameHeightPx)
                 targetEditor.setFrame(frameWidthPx, frameHeightPx)
             }
-            if (!practiceChosen) practice = false
-            marks.clear()
+            setupRestored = true
         }
     }
 
-    /** Back to how the app starts when new: no targets, the default settings, Practice on. Saved, unless a round is on. */
+    /** Back to how the app starts when new: no targets, the default settings. Saved, unless a round is on. */
     fun resetApp() {
         synchronized(lock) {
             if (flow.phase != RoundPhase.IDLE) return
@@ -701,8 +692,7 @@ class LiveGame(
             targetEditor.clear()
             marks.clear()
             feedback.clear()
-            practice = true
-            practiceChosen = false
+            setupRestored = false
             applySettings(defaultSettings)
             say(null)
             onSetupChanged?.invoke()
@@ -723,8 +713,7 @@ class LiveGame(
                 targets = targetEditor.circles,
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
-                practice = practice,
-                marks = if (practice) marks.active(frameSec, DEFAULT_FADE_SEC) else emptyList(),
+                marks = marks.active(frameSec, DEFAULT_FADE_SEC),
                 editMode = editMode,
                 message = if (frameSec < messageUntilSec) message else null,
                 round =
@@ -739,7 +728,7 @@ class LiveGame(
                         durationSec = flow.durationSec,
                     ),
                 options = options,
-                practiceThrows = marks.count,
+                setupRestored = setupRestored,
             )
         }
 

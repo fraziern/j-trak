@@ -107,8 +107,8 @@ private const val MIN_APEXES_FOR_BPM = 4
 const val MAX_THROWS_KEPT = 32
 
 /**
- * The BPM that matches practice throws: the median interval between consecutive apexes is one beat. Halved while over
- * the ball count's [throwRateCeilingBpm]; null with too few apexes.
+ * The BPM that matches the throws between rounds: the median interval between consecutive apexes is one beat. Halved
+ * while over the ball count's [throwRateCeilingBpm]; null with too few apexes.
  */
 fun bpmFromApexes(
     apexTimesSec: List<Double>,

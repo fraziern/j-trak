@@ -9,9 +9,10 @@
  *                         [--color-search] [--opts '{"fullBirthBoost":0.15}'] [--balls N]
  *
  * Default (a full-clip log, e.g. to measure peak and ball recall on a labeled clip): the clip plays
- * in Practice mode for `--practice` seconds (default 15), the script clicks Suggest targets (it
+ * for `--practice` seconds (default 15), the script clicks Suggest targets (it
  * retries while there are too few throws), then the app is reloaded with that setup and the clip
- * plays from the start to its end with no round. The log covers that whole pass. So the first
+ * plays from the start to its end with no round, with the tracking zone on as in one (`?idlezone`;
+ * the app has it off between rounds). The log covers that whole pass. So the first
  * seconds of the clip must have juggling in them.
  * - `--round`: instead of the second pass, press Start and run one timed round of `--sec` seconds
  *   (default 30; only the app's lengths: 30, 60, 90, 120 or 180) in the same page; the log holds
@@ -76,7 +77,7 @@ if (evals.some((e) => e !== 'peaks' && e !== 'detections') || !(rate > 0 && rate
   throw new Error('--eval peaks|detections|both, --rate 0 < r <= 1');
 const roundMode = opt.round;
 const settingsFile = opt.settings;
-// Without a saved setup the app starts in Practice mode, and Suggest targets makes the setup.
+// Without a saved setup, Suggest targets makes one from the first throws.
 let settings: Record<string, unknown> = { version: 2 };
 if (settingsFile !== undefined) {
   if (!existsSync(settingsFile)) throw new Error(`No settings file ${settingsFile}`);
@@ -170,7 +171,7 @@ async function openAndPlay(
   clip: string,
   playbackRate = 1,
 ): Promise<{ duration: number; loop: boolean } | null> {
-  const url = `${baseUrl}/?clip=${encodeURIComponent(`/fixtures-private/${clip}`)}&autolog${opt.trial ? '&trialmodels' : ''}${opt.opts === undefined ? '' : `&opts=${encodeURIComponent(opt.opts)}`}`;
+  const url = `${baseUrl}/?clip=${encodeURIComponent(`/fixtures-private/${clip}`)}&autolog${opt.trial ? '&trialmodels' : ''}${opt.opts === undefined ? '' : `&opts=${encodeURIComponent(opt.opts)}`}${roundMode ? '' : '&idlezone'}`;
   await send('Page.navigate', { url });
   await sleep(warmupSec * 1000);
   const state = (await evaluate(`(() => { const v = window.__juggleVideo();
@@ -213,7 +214,7 @@ for (const clip of clips) {
         if (attempt > 0) await sleep(3000); // more throws are coming
         await evaluate(`document.getElementById('suggest-button').click()`);
         await sleep(200);
-        status = String(await evaluate(`document.getElementById('practice-status').textContent`));
+        status = String(await evaluate(`document.getElementById('setup-status').textContent`));
       }
       if (!status.startsWith('Targets set')) {
         console.log(`${label}: Suggest targets failed: ${status}`);
@@ -244,7 +245,7 @@ for (const clip of clips) {
       continue;
     }
 
-    // The whole clip, from a fresh page with the setup in place (no practice, no round).
+    // The whole clip, from a fresh page with the setup in place (no Suggest targets, no round).
     if (setupText !== null) {
       await seedSettings(setupText);
       if ((await openAndPlay(clip, rate)) === null) {

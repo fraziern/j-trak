@@ -26,13 +26,13 @@ describe('tracking zone', () => {
 });
 
 describe('the active zone', () => {
-  const state = { margins: defaultZoneMargins, box, practice: false, targets: null };
+  const state = { margins: defaultZoneMargins, box, inRound: true, targets: null };
 
-  it('is off when switched off, without a box and in practice', () => {
+  it('is off when switched off, without a box and between rounds', () => {
     expect(activeZone(state)).toEqual(trackingZone(box));
     expect(activeZone({ ...state, margins: null })).toBeNull();
     expect(activeZone({ ...state, box: null })).toBeNull();
-    expect(activeZone({ ...state, practice: true })).toBeNull();
+    expect(activeZone({ ...state, inRound: false })).toBeNull();
   });
 
   it('is not changed by targets well inside it', () => {

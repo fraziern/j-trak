@@ -409,21 +409,7 @@ body {
   color: var(--accent);
 }
 
-/* Shown while practice mode is on: unscored throws must not be mistaken for a run. */
-.practice-label {
-  position: absolute;
-  bottom: 24px;
-  right: 24px;
-  font-size: clamp(1.75rem, 6vh, 4rem);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  color: var(--accent);
-  pointer-events: none;
-  text-shadow: 0 2px 18px rgb(0 0 0 / 70%);
-}
-
-/* The beat or sniper icon (SPEC 5.12), in the bottom-right corner; above the practice label. */
+/* The beat or sniper icon (SPEC 5.12), in the bottom-right corner. */
 .mode-badge {
   position: absolute;
   right: 24px;
@@ -442,10 +428,6 @@ body {
 .mode-badge svg {
   width: 100%;
   height: 100%;
-}
-
-.practice-label:not([hidden]) ~ .mode-badge {
-  bottom: calc(36px + clamp(1.75rem, 6vh, 4rem));
 }
 
 /* Reserved for the drill countdown (SPEC 5.4). */
@@ -1093,20 +1075,14 @@ button.icon-button {
   line-height: 1.3;
 }
 
-button.icon-button[aria-pressed='true'],
-#practice-button[aria-pressed='true'] {
+button.icon-button[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-/* Practice and Suggest targets share a row; Start has the one below, full width. */
+/* Suggest targets, and Start below it, each the full width. */
 .buttons.wide {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-.buttons.wide #start-button {
-  grid-column: 1 / -1;
 }
 
 /* Basic | Beat | Sniper. */

@@ -120,3 +120,35 @@ Tap **Reset app** at the bottom of the settings menu and confirm, so there is no
 6. **Full run, no keyboard.** Propped on a table on the inner screen, then on the cover screen and in tabletop: [ ] wizard, setup and a whole round using only the on-screen controls.
 
 **Result:** skip fold tests for now
+
+---
+
+## No Practice mode (built, not yet tested)
+
+The pin (Practice) button is gone. This replaces every Practice step in the sections above, and in "N6 slice 3" step 1 the ring on the pin button and its label.
+
+1. **Tutorial.** Tap Reset app in the settings menu, confirm, then tap **Ready**. [x ] The card says "Throw a few times" and counts your throws, with no ring on any button. [x ] After 4 throws the ring moves to the star.
+2. **Rail.** [ x] On the cover screen the buttons stand in one column and none is cut off.
+3. **Between rounds.** Set the targets with the star, skip or finish the tutorial, and juggle without pressing Start. [x ] Every throw leaves a white dot that fades. [x] Hits flash blue with a tone and a buzz, misses flash orange with a cross. [x] No number floats up from a hit. [x] No points, hits or streak show, on the cover or the inner screen.
+4. **Suggest again.** Move a step to one side, wait until the old dots are gone (30 s), throw 4 or more and tap the star. [x] The circles move to where you throw now.
+5. **Round.** Tap Start. [x] The dots go when the countdown ends. [x] In the round the score shows, and a hit floats its number up.
+6. **After the round.** Tap Done and juggle on. [x] The dots and flashes are back, and the score is hidden.
+7. **Feel.** Are the tones and buzzes welcome while you warm up, or too much? Do lamps or other lit things leave stray dots?
+
+**Result:** passed
+
+---
+
+## Web app: no Practice mode (built, not yet tested)
+
+On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev`, then http://localhost:5173 with the camera as the source.
+
+1. **Drawer.** Move the mouse to the left edge. [ ] There is no Practice button, only Suggest targets with Start below it. [ ] The **P** key does nothing.
+2. **First run.** In a private window (no saved setup) pick the camera. [ ] The drawer says "Throw a few, then Suggest targets".
+3. **Between rounds.** Juggle. [ ] Every throw leaves a dot that fades. Click **Suggest targets** and juggle on. [ ] Hits flash with a tone, and no number floats up. [ ] No score shows.
+4. **Moving targets.** Drag a circle. [ ] Both move, and nothing else changes.
+5. **Round.** Click **Start**. [ ] The dots go when the countdown ends; the score and the floating numbers are back. [ ] Suggest targets is grayed out.
+6. **After the round.** Close the dashboard and juggle on. [ ] Dots and flashes, no score.
+7. **Stray dots.** The tracking zone is off between rounds. [ ] Lamps and other lit things leave no, or few, stray dots or flashes. Note what caused any. [ ] In a round there are none.
+
+**Result:** (write here)

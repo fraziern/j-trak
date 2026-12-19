@@ -38,6 +38,14 @@ const result = (over: Partial<HitResult> & { detectedSec?: number } = {}): HitRe
   };
 };
 
+describe('the score popup', () => {
+  it('is for a hit in a round, not for one between rounds', () => {
+    const log = new FeedbackLog();
+    expect(log.add(result()).showScore).toBe(true);
+    expect(log.add(result(), false, false)).toMatchObject({ hit: true, showScore: false });
+  });
+});
+
 describe('fadeAlpha', () => {
   it('falls linearly from 1 to 0 over the life, and is 0 outside it', () => {
     expect(fadeAlpha(0, 2)).toBe(1);

@@ -45,6 +45,8 @@ data class FeedbackEntry(
     val radiusPx: Double,
     /** The hit was scored while the throw rate was on tempo: it gets a ripple. */
     val onTempo: Boolean = false,
+    /** Float the score up from the target: in a round only, since throws between rounds earn nothing. */
+    val showScore: Boolean = true,
 )
 
 data class ActiveFeedback(
@@ -87,6 +89,7 @@ class FeedbackLog {
     fun add(
         result: HitResult,
         onTempo: Boolean = false,
+        showScore: Boolean = true,
     ): FeedbackEntry {
         val entry =
             FeedbackEntry(
@@ -100,6 +103,7 @@ class FeedbackLog {
                 targetYPx = result.peak.yPx - result.dyPx,
                 radiusPx = result.hitRadiusPx, // the circle as it was drawn (smaller in a sniper round)
                 onTempo = onTempo,
+                showScore = showScore,
             )
         entries.add(entry)
         if (entries.size > MAX_ENTRIES) entries.subList(0, entries.size - MAX_ENTRIES).clear()

@@ -54,6 +54,22 @@ class RoundScorerTest {
     ) = (o[key] as? JsonPrimitive)?.content
 
     @Test
+    fun `judges a throw between rounds without counting it`() {
+        val s = start()
+        val sc = s.scorer
+        assertEquals(100, sc.judge(peakAt(400.0, 300.0), pair)?.score)
+        assertEquals(false, sc.judge(peakAt(500.0, 300.0), pair)?.hit)
+        assertNull(sc.judge(peakAt(400.0, 500.0), pair))
+        assertEquals(0, sc.summary.scored)
+        assertEquals(0, sc.summary.totalScore)
+        assertEquals(0, sc.summary.streak)
+        assertTrue(sc.throws.isEmpty())
+        assertTrue(sc.arcs.counted().isEmpty())
+        assertEquals(PeakCounts(1, 1, 1, 0), sc.peakCounts)
+        assertEquals(listOf("hit", "miss", "low"), s.logged().map { str(it, "res") })
+    }
+
+    @Test
     fun `counts hits, misses, low passes and the peaks that are not scored`() {
         val s = start()
         val sc = s.scorer

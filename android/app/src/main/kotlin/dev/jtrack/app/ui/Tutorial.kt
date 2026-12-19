@@ -57,7 +57,7 @@ import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import kotlin.math.roundToInt
 
-/** The tutorial's purple: the Practice button's own, lightened to read on the dark cards. */
+/** The tutorial's purple: the selected rail button's own, lightened to read on the dark cards. */
 private val ACCENT = Color(0xFFD0BCFF)
 private val ON_ACCENT = Color(0xFF381E72)
 
@@ -77,7 +77,7 @@ internal fun Modifier.translucentCard(): Modifier =
 internal fun Tutorial(
     game: LiveGame,
     step: WizardStep,
-    practiceThrows: Int,
+    throws: Int,
     textScale: Float,
     onPropped: () -> Unit,
     skip: () -> Unit,
@@ -103,13 +103,10 @@ internal fun Tutorial(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(step.say, color = Color.White, fontSize = 24.sp * textScale, fontWeight = FontWeight.Bold)
                 Text(step.detail, color = Color.White, fontSize = 15.sp * textScale)
-                if (step == WizardStep.THROW) ThrowCount(practiceThrows, textScale)
+                if (step == WizardStep.THROW) ThrowCount(throws, textScale)
             }
             if (step == WizardStep.PROP) {
-                StepButton("Ready") {
-                    onPropped()
-                    game.setPractice(true)
-                }
+                StepButton("Ready", onPropped)
             }
         }
     }
@@ -185,13 +182,11 @@ private fun iconOf(step: WizardStep) =
 
 /**
  * Shows where a button of the rail is: a pulsing ring around [button] (root pixels) and a label with the button's
- * [icon], ending left of [labelRightPx], or [below] the button when the rail is a row. Only drawn, so touches reach
- * the button.
+ * [icon], to its left, or [below] it when the rail is a row. Only drawn, so touches reach the button.
  */
 @Composable
 internal fun ButtonPointer(
     button: Rect,
-    labelRightPx: Float,
     icon: ImageVector,
     text: String,
     below: Boolean,
@@ -217,7 +212,7 @@ internal fun ButtonPointer(
                         val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                         val at = button.translate(-origin.x, -origin.y)
                         val gapPx = 14.dp.toPx()
-                        val x = if (below) at.center.x - label.width / 2 else labelRightPx - origin.x - gapPx - label.width
+                        val x = if (below) at.center.x - label.width / 2 else at.left - gapPx - label.width
                         val y = if (below) at.bottom + gapPx else at.center.y - label.height / 2
                         layout(constraints.maxWidth, constraints.maxHeight) { label.place(x.roundToInt(), y.roundToInt()) }
                     }.background(ACCENT, CircleShape)

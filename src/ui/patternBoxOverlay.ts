@@ -2,7 +2,7 @@ import type { PatternBox } from '../game/patternBox';
 import { centerXPx } from '../game/patternBox';
 import type { OverlayView } from './videoCanvas';
 
-/** The tracking zone around the box (SPEC 5.2b), drawn with the tracker aids; faded when idle. */
+/** The tracking zone around the box (SPEC 5.2b), drawn with the tracker aids; faded between rounds. */
 export function drawTrackingZone(
   ctx: CanvasRenderingContext2D,
   view: OverlayView,

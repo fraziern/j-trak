@@ -44,16 +44,17 @@ private const val TARGET_REACH_RADII = 3
 
 /**
  * The zone the tracker listens in now, or null for everywhere: with the zone switched off ([margins] null), without a
- * box, and in [practice], where the juggler may be somewhere new and the throws define the next box. It stretches to
- * take in the [targets], which can be dragged away from the box: a throw at a target must not be ignored.
+ * box, and between rounds ([inRound] false), where the juggler may be somewhere new and the throws define the next
+ * box. It stretches to take in the [targets], which can be dragged away from the box: a throw at a target must not be
+ * ignored.
  */
 fun activeZone(
     margins: ZoneMargins?,
     box: PatternBox?,
-    practice: Boolean,
+    inRound: Boolean,
     targets: TargetPair?,
 ): PatternBox? {
-    if (margins == null || box == null || practice) return null
+    if (margins == null || box == null || !inRound) return null
     val zone = trackingZone(box, margins)
     var x1 = zone.x1
     var x2 = zone.x2

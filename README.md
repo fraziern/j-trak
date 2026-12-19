@@ -9,7 +9,7 @@ Everything runs on your device: no video or frames leave the browser.
 - **Analysis dashboard** after every round: where each throw peaked, how your accuracy, drift and tempo changed, and how you compare with earlier rounds ([details below](#analysis-dashboard)).
 - **Custom-tuned ball detector:** a YOLO model fine-tuned specifically on LED juggling balls (red, green and blue), which general-purpose models mostly miss. It identifies each ball's color, runs in your browser, and its weights are included ([training details](training/README.md)).
 - **Ball tracking** from a live camera or a video file, combining that detector with a motion tracker. No special hardware beyond LED balls and a webcam.
-- **Targets that fit your pattern:** throw a few practice throws and the app suggests two symmetrical targets. Drag to move or resize them.
+- **Targets that fit your pattern:** make a few throws and the app suggests two symmetrical targets. Drag to move or resize them.
 - **Instant feedback:** each throw is scored at its peak, with a target flash, score and tone on a hit and a marker on a miss.
 - **Auto-correcting targets** that shift to where you are actually throwing early in a round.
 - **Timed or untimed rounds**.
@@ -68,7 +68,7 @@ To host it for others, see [DEPLOYMENT.md](DEPLOYMENT.md).
 ## Quick start
 
 1. **Pick a source:** move the mouse to the left edge of the window to open the settings drawer, then press the camera button in the Source group and allow access. Or open a video file (or drop one on the page).
-2. **Practice:** on first launch the app is in Practice mode (otherwise press **P**). Juggle for a bit; each throw's peak leaves a dot.
+2. **Warm up:** juggle for a bit. Between rounds each throw's peak leaves a dot, and nothing is scored.
 3. **Set targets:** click **Suggest targets** (it needs at least 4 dots). Drag a circle to move both, drag its edge to resize, or Shift-drag to shift them sideways or up and down together.
 4. **Play:** click **Start** (or click the video). After a 5-second countdown, throw so that each ball peaks inside a target. The score is at the top right.
 5. **Review:** when the round ends (1 minute by default, set with the **Round** menu), study the [analysis dashboard](#analysis-dashboard), then choose **Again** to try to improve on it.

@@ -14,7 +14,7 @@ import type { OverlayView } from './videoCanvas';
 const roundFillAlpha = 0.4;
 
 /**
- * Draws the feedback for scored peaks: a hit flashes its target and floats the score up from it; a
+ * Draws the feedback for judged peaks: a hit flashes its target and, in a round, floats the score up from it; a
  * miss leaves a fading marker where the peak really was. A VideoCanvas overlay in unmirrored video
  * pixels; the score undoes the mirror so it stays readable. `ringAlpha` is how visible the target
  * circles are: the flash's outline and strength scale with it, and as they fade out (a timed round) a
@@ -91,7 +91,7 @@ export function drawFeedback(
         ctx.lineWidth = lineWidth;
       }
       const popup = fadeAlpha(ageSec, popupSec);
-      if (popup > 0) {
+      if (entry.showScore && popup > 0) {
         // Rises by a target radius over its life.
         const yPx = entry.targetYPx - entry.radiusPx * (ageSec / popupSec);
         ctx.save();

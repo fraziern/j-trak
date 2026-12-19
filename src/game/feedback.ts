@@ -38,6 +38,8 @@ export interface FeedbackEntry {
   radiusPx: number;
   /** The hit was scored while the throw rate was on tempo (SPEC 5.10): it gets a ripple. */
   onTempo?: boolean;
+  /** Float the score up from the target: in a round only, since throws between rounds earn nothing. */
+  showScore: boolean;
 }
 
 export interface ActiveFeedback {
@@ -71,7 +73,7 @@ export class FeedbackLog {
   private entries: FeedbackEntry[] = [];
 
   /** Records a result, shown from the frame it was detected on. */
-  add(result: HitResult, onTempo = false): FeedbackEntry {
+  add(result: HitResult, onTempo = false, showScore = true): FeedbackEntry {
     const entry: FeedbackEntry = {
       hit: result.hit,
       side: result.side,
@@ -83,6 +85,7 @@ export class FeedbackLog {
       targetYPx: result.peak.yPx - result.dyPx,
       radiusPx: result.hitRadiusPx, // the circle as it was drawn (smaller in a sniper round)
       ...(onTempo ? { onTempo } : {}),
+      showScore,
     };
     this.entries.push(entry);
     if (this.entries.length > maxEntries) this.entries.splice(0, this.entries.length - maxEntries);

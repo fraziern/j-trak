@@ -2,7 +2,7 @@ import type { FadingMark } from '../game/practice';
 import type { OverlayView } from './videoCanvas';
 
 /**
- * Practice-mode drawing (SPEC 5.2): a dot where each practice peak was, fading out, and the
+ * Setup drawing (SPEC 5.2): a dot where each peak between rounds was, fading out, and the
  * countdown number. Unmirrored video pixels like every overlay; the number undoes the mirror so it
  * stays readable.
  */

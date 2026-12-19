@@ -42,18 +42,19 @@ const targetReachRadii = 3;
 
 /**
  * The zone the tracker listens in now, or null for everywhere: with the zone switched off
- * (`margins` null), without a box, and in practice, where the juggler may be somewhere new and the
+ * (`margins` null), without a box, and between rounds, where the juggler may be somewhere new and the
  * throws define the next box. It stretches to take in the targets, which can be dragged away from
  * the box: a throw at a target must not be ignored.
  */
 export function activeZone(state: {
   margins: ZoneMargins | null;
   box: PatternBox | null;
-  practice: boolean;
+  /** A round is on, or its Start countdown. */
+  inRound: boolean;
   targets: TargetPair | null;
 }): PatternBox | null {
-  const { margins, box, practice, targets } = state;
-  if (margins === null || box === null || practice) return null;
+  const { margins, box, inRound, targets } = state;
+  if (margins === null || box === null || !inRound) return null;
   const zone = trackingZone(box, margins);
   for (const c of targets === null ? [] : [targets.left, targets.right]) {
     const reachPx = targetReachRadii * c.radiusPx;

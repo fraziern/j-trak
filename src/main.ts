@@ -36,6 +36,7 @@ import { drawTargets } from './ui/targetOverlay';
 import { TargetEffects } from './ui/targetEffects';
 import type { Peak } from './track/peakDetector';
 import { FeedbackLog } from './game/feedback';
+import type { HitResult } from './game/hits';
 import {
   ApexMarks,
   clampFadeSec,
@@ -160,6 +161,10 @@ const peakLatencyMs = new Ema(0.2);
 let lastResultText = '–';
 /** The round being played: its phase, clock and target size. */
 const round = new RoundFlow();
+/** The throws count: a round is running, or its last throws are still coming in. */
+function roundIsScoring(): boolean {
+  return round.phase === 'running' || round.phase === 'ending';
+}
 const statsPanel = byId('stats-panel', HTMLElement);
 const statsText = byId('stats-text', HTMLPreElement);
 const scoreValue = byId('score-value', HTMLElement);
@@ -194,9 +199,9 @@ scoreModeSelect.addEventListener('change', () => {
   persistSoon();
 });
 
-/** Writes the panel: shown while the targets are, with the sides as they are drawn. */
+/** Writes the panel: shown in a round, while the targets are, with the sides as they are drawn. */
 function renderStats(): void {
-  statsPanel.hidden = !targetsToggle.checked;
+  statsPanel.hidden = !targetsToggle.checked || !roundIsScoring();
   const { summary } = scorer;
   statsText.textContent = formatRows(statsRows(summary, videoCanvas.mirrored));
   // The big score in the corner (SPEC 6.2, 6.4): by the chosen mode, the left/right breakout, then hits and streak.
@@ -239,6 +244,9 @@ const roiEnabled = !(import.meta.env.DEV && new URLSearchParams(location.search)
 const zoneMargins = parseZoneParam(
   import.meta.env.DEV ? new URLSearchParams(location.search).get('zone') : null,
 );
+/** Dev only: `?idlezone` keeps the zone on between rounds, so live:round's full pass tracks as a round does. */
+const zoneBetweenRounds =
+  import.meta.env.DEV && new URLSearchParams(location.search).has('idlezone');
 /** Main-thread ms per frame spent on tracking: advance, the ROI step and the detector results. */
 const trackerMs = new Ema(0.1);
 /** Time spent on detector and color-search results since the last frame, added to that frame's tracker ms. */
@@ -452,20 +460,24 @@ const targets = new TargetEditor(
 );
 /** Where the tracker listens (SPEC 5.2b), or null for everywhere. */
 function currentZone(): PatternBox | null {
-  return zoneWhen(practiceToggle.checked);
+  return zoneWhen(zoneIsOn());
 }
-function zoneWhen(practice: boolean): PatternBox | null {
+/** Between rounds the zone is off: the juggler may have moved, and the dots define the next setup. */
+function zoneIsOn(): boolean {
+  return zoneBetweenRounds || round.phase === 'starting' || roundIsScoring();
+}
+function zoneWhen(inRound: boolean): PatternBox | null {
   return activeZone({
     margins: zoneMargins,
     box: patternBox.box,
-    practice,
+    inRound,
     targets: targets.circles,
   });
 }
 function zoneHudText(): string {
   if (zoneMargins === null) return 'off';
   if (patternBox.box === null) return 'off (no pattern box)';
-  if (practiceToggle.checked) return 'off (practice)';
+  if (!zoneIsOn()) return 'off (no round)';
   const { boxes, blobs } = tracking.zoneDropped;
   return `on, ${String(boxes)} boxes and ${String(blobs)} blobs dropped`;
 }
@@ -617,9 +629,9 @@ bpmSlider.addEventListener('input', () => {
   persistSoon();
 });
 matchBpmButton.addEventListener('click', () => {
-  const bpm = bpmFromApexes(practiceMarks.apexTimesSec(), ballCount);
+  const bpm = bpmFromApexes(apexMarks.apexTimesSec(), ballCount);
   if (bpm === null) {
-    say('Throw 4+ times in practice, then Match my throws');
+    say('Throw 4+ times, then Match my throws');
     return;
   }
   setBpm(bpm);
@@ -679,10 +691,10 @@ videoCanvas.addOverlay((ctx, view) => {
   patternBox.setFrame(view.widthPx, view.heightPx);
   const box = patternBox.displayBox;
   if (boxToggle.checked && box !== null) drawPatternBox(ctx, view, box, true);
-  // Drawn in practice too, faded, to show where it will be: nothing is filtered then.
-  const zone = zoneWhen(false);
+  // Drawn between rounds too, faded, to show where it will be: nothing is filtered then.
+  const zone = zoneWhen(true);
   if (showTrackerAids() && zone !== null) {
-    drawTrackingZone(ctx, view, zone, practiceToggle.checked);
+    drawTrackingZone(ctx, view, zone, !zoneIsOn());
   }
   targets.setFrame(view.widthPx, view.heightPx);
   const pair = targets.circles;
@@ -703,17 +715,13 @@ videoCanvas.addOverlay((ctx, view) => {
 const targetEffects = new TargetEffects(() => {
   videoCanvas.draw();
 });
-// Practice mode (SPEC 5.2): apex dots that fade, and the countdown to scoring.
-const practiceToggle = byId('practice-toggle', HTMLInputElement);
-const practiceButton = byId('practice-button', HTMLButtonElement);
-practiceButton.addEventListener('click', () => {
-  practiceToggle.click(); // flips the state and fires `change`
-});
+// Setting up between rounds (SPEC 5.2): apex dots that fade, and the countdown to scoring.
 const fadeSlider = byId('fade-slider', HTMLInputElement);
 const fadeLabel = byId('fade-label', HTMLSpanElement);
-const practiceStatus = byId('practice-status', HTMLParagraphElement);
+const setupStatus = byId('setup-status', HTMLParagraphElement);
+const suggestButton = byId('suggest-button', HTMLButtonElement);
 const startButton = byId('start-button', HTMLButtonElement);
-const practiceMarks = new ApexMarks();
+const apexMarks = new ApexMarks();
 let trailFadeSec = clampFadeSec(saved.trailFadeSec);
 fadeSlider.value = String(trailFadeSec);
 fadeLabel.textContent = `${String(trailFadeSec)} s`;
@@ -724,14 +732,13 @@ fadeSlider.addEventListener('input', () => {
   persistSoon();
 });
 videoCanvas.addOverlay((ctx, view) => {
-  if (practiceToggle.checked) {
-    drawApexMarks(ctx, view, practiceMarks.active(tracking.frameSec, trailFadeSec));
-  }
+  // None in a round: they are cleared as it begins, and its throws leave none.
+  drawApexMarks(ctx, view, apexMarks.active(tracking.frameSec, trailFadeSec));
   if (round.startSecondsLeft > 0) drawCountdown(ctx, view, round.startSecondsLeft);
 });
-/** A practice message: in the drawer, and as a toast since the drawer is gone by the time it is read. */
+/** A setup message: in the drawer, and as a toast since the drawer is gone by the time it is read. */
 function say(text: string): void {
-  practiceStatus.textContent = text;
+  setupStatus.textContent = text;
   toast.show(text);
 }
 /** The timer of the round's phase: a tick while starting and running, the wait while ending. */
@@ -789,6 +796,7 @@ function clearRound(): void {
   roundDashboard.hide();
   targetEffects.fadeRingsTo(1, performance.now());
   syncStartButton();
+  renderStats(); // the score shows only in a round
 }
 /** Ends the running round now, before its time or with no time set. */
 function endRound(): void {
@@ -809,11 +817,13 @@ function syncStartButton(): void {
   startButton.textContent = stopping ? 'Stop' : 'Start';
   startButton.title = stopping ? 'End the round now and show its dashboard' : startButtonTitle;
   startButton.classList.toggle('stop', stopping);
+  suggestButton.disabled = roundIsScoring(); // it works from the dots, which a round does not leave
 }
 /** The round is over: saves it and shows its dashboard. */
 function showRoundSummary(): void {
   phaseTimer = null;
   round.close();
+  renderStats();
   if (autoLog) void saveRoundLog();
   const earlier = roundHistory.records; // before this round joins it
   const { durationSec, plannedSec, footageSec, bpm } = round;
@@ -863,6 +873,7 @@ function beginRound(): void {
   roundStill = activeSource === null ? null : captureStill(activeSource.video);
   round.begin(performance.now(), drillSec());
   syncStartButton();
+  renderStats();
   if (round.plannedSec > 0) targetEffects.fadeRingsTo(0, performance.now());
   tickRound();
   phaseTimer = setInterval(tickRound, 100);
@@ -886,35 +897,18 @@ function tickRound(): void {
     if (tick.changed && tick.secondsLeft <= drillBeepFromSec) audio.playCountdownBeep();
   }
 }
-const practiceLabel = byId('practice-label', HTMLElement);
-/** The large "Practice Mode" label on the stage, shown while practice is on. */
-function showPracticeLabel(): void {
-  practiceLabel.hidden = !practiceToggle.checked;
-  practiceButton.setAttribute('aria-pressed', String(practiceToggle.checked));
+const suggestHint = 'Throw a few, then Suggest targets';
+/** With no setup yet (so no box for the targets to hang on), says in the drawer what to do next. */
+function showSetupHint(): void {
+  if (patternBox.box === null) setupStatus.textContent = suggestHint;
 }
-practiceToggle.addEventListener('change', () => {
-  showPracticeLabel();
-  if (practiceToggle.checked) cancelRound(); // moving the setup ends a round
-  if (!practiceToggle.checked) {
-    cancelStart();
-    practiceMarks.clear();
-  }
-  practiceStatus.textContent = practiceToggle.checked ? 'Throw a few, then Suggest targets' : '';
-  videoCanvas.draw();
-});
-window.addEventListener('keydown', (e) => {
-  if (!isShortcut(e, 'p')) return;
-  if (historyDialog.isOpen || roundDashboard.isOpen) return; // a dialog is up: not behind it
-  if (round.phase === 'ending') return; // the round just ended: the dashboard is about to show
-  practiceToggle.click(); // as the switch: it fires `change`
-});
-byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
-  const marks = practiceMarks.active(tracking.frameSec, trailFadeSec);
+suggestButton.addEventListener('click', () => {
+  const marks = apexMarks.active(tracking.frameSec, trailFadeSec);
   // No box drawn (the usual start): one implied by the throws serves as the targets' frame.
   const box = patternBox.box ?? autoBox(marks, patternBox.frameSize);
   const setup = box === null ? null : suggestSetup(box, marks);
   if (setup === null) {
-    say(`Need ${String(minMarksForSuggestion)}+ practice throws (${String(marks.length)} so far)`);
+    say(`Need ${String(minMarksForSuggestion)}+ throws (${String(marks.length)} so far)`);
     return;
   }
   // The targets mirror about the box's center line, so it has to be the middle of the throws.
@@ -929,11 +923,11 @@ byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
   persistSoon();
   videoCanvas.draw();
 });
-/** Stops practice and counts down to scoring (the Start button, or a click on the video). */
+/** Counts down to scoring (the Start button, or a click on the video). */
 function startScoring(): void {
   if (round.phase === 'starting') return;
   if (patternBox.box === null) {
-    say('Turn on Practice, throw a few, then Suggest targets');
+    say(suggestHint);
     return;
   }
   cancelRound(); // a new start replaces a round in progress
@@ -953,9 +947,8 @@ function startScoring(): void {
     if (state.finished) {
       stopPhaseTimer();
       startButton.disabled = false;
-      practiceToggle.checked = false;
-      showPracticeLabel();
-      practiceMarks.clear();
+      apexMarks.clear();
+      feedback.clear();
       resetStats();
       scorer.resetPeakCounts();
       say(
@@ -968,7 +961,7 @@ function startScoring(): void {
       audio.playTick(true);
       beginRound();
     } else {
-      practiceStatus.textContent = `Starting in ${String(state.secondsLeft)}…`;
+      setupStatus.textContent = `Starting in ${String(state.secondsLeft)}…`;
       if (state.changed) audio.playTick(false);
     }
     videoCanvas.draw(); // a paused frame is not redrawn by the frame loop
@@ -983,8 +976,8 @@ startButton.addEventListener('click', () => {
   else startScoring();
 });
 
-// On the video (SPEC 6.5): dragging a target turns practice on (you are moving the setup; not during a round), and a
-// click starts scoring while practice is on. A press that moves more than a few px is a drag.
+// On the video (SPEC 6.5): a click starts a round or ends it, and dragging a target moves the targets, in a round too.
+// A press that moves more than a few px is a drag.
 const clickSlopPx = 5;
 let press: { x: number; y: number; moved: boolean; onTarget: boolean } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
@@ -1005,13 +998,9 @@ canvas.addEventListener('pointermove', (e) => {
   if (!press.onTarget) return;
   if (round.phase === 'starting') {
     cancelStart(); // moving the setup cancels a start in progress
-    practiceStatus.textContent = '';
+    setupStatus.textContent = '';
   }
   scorer.stopAutoCorrect(); // the targets were placed by hand: not moved again in this run
-  // Not during a round: the targets move under the scoring, which carries on.
-  if (practiceToggle.checked || round.phase === 'running') return;
-  practiceToggle.checked = true;
-  practiceToggle.dispatchEvent(new Event('change'));
 });
 /** What a click on the video does (and Space with the camera): start, cancel a start, or end a run. */
 function runAction(): void {
@@ -1023,7 +1012,6 @@ function runAction(): void {
     videoCanvas.draw();
     return;
   }
-  // Practice or not: a click starts a run, unless one is starting.
   if (boxToggle.checked) return;
   if (round.phase === 'running')
     endRound(); // a run or a timed round in progress: the click ends it (and shows the dashboard)
@@ -1120,13 +1108,12 @@ scheduler.onFrame((frame) => {
     detection.clearResults();
     tracking.discontinuity(frame.mediaTimeSec);
     feedback.clear();
-    practiceMarks.clear();
+    apexMarks.clear();
     lastResultText = '–';
     scorer.resetPeakCounts(); // the HUD counts are for this pass of the clip
     // A clip's seek or loop starts a new pass; a camera has no such thing, so its session goes on.
     // (not mid-round: a clip shorter than the round loops, and the round counts all of it)
-    const inRound = round.phase === 'running' || round.phase === 'ending';
-    if (activeSource?.kind === 'file' && !inRound) resetStats();
+    if (activeSource?.kind === 'file' && !roundIsScoring()) resetStats();
     roiClient.cancel(); // its answer is about the old moment
   }
   const trackStartMs = performance.now();
@@ -1159,7 +1146,7 @@ scheduler.onFrame((frame) => {
 
 /** When due (early in a run, once), shifts the targets to fit the throws (SPEC 5.9). */
 function autoCorrectTargets(tSec: number): void {
-  if (practiceToggle.checked || !targetsToggle.checked || boxToggle.checked) return;
+  if (!targetsToggle.checked || boxToggle.checked) return;
   if (targets.dragging) return; // not from under the pointer
   const shift = scorer.autoCorrect(tSec, targets);
   if (shift === null) return;
@@ -1170,16 +1157,16 @@ function autoCorrectTargets(tSec: number): void {
 }
 
 /**
- * Scores this frame's peaks against the targets and gives the feedback. Scores only while the
- * targets are shown and the pattern box is not being edited. Returns the peaks that were scored.
+ * Judges this frame's peaks against the targets and gives the feedback, while the targets are shown
+ * and the pattern box is not being edited. They count in a round only; between rounds each peak
+ * also leaves a fading dot (SPEC 5.2). Returns the peaks that were judged.
  */
 function scorePeaks(tSec: number, peaks: readonly Peak[]): Peak[] {
   // After a drop or a pause the throw rate is no longer on tempo, and the tail should stop.
   if (metronome.onTempo && scorer.tempoLost(tSec)) metronome.onTempo = false;
   const pair = targets.circles;
   // Not during the Start countdown (a round's Again), and not once the round's dashboard is up.
-  const scoring =
-    !practiceToggle.checked &&
+  const judging =
     pair !== null &&
     targetsToggle.checked &&
     !boxToggle.checked &&
@@ -1187,16 +1174,23 @@ function scorePeaks(tSec: number, peaks: readonly Peak[]): Peak[] {
     round.phase !== 'starting';
   const scored: Peak[] = [];
   for (const peak of peaks) {
-    if (!scoring) {
-      // Practice (SPEC 5.2): the apex leaves a fading dot.
-      if (practiceToggle.checked)
-        practiceMarks.add({
-          xPx: peak.xPx,
-          yPx: peak.yPx,
-          tSec: peak.detectedSec,
-          apexSec: peak.tSec,
-        });
+    if (round.phase === 'idle')
+      apexMarks.add({
+        xPx: peak.xPx,
+        yPx: peak.yPx,
+        tSec: peak.detectedSec,
+        apexSec: peak.tSec,
+      });
+    if (!judging) {
       scorer.skip(peak);
+      continue;
+    }
+    if (!roundIsScoring()) {
+      const result = scorer.judge(peak, pair);
+      if (result === null) continue; // a low pass
+      feedback.add(result, false, false);
+      showJudged(result);
+      scored.push(peak);
       continue;
     }
     const { tracks, gravityPxPerS2 } = tracking.tracker;
@@ -1214,7 +1208,7 @@ function scorePeaks(tSec: number, peaks: readonly Peak[]): Peak[] {
   return scored;
 }
 
-/** The feedback for a hit or a miss: on the stage, in the stats and as a sound. */
+/** The feedback for a throw of a round: on the stage, in the stats and as a sound. */
 function showScored({ result, tempo, popups }: ScoredPeak): void {
   if (metronome.running) metronome.onTempo = tempo === 'onTempo';
   feedback.add(result, result.hit && tempo === 'onTempo');
@@ -1223,6 +1217,11 @@ function showScored({ result, tempo, popups }: ScoredPeak): void {
     for (const popup of popups) arcadePopups.show(popup);
   }
   renderStats();
+  showJudged(result);
+}
+
+/** A hit's or miss's sound, and its line in the HUD, in a round or not. */
+function showJudged(result: HitResult): void {
   if (!result.hit) {
     // misses.wav, or the synthesized thud while it loads or if the file is missing.
     if (missSoundToggle.checked && !soundPack.play('misses')) audio.playMiss();
@@ -1374,10 +1373,10 @@ function deactivate(): void {
   trackerMs.reset();
   roiClient.cancel();
   feedback.clear();
-  practiceMarks.clear(); // another source has its own media-time base
+  apexMarks.clear(); // another source has its own media-time base
   cancelStart();
   cancelRound();
-  practiceStatus.textContent = '';
+  setupStatus.textContent = '';
   peakLatencyMs.reset();
   lastResultText = '–';
   scorer.resetPeakCounts();
@@ -1407,6 +1406,7 @@ async function activate(source: FrameSource, start: () => Promise<VideoInfo>): P
     stageMessage.hidden = true;
     transport.hidden = source.kind !== 'file'; // a camera has nothing to play or seek
     canvas.hidden = false;
+    showSetupHint();
   } catch (err) {
     if (err instanceof LoadSupersededError) return; // a newer start owns the UI now
     if (activeSource !== source) return;
@@ -1525,12 +1525,7 @@ if (
   void activate(cameraSource, () => cameraSource.start());
 }
 
-// A first run (no saved setup, so no box for the targets to hang on) starts in practice mode: the
-// next step is to throw a few and click Suggest targets.
-if (saved.box === null) {
-  practiceToggle.checked = true;
-  practiceToggle.dispatchEvent(new Event('change'));
-}
+showSetupHint(); // a first run
 
 registerOfflineSupport(() => {
   toast.show('Ready to work offline');

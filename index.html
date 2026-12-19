@@ -43,7 +43,6 @@
         <div id="score-breakout" class="score-breakout mono"></div>
         <div id="score-sub" class="score-sub mono"></div>
       </div>
-      <div id="practice-label" class="practice-label" hidden>Practice Mode</div>
       <div id="mode-badge" class="mode-badge" role="img" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><use /></svg>
       </div>
@@ -110,21 +109,11 @@
 
     <aside id="settings" class="drawer" aria-label="Settings">
       <section class="group">
-        <!-- The state behind the Practice button (and the P key). -->
-        <input id="practice-toggle" type="checkbox" hidden />
         <div class="buttons wide">
-          <button
-            id="practice-button"
-            type="button"
-            aria-pressed="false"
-            title="Practice: throws are not scored; each apex leaves a dot that fades, to see where your throws peak (key: P)"
-          >
-            Practice
-          </button>
           <button
             id="suggest-button"
             type="button"
-            title="Put the targets at the middle of your practice apexes (needs a few practice throws)"
+            title="Put the targets at the middle of the dots your throws leave between rounds (needs 4 or more)"
           >
             Suggest targets
           </button>
@@ -132,7 +121,7 @@
             id="start-button"
             type="button"
             class="primary"
-            title="Count down 5 s to get back in position, then stop practice and start scoring"
+            title="Count down 5 s to get back in position, then start scoring"
           >
             Start
           </button>
@@ -190,7 +179,7 @@
           />
           <datalist id="pattern-list"></datalist>
         </label>
-        <p id="practice-status" class="status muted"></p>
+        <p id="setup-status" class="status muted"></p>
         <button
           id="history-button"
           type="button"
@@ -303,7 +292,7 @@
         <summary>Advanced</summary>
         <label
           class="switch"
-          title="Optional: show the pattern box that the targets hang on. Drag in empty space to draw it, drag an edge or corner to resize, drag inside to move. Without one, Suggest targets makes one from your practice throws"
+          title="Optional: show the pattern box that the targets hang on. Drag in empty space to draw it, drag an edge or corner to resize, drag inside to move. Without one, Suggest targets makes one from your throws"
           ><input id="box-toggle" type="checkbox" /><span>Pattern box</span></label
         >
         <label
@@ -321,8 +310,11 @@
             aria-label="Target radius"
           />
         </label>
-        <label class="row stack" title="How long a practice dot stays, in seconds">
-          <span>Practice dots fade <span id="fade-label" class="mono muted">30 s</span></span>
+        <label
+          class="row stack"
+          title="How long the dot at the peak of a throw between rounds stays, in seconds"
+        >
+          <span>Throw dots fade <span id="fade-label" class="mono muted">30 s</span></span>
           <input id="fade-slider" type="range" min="5" max="120" step="5" value="30" />
         </label>
         <div class="buttons">
@@ -338,7 +330,7 @@
           <button
             id="match-bpm-button"
             type="button"
-            title="Set the tempo from the time between your practice throws (needs 4 throws)"
+            title="Set the tempo from the time between your throws since the last round (needs 4 throws)"
           >
             Match my throws
           </button>

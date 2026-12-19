@@ -16,14 +16,14 @@ enum class WizardStep(
 }
 
 /**
- * The step the setup is at. [propped]: the player has said the phone is in place. Practice being on does not say so,
- * since the app starts in Practice. [editing]: Edit targets is on; [edited]: it has been on since the tutorial began,
- * so turning it off again is what ends [WizardStep.ADJUST].
+ * The step the setup is at. [propped]: the player has said the phone is in place. [throws]: the dots on screen that
+ * Suggest targets can use. [editing]: Edit targets is on; [edited]: it has been on since the tutorial began, so turning
+ * it off again is what ends [WizardStep.ADJUST].
  */
 fun wizardStep(
     hasTargets: Boolean,
     propped: Boolean,
-    practiceThrows: Int,
+    throws: Int,
     editing: Boolean,
     edited: Boolean,
 ): WizardStep =
@@ -31,6 +31,6 @@ fun wizardStep(
         hasTargets && edited && !editing -> WizardStep.START
         hasTargets -> WizardStep.ADJUST
         !propped -> WizardStep.PROP
-        practiceThrows < MIN_MARKS_FOR_SUGGESTION -> WizardStep.THROW
+        throws < MIN_MARKS_FOR_SUGGESTION -> WizardStep.THROW
         else -> WizardStep.SUGGEST
     }
