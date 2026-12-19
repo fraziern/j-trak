@@ -1,0 +1,17 @@
+# Strict rules for the pure logic in :core (SPEC N1): no unchecked casts and no `!!`,
+# the Kotlin counterpart of `strict` TypeScript with no `any` in the web app's track/ and game/.
+# Detekt cannot ban the type `Any` itself; code review checks for it.
+potential-bugs:
+  UnsafeCast:
+    active: true
+  UnsafeCallOnNullableType:
+    active: true
+  ImplicitDefaultLocale:
+    active: true
+style:
+  ForbiddenComment:
+    active: true
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 120

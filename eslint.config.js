@@ -3,7 +3,18 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'node_modules/', 'fixtures-private/', 'training/', 'public/'] },
+  {
+    ignores: [
+      'dist/',
+      'coverage/',
+      'node_modules/',
+      'fixtures-private/',
+      'training/',
+      'public/',
+      'android/**/build/',
+      'android/.gradle/',
+    ],
+  },
   js.configs.recommended,
   // Type-aware rules (e.g. no-floating-promises) matter for async camera/worker/model code.
   ...tseslint.configs.strictTypeChecked,

@@ -4,7 +4,7 @@ A native Android app that watches a person juggling LED balls through the phone'
 
 The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior both apps share (the hit definition, the tracking design, the round and history features). **This file is the source of truth for the native app only**: what is different (platform, language, architecture, touch UI) and the plan to build it. [DEPLOYMENT.md](DEPLOYMENT.md) here covers building and distributing it; the web app's deployment is in [../DEPLOYMENT.md](../DEPLOYMENT.md).
 
-> **Status (2026-12-18): planned, not started.** The only native code that exists is two measurement spikes (`tools/android-fps/` and `tools/android-detect/`, section 6, "What exists today"). Nothing below the milestone list is built; do not read it as a description of a working app.
+> **Status (2026-12-18): N1 (skeleton and tooling) done; N2 next.** The native code is the N1 skeleton (`android/core`, `android/app`, a screen that shows a title) and two measurement spikes (`tools/android-fps/` and `tools/android-detect/`, section 6, "What exists today"). Nothing below the milestone list is built; do not read it as a description of a working app.
 
 ## 1. Decisions locked in
 
