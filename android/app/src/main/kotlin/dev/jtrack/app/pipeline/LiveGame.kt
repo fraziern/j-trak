@@ -174,6 +174,8 @@ class LiveGame(
                 return
             }
             if (boxEditor.box == null || setup.boxMoved) boxEditor.setBox(setup.box)
+            // Big enough that the two circles touch in the middle, so they are easy to grab and resize.
+            targetEditor.setRadiusFrac(setup.target.xFrac / 2)
             targetEditor.setTarget(setup.target)
             say("Targets set from ${m.size} throws" + if (setup.boxMoved) ", box centered on them" else "")
         }
@@ -220,6 +222,25 @@ class LiveGame(
         }
     }
 
+    /** Starts a two-finger resize: remembers the radius the spread is measured against. */
+    fun pinchBegin() {
+        synchronized(lock) {
+            if (editMode == EditMode.TARGETS) pinchStartRadiusFrac = targetEditor.radiusFrac
+        }
+    }
+
+    /** Sets the radius to the radius at [pinchBegin] times [ratio] (finger spread now over the spread at the start). */
+    fun pinchTo(ratio: Double) {
+        synchronized(lock) {
+            val start = pinchStartRadiusFrac ?: return
+            if (editMode == EditMode.TARGETS) targetEditor.setRadiusFrac(start * ratio)
+        }
+    }
+
+    fun pinchEnd() {
+        synchronized(lock) { pinchStartRadiusFrac = null }
+    }
+
     fun pointerCancel() {
         synchronized(lock) { cancelDrags() }
     }
@@ -228,6 +249,8 @@ class LiveGame(
         boxEditor.cancel()
         targetEditor.cancel()
     }
+
+    private var pinchStartRadiusFrac: Double? = null
 
     private fun say(text: String?) {
         message = text

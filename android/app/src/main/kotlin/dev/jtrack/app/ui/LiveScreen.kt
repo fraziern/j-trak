@@ -2,7 +2,8 @@ package dev.jtrack.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
@@ -154,19 +154,40 @@ fun LiveScreen(
                         val x = if (cur.mirrored) left + drawW - p.x else p.x - left
                         return Pair((x / scale).toDouble(), ((p.y - top) / scale).toDouble())
                     }
-                    detectDragGestures(
-                        onDragStart = { p ->
-                            val cur = latest.value
-                            val v2 = toVideo(p)
-                            if (cur != null && v2 != null) {
-                                val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
-                                pipeline.game.pointerDown(v2.first, v2.second, (tolPx / scale).toDouble())
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val cur = latest.value
+                        val v2 = toVideo(down.position)
+                        if (cur != null && v2 != null) {
+                            val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
+                            pipeline.game.pointerDown(v2.first, v2.second, (tolPx / scale).toDouble())
+                        }
+                        var startSpreadPx = 0f
+                        var pinching = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) {
+                                if (pinching) pipeline.game.pinchEnd() else pipeline.game.pointerUp()
+                                break
                             }
-                        },
-                        onDrag = { change, _ -> toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) } },
-                        onDragEnd = { pipeline.game.pointerUp() },
-                        onDragCancel = { pipeline.game.pointerCancel() },
-                    )
+                            if (pressed.size >= 2) {
+                                val spread = (pressed[0].position - pressed[1].position).getDistance()
+                                if (!pinching) {
+                                    pinching = true
+                                    startSpreadPx = spread
+                                    pipeline.game.pointerCancel()
+                                    pipeline.game.pinchBegin()
+                                } else if (startSpreadPx > 1f) {
+                                    pipeline.game.pinchTo((spread / startSpreadPx).toDouble())
+                                }
+                            } else if (!pinching) {
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: pressed[0]
+                                toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) }
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
                 },
             ) {
                 val scale = minOf(size.width / v.uprightWidthPx, size.height / v.uprightHeightPx)
@@ -223,11 +244,9 @@ private fun Controls(
         RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
         RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
         val editing = g.editMode != EditMode.OFF
-        RailButton(
-            if (editing) Icons.Default.Check else Icons.Default.Edit,
-            if (editing) "Done editing targets" else "Edit targets",
-            selected = editing,
-        ) { game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS) }
+        RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
+            game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
+        }
         RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() }
     }
 }
