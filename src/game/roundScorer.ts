@@ -7,8 +7,7 @@
 import { identityClassIds } from '../detect/ballClasses';
 import type { Peak } from '../track/peakDetector';
 import type { LogRecord, ScoredTarget, TrackLog } from '../track/trackLog';
-import { confirmedTracks } from '../track/trackingPipeline';
-import type { Track } from '../track/trackManager';
+import { confirmedTracks, type Track } from '../track/trackManager';
 import { ArcadeTracker, type ArcadePopup } from './arcade';
 import { AutoCorrector, isWorthMoving, rebuildRun, type Shift } from './autoCorrect';
 import { BallColorCounter, type BallCount } from './ballCount';

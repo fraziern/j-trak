@@ -1270,6 +1270,11 @@ const scaledOptions = [
   'roiSigmaPx',
 ] as const;
 
+/** The balls that are known for sure: in flight or caught (active), or held (dormant). */
+export function confirmedTracks(tracks: readonly Track[]): Track[] {
+  return tracks.filter((t) => t.status !== 'tentative');
+}
+
 /**
  * Options for a frame of the given height. The defaults suit a 720 px high frame; everything
  * measured in pixels scales with the height, and gravity starts at about 10 frame heights per

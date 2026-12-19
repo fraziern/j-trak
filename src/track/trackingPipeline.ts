@@ -9,12 +9,7 @@ import { LiveErrorMeter } from './liveError';
 import { PeakDetector, peakOptionsForFrame, type Peak } from './peakDetector';
 import type { RoiRegion, RoiResult } from './roiSearch';
 import { TrackLog, type TrackLogMeta } from './trackLog';
-import {
-  TrackManager,
-  trackerOptionsForFrame,
-  type Track,
-  type TrackManagerOptions,
-} from './trackManager';
+import { TrackManager, trackerOptionsForFrame, type TrackManagerOptions } from './trackManager';
 import { detectionsInZone, inZone } from './zoneFilter';
 
 export interface TrackingPipelineOptions {
@@ -50,7 +45,11 @@ export class TrackingPipeline {
     this.tracker_ = this.newTracker({ expectedBalls });
   }
 
-  get tracker(): Omit<TrackManager, 'advance' | 'ingest' | 'applyBlob' | 'reset'> {
+  /** What the tracker knows, to read only. */
+  get tracker(): Pick<
+    TrackManager,
+    'tracks' | 'gravityPxPerS2' | 'gravityFitCount' | 'nextTrackId'
+  > {
     return this.tracker_;
   }
 
@@ -195,9 +194,4 @@ export class TrackingPipeline {
       },
     });
   }
-}
-
-/** The balls that are known for sure: in flight or caught (active), or held (dormant). */
-export function confirmedTracks(tracks: readonly Track[]): Track[] {
-  return tracks.filter((t) => t.status !== 'tentative');
 }

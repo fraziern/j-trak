@@ -1007,7 +1007,8 @@ canvas.addEventListener('pointermove', (e) => {
     cancelStart(); // moving the setup cancels a start in progress
     practiceStatus.textContent = '';
   }
-  // Not during a round: the targets move under the scoring, which carries on (auto-correct stops).
+  scorer.stopAutoCorrect(); // the targets were placed by hand: not moved again in this run
+  // Not during a round: the targets move under the scoring, which carries on.
   if (practiceToggle.checked || round.phase === 'running') return;
   practiceToggle.checked = true;
   practiceToggle.dispatchEvent(new Event('change'));

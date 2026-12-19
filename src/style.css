@@ -453,7 +453,7 @@ body {
   position: absolute;
   top: 18px;
   left: 24px;
-  /* Grows through the last 10 seconds: main.ts sets --timer-scale from 1 to 2. */
+  /* Grows through the last 10 seconds: roundTimer.ts sets --timer-scale from 1 to 2. */
   transform: scale(var(--timer-scale, 1));
   transform-origin: top left;
   transition: transform 0.4s ease-out;

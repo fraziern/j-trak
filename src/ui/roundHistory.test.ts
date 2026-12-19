@@ -103,6 +103,34 @@ describe.each([true, false])('RoundHistory (database: %s)', (database) => {
   });
 });
 
+describe('RoundHistory import', () => {
+  it('keeps a round that ends, and a deletion, while the rounds are being saved', async () => {
+    const { start, open } = setup();
+    const history = start(async () => {
+      const store = await open();
+      if (store === null) return null;
+      const put = store.put.bind(store);
+      let first = true;
+      vi.spyOn(store, 'put').mockImplementation(async (r) => {
+        if (r.record.endedAtMs === 2 && first) {
+          first = false;
+          history.add(round(5));
+          history.remove(sampleRecord(1));
+        }
+        await put(r);
+      });
+      return store;
+    });
+    await history.ready;
+    history.add(round(1));
+    expect(await history.importRounds([round(2), round(3)])).toEqual({ added: 2, known: 0 });
+    expect(ids(history)).toEqual([2, 3, 5]);
+    const next = start();
+    await next.ready;
+    expect(ids(next)).toEqual([2, 3, 5]);
+  });
+});
+
 describe('RoundHistory storage', () => {
   it('moves the rounds of an older version into the database', async () => {
     const { start, storage } = setup({ legacy: [sampleRecord(1), sampleRecord(2)] });

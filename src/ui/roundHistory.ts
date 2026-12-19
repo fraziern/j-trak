@@ -109,16 +109,19 @@ export class RoundHistory {
     await this.ready;
     const known = new Set(this.records_.map((r) => r.endedAtMs));
     const fresh = rounds.filter((r) => !known.has(r.record.endedAtMs));
-    const merged = [...this.records_, ...fresh.map((r) => r.record)]
-      .sort((a, b) => a.endedAtMs - b.endedAtMs)
-      .slice(-maxRecords);
-    const kept = new Set(merged.map((r) => r.endedAtMs));
-    const added = fresh.filter((r) => kept.has(r.record.endedAtMs));
+    const listWith = (more: readonly StoredRound[]): RoundRecord[] =>
+      [...this.records_, ...more.map((r) => r.record)]
+        .sort((a, b) => a.endedAtMs - b.endedAtMs)
+        .slice(-maxRecords);
+    const fitting = new Set(listWith(fresh).map((r) => r.endedAtMs));
+    const added = fresh.filter((r) => fitting.has(r.record.endedAtMs));
     if (this.store !== null) for (const round of added) await this.store.put(round);
-    this.records_ = merged;
+    // The list as it is now: a round may have ended, or been deleted, while these were saved.
+    this.records_ = listWith(added);
+    const kept = new Set(this.records_.map((r) => r.endedAtMs));
     const withDetail = added.flatMap((r) => (r.detail === null ? [] : [r.record.endedAtMs]));
     this.detailIds = new Set([...this.detailIds, ...withDetail].filter((id) => kept.has(id)));
-    if (this.store === null) saveHistory(merged, this.storage);
+    if (this.store === null) saveHistory(this.records_, this.storage);
     return { added: added.length, known: rounds.length - fresh.length };
   }
 
