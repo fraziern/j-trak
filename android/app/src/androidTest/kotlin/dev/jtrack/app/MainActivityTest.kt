@@ -76,9 +76,9 @@ class MainActivityTest {
     @Test
     fun theFirstLaunchShowsTheSetupWizardUntilSkipped() {
         launch()
-        waitFor(hasText("Step 1 of 4"))
+        waitFor(hasText("Step 1 of 5"))
         compose.onNodeWithText("Skip tutorial").performClick()
-        waitUntilGone(hasText("Step 1 of 4"))
+        waitUntilGone(hasText("Step 1 of 5"))
     }
 
     @Test
@@ -86,8 +86,29 @@ class MainActivityTest {
         launch()
         waitFor(hasText("Ready"))
         compose.onNodeWithText("Ready").performClick()
-        waitFor(hasText("Step 2 of 4"))
+        waitFor(hasText("Step 2 of 5"))
         waitFor(hasText("Practice mode is on"))
+    }
+
+    /** Editing makes default targets, so this needs no throws. */
+    @Test
+    fun theLastTutorialStepsFollowTheRailsOwnButtons() {
+        launch()
+        compose.onNodeWithContentDescription("Edit targets").performClick()
+        waitFor(hasText("Step 4 of 5"))
+        waitFor(hasText("Tap again when done"))
+        compose.onNodeWithContentDescription("Edit targets").performClick()
+        waitFor(hasText("Step 5 of 5"))
+        waitFor(hasText("Tap Start"))
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasContentDescription("Stop"))
+        waitUntilGone(hasText("TUTORIAL"))
+    }
+
+    @Test
+    fun aSavedSetupNeedsNoTutorial() {
+        launchWithTargets()
+        waitUntilGone(hasText("TUTORIAL"))
     }
 
     @Test
@@ -136,7 +157,7 @@ class MainActivityTest {
         openSettings()
         compose.onNodeWithText("Reset app").performScrollTo().performClick()
         compose.onNodeWithText("Reset").performClick()
-        waitFor(hasText("Step 1 of 4"))
+        waitFor(hasText("Step 1 of 5"))
         compose.waitUntil(TIMEOUT_MS) { runBlocking { store.load() } == defaultSettings }
     }
 

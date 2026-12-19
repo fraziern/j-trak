@@ -23,7 +23,7 @@ Commits `54781e5` to `8e9e57b`. The right edge of the screen has an icon rail: p
 
 Also note: does the rail get in your way (should it be on the left)? Any icon you could not tell apart?
 
-**Result:** (write here)
+**Result:** passed
 
 ---
 
@@ -44,7 +44,7 @@ The rail (right edge) now also has a play button (Start) and, under it, a chip w
 
 Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/` and scores it with `npm run eval:peaks`; that is the N5 "Done when" number.
 
-**Result:** (write here)
+**Result:** passed
 
 ---
 
@@ -61,7 +61,7 @@ The rail now ends with a menu (three bars) button. Start is larger than the othe
 7. **Haptics.** With Buzz on, play a round. [ ] A short buzz on a hit, a double buzz on a miss. Switch it off: [ ] no buzz.
 8. **Saved.** Change Text size, Mirror and Balls, close the app completely and reopen. [ ] All kept.
 
-**Result:** (write here)
+**Result:** passed
 
 ---
 
@@ -76,7 +76,7 @@ The rail now ends with a menu (three bars) button. Start is larger than the othe
 
 Note anything that is cut off, too small, or on the wrong half.
 
-**Result:** (write here)
+**Result:** starting folded, then unfolding, then folding again stops the round and it says the app lost the screen. This is acceptable though.
 
 ---
 
@@ -90,7 +90,7 @@ Note anything that is cut off, too small, or on the wrong half.
 6. **Camera taken.** Put the app and the Camera app side by side in split screen and tap the Camera app. [ ] The app says the camera was taken. Close the Camera app: [ ] within about half a minute the picture is back and the message is gone.
 7. **Trails off.** Turn off Trails behind the balls. [ ] The tails go. Reopen the app: [ ] still off.
 
-**Result:** (write here)
+**Result:** with both the cover screen and the inner screen, the tracker details say "camera 1 front"
 
 ---
 
@@ -98,13 +98,13 @@ Note anything that is cut off, too small, or on the wrong half.
 
 Tap **Reset app** at the bottom of the settings menu and confirm, so there is no saved setup. [ ] It asks first, and the tutorial starts again at step 1.
 
-1. **Wizard.** Open the app. [ ] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 4" and "Prop up the phone" (and says it aloud; only step 4 tells you to step back). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [ ] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [ ] After 4 throws it changes to "Now set the targets"; tap **Suggest targets**. [ ] Then "Ready. Press start" with a Start button. Tap it.
+1. **Wizard.** Open the app. [ ] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 5" and "Prop up the phone" (and says it aloud; only step 5 tells you to step back). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [ ] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [ ] After 4 throws it changes to "Now set the targets"; [ ] the ring moves to the star and a label says "Tap Suggest targets". [ ] From here on the card has no button of its own. Tap the star. [ ] Step 4, "Move or resize the targets", with the ring on the pencil and "Tap Edit targets". Tap the pencil: [ ] the label says "Tap again when done", and you can drag a circle to move it and drag its edge or pinch to resize, with the card not in the way. Tap the pencil again. [ ] Step 5, "Ready. Press start", with the ring on the Start button and "Tap Start". Tap it: [ ] the tutorial goes away and the countdown starts.
 2. **Countdown.** [ ] It counts 5, 4, 3, 2, 1 aloud with ticks, then a rising two-note sound and "Go". Round over: [ ] a falling two-note sound and "Time".
 3. **Settings.** In the menu, set Countdown to 3 s: [ ] the next countdown is 3 s. Turn Spoken cues off: [ ] silence apart from sounds.
 4. **Skip.** Bring the tutorial back with Reset app; tap **Skip tutorial**. [ ] The card goes away and the rail works as before.
 5. **Long press.** With targets set, hold one finger still on the picture for about a second. [ ] The targets go back to the default place and a message says so. [ ] Dragging a circle does not reset it. [ ] Holding during a round does nothing.
 6. **Double tap.** In the menu turn on Double tap starts a round. Double tap the picture. [ ] The countdown starts. With the switch off: [ ] a double tap does nothing, and a single tap never starts a round.
-7. **Saved.** Close and reopen. [ ] With saved targets the wizard may flash for a moment; note how it looks.
+7. **Saved.** Close and reopen. [ ] With saved targets the tutorial does not stay up (it may flash for a moment; note how it looks).
 
 **Result:** (write here)
 

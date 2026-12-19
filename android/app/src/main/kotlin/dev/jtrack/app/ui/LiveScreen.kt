@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -257,6 +258,11 @@ fun LiveScreen(
     var propped by remember { mutableStateOf(false) } // kept here, so a fold does not repeat the step
     if (wizardOn == null && shown != null) wizardOn = shown.targets == null
     if (shown != null && shown.round.phase != RoundPhase.IDLE && wizardOn == true) wizardOn = false
+    val editing = shown != null && shown.editMode != EditMode.OFF
+    var edited by remember { mutableStateOf(false) } // Edit targets has been on during the tutorial
+    if (wizardOn == true && editing) edited = true
+    // Targets nobody made here, with Practice off: the saved setup has loaded after the first frame, so no tutorial.
+    if (wizardOn == true && shown != null && shown.targets != null && !shown.practice && !propped && !edited) wizardOn = false
     val textScale =
         shown
             ?.options
@@ -269,13 +275,16 @@ fun LiveScreen(
     if (resetting && shown != null && shown.targets == null) {
         resetting = false
         propped = false
+        edited = false
         wizardOn = true
     }
     val tutorialStep =
         shown
-            ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE && it.editMode == EditMode.OFF }
-            ?.let { wizardStep(it.targets != null, propped && it.practice, it.practiceThrows) }
-    var practiceBounds by remember { mutableStateOf<Rect?>(null) } // where the tutorial points, in root pixels
+            ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE }
+            ?.let { wizardStep(it.targets != null, propped && it.practice, it.practiceThrows, editing, edited) }
+    // Where the button of each tutorial step is, in root pixels.
+    val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
+    val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }
 
     /** The picture with what is drawn over it; [railClear] keeps the round clock out from under a rail on the picture. */
     @Composable
@@ -324,7 +333,7 @@ fun LiveScreen(
                     Picture(Modifier.fillMaxSize(), railWidth + RAIL_MARGIN * 2)
                     shown?.let {
                         val place = Modifier.align(Alignment.CenterEnd).padding(RAIL_MARGIN)
-                        Controls(pipeline.game, it, openMenu, rail, { b -> practiceBounds = b }, place)
+                        Controls(pipeline.game, it, openMenu, rail, placed, place)
                     }
                 }
             Layout.INNER ->
@@ -336,7 +345,7 @@ fun LiveScreen(
                             horizontalArrangement = Arrangement.spacedBy(GAP),
                         ) {
                             StatsPanel(it, textScale, Modifier.weight(1f))
-                            Controls(pipeline.game, it, openMenu, Rail.COLUMN, { b -> practiceBounds = b }, Modifier)
+                            Controls(pipeline.game, it, openMenu, Rail.COLUMN, placed, Modifier)
                         }
                     }
                 }
@@ -354,12 +363,12 @@ fun LiveScreen(
                     shown?.let {
                         Row(Modifier.weight(1f).fillMaxWidth().padding(RAIL_MARGIN), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                             StatsPanel(it, textScale, Modifier.weight(1f))
-                            Controls(pipeline.game, it, openMenu, Rail.ROW, { b -> practiceBounds = b }, Modifier)
+                            Controls(pipeline.game, it, openMenu, Rail.ROW, placed, Modifier)
                         }
                     }
                 }
         }
-        practiceBounds?.let { if (tutorialStep == WizardStep.THROW) PracticePointer(it, posture.layout == Layout.TABLETOP) }
+        tutorialStep?.let { StepPointer(it, editing, buttonAt, below = posture.layout == Layout.TABLETOP) }
         val resetApp = {
             pipeline.game.resetApp()
             pipeline.refreshView() // also with the camera stopped
@@ -367,6 +376,29 @@ fun LiveScreen(
             sheetOpen = false
         }
         shown?.let { if (sheetOpen) SettingsSheet(pipeline.game, it, resetApp) { sheetOpen = false } }
+    }
+}
+
+/** Points at the rail button the tutorial's [step] is about, if it has one; [buttonAt] says where the buttons are. */
+@Composable
+private fun StepPointer(
+    step: WizardStep,
+    editing: Boolean,
+    buttonAt: Map<WizardStep, Rect>,
+    below: Boolean,
+) {
+    val at = buttonAt[step] ?: return
+    when (step) {
+        WizardStep.PROP -> Unit
+        WizardStep.THROW -> ButtonPointer(at, at.left, Icons.Default.Place, "Practice mode is on", below)
+        WizardStep.SUGGEST -> {
+            // Practice may be to its left, so the label goes clear of both.
+            val left = minOf(at.left, buttonAt[WizardStep.THROW]?.left ?: at.left)
+            ButtonPointer(at, left, Icons.Default.Star, "Tap Suggest targets", below)
+        }
+        WizardStep.ADJUST ->
+            ButtonPointer(at, at.left, Icons.Default.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below)
+        WizardStep.START -> ButtonPointer(at, at.left, Icons.Default.PlayArrow, "Tap Start", below)
     }
 }
 
@@ -546,7 +578,7 @@ private enum class Rail { COLUMN, TWO_COLUMNS, ROW }
 
 /**
  * The controls as an icon rail on the right edge. Idle: start, the round length, practice, suggest targets, edit
- * targets, reset. During a round only Stop. [onPracticePlaced] gets the Practice button's place, for the tutorial.
+ * targets, reset. During a round only Stop. [onPlaced] gets the place of the button a tutorial step points at.
  */
 @Composable
 private fun Controls(
@@ -554,31 +586,38 @@ private fun Controls(
     g: GameView,
     openMenu: () -> Unit,
     rail: Rail,
-    onPracticePlaced: (Rect) -> Unit,
+    onPlaced: (WizardStep, Rect) -> Unit,
     modifier: Modifier,
 ) {
     val start: @Composable () -> Unit = {
         when (g.round.phase) {
             RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop", size = START_SIZE) { game.stopRound() }
             RoundPhase.ENDING, RoundPhase.OVER -> Unit
-            RoundPhase.IDLE -> RailButton(Icons.Default.PlayArrow, "Start", size = START_SIZE) { game.startRound() }
+            RoundPhase.IDLE ->
+                Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.START, it.boundsInRoot()) }) {
+                    RailButton(Icons.Default.PlayArrow, "Start", size = START_SIZE) { game.startRound() }
+                }
         }
     }
     val length: @Composable () -> Unit = {
         RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") { game.cycleDrill() }
     }
     val practice: @Composable () -> Unit = {
-        Box(Modifier.onGloballyPositioned { onPracticePlaced(it.boundsInRoot()) }) {
+        Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.THROW, it.boundsInRoot()) }) {
             RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
         }
     }
     val suggest: @Composable () -> Unit = {
-        RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
+        Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.SUGGEST, it.boundsInRoot()) }) {
+            RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
+        }
     }
     val edit: @Composable () -> Unit = {
         val editing = g.editMode != EditMode.OFF
-        RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
-            game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
+        Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.ADJUST, it.boundsInRoot()) }) {
+            RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
+                game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
+            }
         }
     }
     val reset: @Composable () -> Unit = { RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() } }

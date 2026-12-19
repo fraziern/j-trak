@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
@@ -45,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -67,7 +69,10 @@ private val CARD_SHAPE = RoundedCornerShape(20.dp)
 internal fun Modifier.translucentCard(): Modifier =
     clip(CARD_SHAPE).background(CARD_COLOR).border(1.dp, Color.White.copy(alpha = 0.25f), CARD_SHAPE)
 
-/** The setup, one step at a time for a propped phone: big text, one big button, spoken when spoken cues are on. */
+/**
+ * The setup, one step at a time for a propped phone: big text, spoken when spoken cues are on. Only the first step has
+ * a button here; the others wait for the throws or for the rail's own buttons, which [ButtonPointer] points at.
+ */
 @Composable
 internal fun Tutorial(
     game: LiveGame,
@@ -100,15 +105,11 @@ internal fun Tutorial(
                 Text(step.detail, color = Color.White, fontSize = 15.sp * textScale)
                 if (step == WizardStep.THROW) ThrowCount(practiceThrows, textScale)
             }
-            when (step) {
-                WizardStep.PROP ->
-                    StepButton("Ready") {
-                        onPropped()
-                        game.setPractice(true)
-                    }
-                WizardStep.THROW -> Unit
-                WizardStep.SUGGEST -> StepButton("Suggest targets") { game.suggestTargets() }
-                WizardStep.START -> StepButton("Start") { game.startRound() }
+            if (step == WizardStep.PROP) {
+                StepButton("Ready") {
+                    onPropped()
+                    game.setPractice(true)
+                }
             }
         }
     }
@@ -178,19 +179,24 @@ private fun iconOf(step: WizardStep) =
         WizardStep.PROP -> Icons.Default.Person
         WizardStep.THROW -> Icons.Default.Place
         WizardStep.SUGGEST -> Icons.Default.Star
+        WizardStep.ADJUST -> Icons.Default.Edit
         WizardStep.START -> Icons.Default.PlayArrow
     }
 
 /**
- * Says that Practice is on and where its button is: a pulsing ring around [button] (root pixels) and a label beside it,
- * to its left, or [below] it when the rail is a row. Only drawn, so touches reach the button.
+ * Shows where a button of the rail is: a pulsing ring around [button] (root pixels) and a label with the button's
+ * [icon], ending left of [labelRightPx], or [below] the button when the rail is a row. Only drawn, so touches reach
+ * the button.
  */
 @Composable
-internal fun PracticePointer(
+internal fun ButtonPointer(
     button: Rect,
+    labelRightPx: Float,
+    icon: ImageVector,
+    text: String,
     below: Boolean,
 ) {
-    val pulse by rememberInfiniteTransition(label = "practice").animateFloat(
+    val pulse by rememberInfiniteTransition(label = "pointer").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse),
@@ -202,23 +208,24 @@ internal fun PracticePointer(
             val radius = button.width / 2 + (3.dp + 5.dp * pulse).toPx()
             drawCircle(ACCENT, radius, button.center - origin, style = Stroke(width = 4.dp.toPx()))
         }
-        Text(
-            "Practice mode is on",
-            color = ON_ACCENT,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
                     .layout { measurable, constraints ->
                         val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                         val at = button.translate(-origin.x, -origin.y)
                         val gapPx = 14.dp.toPx()
-                        val x = if (below) at.center.x - label.width / 2 else at.left - gapPx - label.width
+                        val x = if (below) at.center.x - label.width / 2 else labelRightPx - origin.x - gapPx - label.width
                         val y = if (below) at.bottom + gapPx else at.center.y - label.height / 2
                         layout(constraints.maxWidth, constraints.maxHeight) { label.place(x.roundToInt(), y.roundToInt()) }
                     }.background(ACCENT, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+        ) {
+            Icon(icon, contentDescription = null, tint = ON_ACCENT, modifier = Modifier.size(20.dp))
+            Text(text, color = ON_ACCENT, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

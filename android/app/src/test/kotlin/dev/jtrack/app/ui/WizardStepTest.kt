@@ -5,14 +5,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WizardStepTest {
+    private fun step(
+        hasTargets: Boolean = false,
+        propped: Boolean = true,
+        throws: Int = 0,
+        editing: Boolean = false,
+        edited: Boolean = false,
+    ) = wizardStep(hasTargets, propped, throws, editing, edited)
+
     @Test
-    fun goesThroughAllFourSteps() {
-        assertEquals(WizardStep.PROP, wizardStep(hasTargets = false, propped = false, practiceThrows = 0))
-        assertEquals(WizardStep.THROW, wizardStep(hasTargets = false, propped = true, practiceThrows = 0))
-        assertEquals(
-            WizardStep.SUGGEST,
-            wizardStep(hasTargets = false, propped = true, practiceThrows = MIN_MARKS_FOR_SUGGESTION),
-        )
-        assertEquals(WizardStep.START, wizardStep(hasTargets = true, propped = true, practiceThrows = 9))
+    fun goesThroughAllFiveSteps() {
+        assertEquals(WizardStep.PROP, step(propped = false))
+        assertEquals(WizardStep.THROW, step())
+        assertEquals(WizardStep.SUGGEST, step(throws = MIN_MARKS_FOR_SUGGESTION))
+        assertEquals(WizardStep.ADJUST, step(hasTargets = true, throws = 9))
+        assertEquals(WizardStep.ADJUST, step(hasTargets = true, throws = 9, editing = true, edited = true))
+        assertEquals(WizardStep.START, step(hasTargets = true, throws = 9, edited = true))
     }
 }
