@@ -57,7 +57,7 @@ None. There is no server, no HTTPS requirement and no special headers: the web a
 
 ## 6. Models and sounds
 
-**Planned.** A Gradle task copies `public/models/ball-*.onnx` (and their `.json` class names) and `public/sounds/` into the app's assets at build time. To ship a retrained model, replace the files in `public/models/` as described in [../DEPLOYMENT.md](../DEPLOYMENT.md) and rebuild both apps; there is no second copy to update. The model's color check on the phone's camera path (N2) is recorded in SPEC.md.
+**Built (N1).** The `copyWebAssets` Gradle task copies `public/models/ball-320|416.*` (and their `.json` class names) and `public/sounds/` into the app's assets at build time. To ship a retrained model, replace the files in `public/models/` as described in [../DEPLOYMENT.md](../DEPLOYMENT.md) and rebuild both apps; there is no second copy to update. The model's color check on the phone's camera path (N2) is recorded in SPEC.md.
 
 ## 7. Privacy
 

@@ -40,7 +40,7 @@ class OnnxDetector(
     private val inputSizePx: Int,
     threads: Int = DEFAULT_THREADS,
     private val colorSpace: YuvColorSpace = YuvColorSpace.BT601_FULL,
-) : AutoCloseable {
+) : Detector {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
     private val inputName: String
@@ -66,7 +66,7 @@ class OnnxDetector(
         tensor = OnnxTensor.createTensor(env, inputBuffer, longArrayOf(1, 3, inputSizePx.toLong(), inputSizePx.toLong()))
     }
 
-    fun detect(frame: CapturedFrame): DetectionResult {
+    override fun detect(frame: CapturedFrame): DetectionResult {
         val t0 = System.nanoTime()
         val uw = uprightWidth(frame.yuv.widthPx, frame.yuv.heightPx, frame.rotationDeg)
         val uh = uprightHeight(frame.yuv.widthPx, frame.yuv.heightPx, frame.rotationDeg)

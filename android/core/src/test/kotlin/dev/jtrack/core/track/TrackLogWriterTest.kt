@@ -33,4 +33,13 @@ class TrackLogWriterTest {
             json,
         )
     }
+
+    @Test
+    fun printsNumbersLikeJavaScript() {
+        val w = TrackLogWriter()
+        // -0.0004 rounds to "-0" in a C format, JSON.stringify prints 0; 0.5 box edges round half up
+        w.detections(-0.0004, 0.0, listOf(Detection(Box(0.5, 1.5, -0.5, 2.5), 0.5, 1)))
+        val json = w.toJson(meta)
+        assertEquals(true, json.contains(""""now":0,"t":0,"boxes":[[1,2,0,3,0.5]]"""))
+    }
 }

@@ -77,7 +77,8 @@ class TrackLogWriter {
     ): String {
         val s = String.format(Locale.US, "%.${places}f", v)
         // JSON numbers as JavaScript prints them: no trailing zeros
-        return if (s.contains('.')) s.trimEnd('0').trimEnd('.') else s
+        val trimmed = if (s.contains('.')) s.trimEnd('0').trimEnd('.') else s
+        return if (trimmed == "-0") "0" else trimmed
     }
 
     private fun q(s: String): String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""

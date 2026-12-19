@@ -8,11 +8,13 @@ import android.util.Log
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.FrameSlot
 import dev.jtrack.app.detect.DetectionResult
+import dev.jtrack.app.detect.Detector
 import dev.jtrack.app.detect.OnnxDetector
 import dev.jtrack.core.detect.Cadence
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.detect.slowDetectorWarning
 import dev.jtrack.core.detect.uprightHeight
+import dev.jtrack.core.detect.uprightRotationDeg
 import dev.jtrack.core.detect.uprightWidth
 import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.util.Ema
@@ -60,14 +62,24 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
-    private val detectSlot = FrameSlot()
-    private val previewSlot = FrameSlot()
-    private var camera: Camera2Source? = null
-    private var detectorThread: Thread? = null
-    private var previewThread: Thread? = null
-    private var hudThread: Thread? = null
 
-    @Volatile private var running = false
+    /** Everything one start..stop of the camera owns, so a late stop or restart can never touch another run's state. */
+    private class Run {
+        val detectSlot = FrameSlot()
+        val previewSlot = FrameSlot()
+
+        @Volatile var camera: Camera2Source? = null
+        val threads = ArrayList<Thread>()
+
+        @Volatile var alive = true
+    }
+
+    private val lifecycle = Any()
+
+    @Volatile private var current: Run? = null
+
+    /** A dev clip run is going; stopping the camera pipeline does not end it (the activity may stop and restart). */
+    @Volatile private var clipActive = false
 
     @Volatile private var latestDetections: DetectionResult? = null
 
@@ -86,29 +98,49 @@ class LivePipeline(
     private var windowDetections = 0L
     private var windowStartNs = 0L
 
-    /** Starts the camera, detector and preview threads. Safe to call again after [stop]. */
+    /** Starts the camera, detector and preview threads. Safe to call again after [stop]; a second call while running does nothing. */
     fun start() {
-        if (running) return
-        running = true
+        val run =
+            synchronized(lifecycle) {
+                if (current != null || clipActive) return
+                Run().also { current = it }
+            }
         resetStats()
-        Thread({ startBlocking() }, "pipeline-start").start()
+        Thread({ startBlocking(run) }, "pipeline-start").start()
     }
 
-    private fun startBlocking() {
+    private fun startBlocking(run: Run) {
         try {
             val detector = OnnxDetector(appContext, "models/ball-416.onnx", MODEL_SIZE_PX)
-            val source = Camera2Source(appContext, ::onImage)
-            camera = source
-            detectorThread = Thread({ detectLoop(detector) }, "detect").also { it.start() }
-            previewThread = Thread({ previewLoop() }, "preview").also { it.start() }
-            hudThread = Thread({ hudLoop() }, "hud").also { it.start() }
+            val source =
+                synchronized(lifecycle) {
+                    if (!run.alive) {
+                        // stop() came while the model loaded
+                        detector.close()
+                        return
+                    }
+                    Camera2Source(appContext) { onImage(run, it) }.also {
+                        run.camera = it
+                        run.threads.add(Thread({ detectLoop(run, detector) }, "detect").also(Thread::start))
+                        run.threads.add(Thread({ previewLoop(run) }, "preview").also(Thread::start))
+                        run.threads.add(Thread({ hudLoop(run) }, "hud").also(Thread::start))
+                    }
+                }
             source.start()
+            if (!run.alive) {
+                source.stop()
+                return
+            }
             val info = checkNotNull(source.info)
-            hudFlow.value = hudFlow.value.copy(camera = "${info.cameraId} ${info.facing} ${info.widthPx}x${info.heightPx} ${info.fpsRange}")
+            hudFlow.value =
+                hudFlow.value.copy(
+                    camera = "${info.cameraId} ${info.facing} ${info.widthPx}x${info.heightPx} ${info.fpsRange} ts ${info.timestampSource}",
+                )
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
             hudFlow.value = hudFlow.value.copy(error = t.toString())
-            stop()
+            shutdown(run)
+            synchronized(lifecycle) { if (current === run) current = null }
         }
     }
 
@@ -117,8 +149,10 @@ class LivePipeline(
         clip: java.io.File,
         colorSpace: dev.jtrack.core.detect.YuvColorSpace,
     ) {
-        if (running) return
-        running = true
+        synchronized(lifecycle) {
+            if (current != null || clipActive) return
+            clipActive = true
+        }
         Thread({
             try {
                 ClipRunner(appContext, { viewFlow.value = it }, { hudFlow.value = hudFlow.value.copy(camera = it) }, colorSpace).run(clip)
@@ -126,23 +160,24 @@ class LivePipeline(
                 Log.e(TAG, "clip failed", t)
                 hudFlow.value = hudFlow.value.copy(error = t.toString())
             } finally {
-                running = false
+                clipActive = false
             }
         }, "clip").start()
     }
 
     fun stop() {
-        running = false
-        detectSlot.close()
-        previewSlot.close()
-        camera?.stop()
-        camera = null
-        listOf(detectorThread, previewThread, hudThread).forEach { runCatching { it?.join(JOIN_MS) } }
-        detectorThread = null
-        previewThread = null
-        hudThread = null
-        detectSlot.reopen()
-        previewSlot.reopen()
+        val run = synchronized(lifecycle) { current.also { current = null } }
+        if (run != null) shutdown(run)
+    }
+
+    private fun shutdown(run: Run) {
+        run.alive = false
+        run.detectSlot.close()
+        run.previewSlot.close()
+        run.camera?.stop()
+        run.camera = null
+        run.threads.filter { it !== Thread.currentThread() }.forEach { runCatching { it.join(JOIN_MS) } }
+        run.threads.clear()
     }
 
     private fun resetStats() {
@@ -159,24 +194,30 @@ class LivePipeline(
     }
 
     /** Camera thread: copy the frame to whichever consumer wants it. */
-    private fun onImage(image: android.media.Image) {
+    private fun onImage(
+        run: Run,
+        image: android.media.Image,
+    ) {
         val nowNs = System.nanoTime()
-        val info = camera?.info ?: return
-        val rotation = Camera2Source.uprightRotationDeg(info.sensorOrientationDeg, displayRotationDeg, info.isFront)
+        val info = run.camera?.info ?: return
+        val rotation = uprightRotationDeg(info.sensorOrientationDeg, displayRotationDeg, info.isFront)
         synchronized(stats) {
             captured++
             if (firstTsNs < 0) firstTsNs = image.timestamp
             lastTsNs = image.timestamp
         }
         val due = synchronized(cadence) { cadence.onFrame(nowNs / NS_PER_MS, false) }
-        if (due && detectSlot.offer(image, rotation, nowNs)) synchronized(cadence) { cadence.started() }
-        previewSlot.offer(image, rotation, nowNs)
+        if (due && run.detectSlot.offer(image, rotation, nowNs)) synchronized(cadence) { cadence.started() }
+        run.previewSlot.offer(image, rotation, nowNs)
     }
 
-    private fun detectLoop(detector: OnnxDetector) {
+    private fun detectLoop(
+        run: Run,
+        detector: Detector,
+    ) {
         detector.use {
-            while (running) {
-                val frame = detectSlot.take(TAKE_TIMEOUT_MS) ?: continue
+            while (run.alive) {
+                val frame = run.detectSlot.take(TAKE_TIMEOUT_MS) ?: continue
                 try {
                     val result = detector.detect(frame)
                     val tripMs = (System.nanoTime() - frame.arrivedAtNs) / NS_PER_MS
@@ -196,18 +237,18 @@ class LivePipeline(
                     Log.e(TAG, "detection failed", t)
                     hudFlow.value = hudFlow.value.copy(error = t.toString())
                 } finally {
-                    detectSlot.release()
+                    run.detectSlot.release()
                 }
             }
         }
     }
 
-    private fun previewLoop() {
+    private fun previewLoop(run: Run) {
         val ring = arrayOfNulls<Bitmap>(RING)
         var argb = IntArray(0)
         var sequence = 0L
-        while (running) {
-            val frame = previewSlot.take(TAKE_TIMEOUT_MS) ?: continue
+        while (run.alive) {
+            val frame = run.previewSlot.take(TAKE_TIMEOUT_MS) ?: continue
             try {
                 val uw = uprightWidth(frame.yuv.widthPx, frame.yuv.heightPx, frame.rotationDeg)
                 val uh = uprightHeight(frame.yuv.widthPx, frame.yuv.heightPx, frame.rotationDeg)
@@ -223,19 +264,19 @@ class LivePipeline(
                 }
                 bmp.setPixels(argb, 0, w, 0, 0, w, h)
                 val dets = latestDetections
-                viewFlow.value = LiveView(bmp, dets?.detections.orEmpty(), uw, uh, camera?.info?.isFront ?: true, sequence)
+                viewFlow.value = LiveView(bmp, dets?.detections.orEmpty(), uw, uh, run.camera?.info?.isFront ?: true, sequence)
                 sequence++
             } finally {
-                previewSlot.release()
+                run.previewSlot.release()
             }
             // The preview needs no more than the display rate
             Thread.sleep(PREVIEW_PAUSE_MS)
         }
     }
 
-    private fun hudLoop() {
+    private fun hudLoop(run: Run) {
         var lastLogNs = System.nanoTime()
-        while (running) {
+        while (run.alive) {
             Thread.sleep(HUD_PERIOD_MS)
             val nowNs = System.nanoTime()
             val state: HudState

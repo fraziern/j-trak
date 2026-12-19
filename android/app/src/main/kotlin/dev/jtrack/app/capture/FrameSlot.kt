@@ -93,14 +93,6 @@ class FrameSlot {
         synchronized(lock) { full = false }
     }
 
-    /** Makes the slot usable again after [close] (a restart). */
-    fun reopen() {
-        synchronized(lock) {
-            closed = false
-            full = false
-        }
-    }
-
     fun close() {
         synchronized(lock) {
             closed = true

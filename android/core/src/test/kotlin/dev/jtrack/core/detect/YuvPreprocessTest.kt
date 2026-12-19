@@ -142,4 +142,36 @@ class YuvPreprocessTest {
         val bad = runCatching { yuvToLetterboxChw(frame(8, 4) { _, _ -> 0 }, 45, lb) }.exceptionOrNull()
         assertEquals(IllegalArgumentException::class.java, bad?.javaClass)
     }
+
+    @Test
+    fun aLetterboxerRebuildsItsTablesWhenTheRotationOrStridesChange() {
+        val boxer = YuvLetterboxer()
+        val lb = computeLetterbox(8, 4, 8)
+        val first = boxer.convert(marker, 0, lb).copyOf()
+        // Same frame, another rotation, through the same instance (a stale table would repeat the first result)
+        val lb90 = computeLetterbox(4, 8, 8)
+        val turned = boxer.convert(marker, 90, lb90)
+        assertEquals(7 to 2, brightest(first, 8))
+        assertEquals(2 + 3 to 7, brightest(turned, 8))
+        // A frame with wider row strides (a padded camera buffer), same pixels
+        val padded = framePadded(8, 4, 12) { x, y -> if (x == 7 && y == 0) 255 else 0 }
+        assertEquals(7 to 2, brightest(boxer.convert(padded, 0, lb), 8))
+    }
+
+    private fun framePadded(
+        w: Int,
+        h: Int,
+        stride: Int,
+        yAt: (Int, Int) -> Int,
+    ): YuvFrame {
+        val y = ByteArray(stride * h) { i -> if (i % stride >= w) 0 else yAt(i % stride, i / stride).toByte() }
+        val c = ByteArray(stride * (h / 2)) { 128.toByte() }
+        return YuvFrame(
+            w,
+            h,
+            YuvPlane(ByteBuffer.wrap(y), stride, 1),
+            YuvPlane(ByteBuffer.wrap(c), stride, 2),
+            YuvPlane(ByteBuffer.wrap(c.copyOf()), stride, 2),
+        )
+    }
 }

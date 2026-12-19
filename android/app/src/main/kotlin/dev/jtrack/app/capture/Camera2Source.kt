@@ -27,6 +27,8 @@ data class CameraInfo(
     val fpsRange: String,
     val sensorOrientationDeg: Int,
     val isFront: Boolean,
+    /** Where the frame timestamps come from: "realtime" (same clock as SystemClock.elapsedRealtimeNanos) or "unknown". */
+    val timestampSource: String,
 )
 
 /**
@@ -43,6 +45,7 @@ class Camera2Source(
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
 
+    @Volatile
     var info: CameraInfo? = null
         private set
 
@@ -117,8 +120,13 @@ class Camera2Source(
         request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps)
         checkNotNull(session).setRepeatingRequest(request.build(), null, handler)
         val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-        info = CameraInfo(id, "front", WIDTH_PX, HEIGHT_PX, "[${fps.lower} ${fps.upper}]", sensor, true)
-        Log.i(TAG, "camera $id streaming ${WIDTH_PX}x$HEIGHT_PX @ $fps, sensor orientation $sensor")
+        val source =
+            when (chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE)) {
+                CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME -> "realtime"
+                else -> "unknown"
+            }
+        info = CameraInfo(id, "front", WIDTH_PX, HEIGHT_PX, "[${fps.lower} ${fps.upper}]", sensor, true, source)
+        Log.i(TAG, "camera $id streaming ${WIDTH_PX}x$HEIGHT_PX @ $fps, sensor orientation $sensor, timestamps $source")
     }
 
     fun stop() {
@@ -158,22 +166,5 @@ class Camera2Source(
         private const val FPS_HIGH = 60
         private const val FPS_LOW = 30
         private const val RANGE_WEIGHT = 1000
-
-        /**
-         * Clockwise degrees that turn a sensor frame upright, from the sensor orientation and the display's
-         * rotation (0, 90, 180 or 270): front camera (sensor + display), back camera (sensor - display).
-         */
-        fun uprightRotationDeg(
-            sensorOrientationDeg: Int,
-            displayRotationDeg: Int,
-            isFront: Boolean,
-        ): Int =
-            if (isFront) {
-                (sensorOrientationDeg + displayRotationDeg) % FULL_TURN
-            } else {
-                (sensorOrientationDeg - displayRotationDeg + FULL_TURN) % FULL_TURN
-            }
-
-        private const val FULL_TURN = 360
     }
 }
