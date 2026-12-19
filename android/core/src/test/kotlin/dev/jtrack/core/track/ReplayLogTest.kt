@@ -2,6 +2,7 @@ package dev.jtrack.core.track
 
 import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.util.jsHypot
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
-import kotlin.math.hypot
 
 /**
  * Replays a recorded web track log through [TrackManager] and [PeakDetector], the way `tools/replayPeaks.ts` does, and
@@ -82,7 +82,7 @@ class ReplayLogTest {
         val live = liveTracks.firstOrNull { it[0].toInt() == id } ?: return
         var best: Pair<Int, Double>? = null
         for (t in mgr.tracks) {
-            val d = hypot(t.xPx - live[1], t.yPx - live[2])
+            val d = jsHypot(t.xPx - live[1], t.yPx - live[2])
             val closest = best == null || d < best.second
             if (t.id > 0 && d < 0.06 * heightPx && closest) best = Pair(t.id, d)
         }

@@ -505,7 +505,8 @@ class TrackManager(
         }
         // Pulled to a speed no ball can have: this is another ball (or a bad blob), not a correction.
         if (speedOf(t.kf.state) > opt.maxFlightSpeedPxPerS) {
-            base.meas.removeLast()
+            // removeAt, not removeLast(): JDK 21's List.removeLast is missing on Android 14 and older.
+            base.meas.removeAt(base.meas.lastIndex)
             if (newest) t.kf.restore(before) else replayFrom(t, k)
             return false
         }

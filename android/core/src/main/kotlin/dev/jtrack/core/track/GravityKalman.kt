@@ -21,7 +21,7 @@ data class KalmanState(
 )
 
 /** Mean and 2x2 covariance (symmetric: pp, pv, vv) of one axis. Immutable. */
-private data class Axis(
+internal data class Axis(
     val pos: Double,
     val vel: Double,
     val pp: Double,
@@ -31,8 +31,8 @@ private data class Axis(
 
 /** Opaque copy of a filter's state. */
 class KalmanSnapshot internal constructor(
-    internal val x: Any,
-    internal val y: Any,
+    internal val x: Axis,
+    internal val y: Axis,
 )
 
 private fun predictAxis(
@@ -147,8 +147,8 @@ class GravityKalman(
 
     /** Go back to a state taken with [snapshot]. */
     fun restore(snapshot: KalmanSnapshot) {
-        x = snapshot.x as Axis
-        y = snapshot.y as Axis
+        x = snapshot.x
+        y = snapshot.y
     }
 
     val state: KalmanState

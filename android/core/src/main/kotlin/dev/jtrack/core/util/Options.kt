@@ -10,6 +10,8 @@ fun jsNumberToString(x: Double): String =
         x == Double.POSITIVE_INFINITY -> "Infinity"
         x == Double.NEGATIVE_INFINITY -> "-Infinity"
         x == Math.rint(x) && Math.abs(x) < 1e15 -> x.toLong().toString()
+        // Double.toString switches to "1.0E-5" below 1e-3; JavaScript prints plain digits down to 1e-6.
+        Math.abs(x) >= 1e-6 && Math.abs(x) < 1e21 -> java.math.BigDecimal(x.toString()).toPlainString()
         else -> x.toString()
     }
 

@@ -289,6 +289,8 @@ private fun quote(s: String): String {
             c == '\n' -> sb.append("\\n")
             c == '\r' -> sb.append("\\r")
             c == '\t' -> sb.append("\\t")
+            c == '\b' -> sb.append("\\b")
+            c == '\u000C' -> sb.append("\\f")
             c < ' ' -> sb.append("\\u" + c.code.toString(16).padStart(4, '0'))
             else -> sb.append(c)
         }
