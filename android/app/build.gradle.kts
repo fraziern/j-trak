@@ -18,6 +18,9 @@ android {
         versionName = "0.1.0"
         // arm64 only: the ONNX Runtime library is large and the target phones are arm64 (SPEC N10)
         ndk { abiFilters += "arm64-v8a" }
+        // For the instrumented tests on an x86_64 emulator only: -PjtrakEmulatorAbi=x86_64 (docs/android.md)
+        providers.gradleProperty("jtrakEmulatorAbi").orNull?.let { ndk.abiFilters += it }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -127,4 +130,11 @@ dependencies {
     implementation(libs.androidx.window)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.junit)
+    // Compose's test library asks for an older Espresso, which fails on Android 16
+    androidTestImplementation(libs.androidx.test.espresso.core)
 }

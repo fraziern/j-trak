@@ -1,0 +1,164 @@
+package dev.jtrack.app
+
+import android.Manifest
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import dev.jtrack.app.settings.AppPrefs
+import dev.jtrack.app.settings.SettingsStore
+import dev.jtrack.core.game.Place
+import dev.jtrack.core.game.SavedBox
+import dev.jtrack.core.game.Settings
+import dev.jtrack.core.game.defaultSettings
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The whole app on a device with a front camera: the controls only show once camera frames reach the screen. */
+@RunWith(AndroidJUnit4::class)
+class MainActivityTest {
+    @get:Rule(order = 0)
+    val camera: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
+
+    @get:Rule(order = 1)
+    val compose = createEmptyComposeRule()
+
+    private val store = SettingsStore(InstrumentationRegistry.getInstrumentation().targetContext)
+    private lateinit var activity: ActivityScenario<MainActivity>
+
+    @Before
+    fun clearSetup() = save(defaultSettings)
+
+    private fun launch() {
+        activity = ActivityScenario.launch(MainActivity::class.java)
+        waitFor(hasContentDescription("Start"))
+    }
+
+    /** A round needs targets, so it starts from a setup saved earlier. */
+    private fun launchWithTargets() {
+        save(
+            defaultSettings.copy(
+                box = SavedBox(x1 = 440.0, y1 = 160.0, x2 = 840.0, y2 = 560.0, frameWidthPx = 1280.0, frameHeightPx = 720.0),
+                target = Place(xFrac = 0.5, yFrac = 0.1),
+                drillSec = 0, // untimed, so a slow emulator cannot run out of round
+            ),
+        )
+        launch()
+    }
+
+    @After
+    fun close() {
+        activity.close()
+        clearSetup()
+    }
+
+    @Test
+    fun theFirstLaunchShowsTheSetupWizardUntilSkipped() {
+        launch()
+        waitFor(hasText("Step 1 of 4"))
+        compose.onNodeWithText("Skip").performClick()
+        waitUntilGone(hasText("Step 1 of 4"))
+    }
+
+    @Test
+    fun aRoundStartsAndStops() {
+        launchWithTargets()
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasContentDescription("Stop"))
+        compose.onNodeWithContentDescription("Stop").performClick()
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
+    fun leavingTheAppEndsTheRoundAndTheCameraComesBack() {
+        launchWithTargets()
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasText("0 pts")) // the countdown is over
+        activity.moveToState(Lifecycle.State.CREATED)
+        activity.moveToState(Lifecycle.State.RESUMED)
+        waitFor(hasText("Ended early: the app left the screen"))
+        compose.onNodeWithText("Done").performClick()
+        waitFor(hasContentDescription("Start"))
+        startOnceTheCameraIsBack()
+    }
+
+    @Test
+    fun aChangedSettingIsSaved() {
+        launch()
+        openSettings()
+        compose.onNodeWithText("Tracker details").performScrollTo().performClick()
+        compose.waitUntil(TIMEOUT_MS) { runBlocking { store.load() }.hudVisible }
+    }
+
+    @Test
+    fun everyControlIsBigEnoughToTouch() {
+        launch()
+        assertTouchSizes() // the rail and the wizard
+        openSettings()
+        assertTouchSizes()
+    }
+
+    /** Until the reopened camera delivers a frame, Start only says "Waiting for the camera": then it is pressed again. */
+    private fun startOnceTheCameraIsBack() {
+        repeat(START_TRIES) {
+            compose.onNodeWithContentDescription("Start").performClick()
+            try {
+                compose.waitUntil(START_WAIT_MS) { isShown(hasContentDescription("Stop")) }
+                return
+            } catch (_: ComposeTimeoutException) {
+                // not yet
+            }
+        }
+        throw AssertionError("the camera did not come back")
+    }
+
+    private fun openSettings() {
+        compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
+        waitFor(hasText("Tracker details"))
+    }
+
+    private fun assertTouchSizes() {
+        val controls = compose.onAllNodes(hasClickAction())
+        val count = controls.fetchSemanticsNodes().size
+        check(count > 0) { "no controls on the screen" }
+        for (i in 0 until count) controls[i].assertWidthIsAtLeast(TOUCH_MIN).assertHeightIsAtLeast(TOUCH_MIN)
+    }
+
+    private fun isShown(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(TIMEOUT_MS) { isShown(matcher) }
+
+    private fun waitUntilGone(matcher: SemanticsMatcher) = compose.waitUntil(TIMEOUT_MS) { !isShown(matcher) }
+
+    private fun save(settings: Settings) =
+        runBlocking {
+            store.save(settings)
+            store.savePrefs(AppPrefs())
+        }
+
+    private companion object {
+        /** Loading the model and opening the camera take a while on a CI emulator. */
+        const val TIMEOUT_MS = 60_000L
+        const val START_WAIT_MS = 5_000L
+        const val START_TRIES = 12
+        val TOUCH_MIN = 48.dp
+    }
+}

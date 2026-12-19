@@ -31,8 +31,10 @@ const val MAX_RECORDS = 1000
 /** The longest pattern name kept. */
 const val MAX_PATTERN_LENGTH = 24
 
-// Approximates JS `\s` and `trim()`: Java and Kotlin differ on a few exotic characters (U+0085, U+FEFF, U+001C-1F).
-private val spaceRuns = Regex("""(?U)\s+""")
+// The characters of JS `\s`, spelled out: plain `\s` means different sets on the JVM and on Android, and
+// Android rejects the `(?U)` flag when the pattern is compiled. `trim()` still differs from JS on a few
+// exotic ones (U+0085, U+FEFF, U+001C-1F).
+internal val spaceRuns = Regex("""[\t-\r\p{Z}\uFEFF]+""")
 
 /**
  * The player's name for what was juggled, such as "552" or "Mills Mess": trimmed, runs of spaces made one, cut to

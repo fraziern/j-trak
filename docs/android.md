@@ -17,6 +17,7 @@ Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../a
 ./gradlew :core:detekt          # static analysis on core (no unsafe casts, no !!)
 ./gradlew ktlintCheck           # style, both modules (ktlintFormat fixes)
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:connectedDebugAndroidTest -PjtrakEmulatorAbi=x86_64 # instrumented tests on an emulator (below)
 ```
 
 `assembleDebug` first copies `public/models/ball-320|416.*` and `public/sounds/*.wav` into the build (task `copyWebAssets`); they are never duplicated in git.
@@ -39,6 +40,16 @@ Debug builds use the Android debug key that Gradle creates; nothing to set up. R
 - `./gradlew check` also runs detekt with type resolution (`detektMain`, `detektTest`), which is what enforces no `!!` in `core`. The plain `detekt` task skips those rules.
 - `assembleDebug` runs `checkNoNetworkDebug`, which fails the build if a library adds a network permission or ONNX Runtime's telemetry provider (ONNX Runtime 1.32 adds both; our manifest removes them). To see for yourself (SPEC A-D7): `aapt2 dump permissions app/build/outputs/apk/debug/app-debug.apk` (from the SDK's build-tools) lists `CAMERA` and `VIBRATE` and no `INTERNET` (and a `DYNAMIC_RECEIVER_NOT_EXPORTED` permission that AndroidX adds).
 - The build fails with a message if `public/models/ball-416.onnx` is missing.
+
+## Instrumented tests
+
+The tests in `android/app/src/androidTest/` run on a device or emulator and cover what JVM tests cannot: both packaged models running in the native ONNX Runtime library, `core`'s regular expressions on Android's own regex engine, settings saved and loaded with DataStore, and the real app with a camera (the setup wizard, starting and stopping a round, leaving the app during a round, saving a setting, every control at least 48 dp).
+
+- **On an emulator:** start one with a front camera (`-camera-front emulated`; API 36 is what CI uses), then run the command above. The app ships `arm64-v8a` only, so `-PjtrakEmulatorAbi=x86_64` adds the native library an x86_64 emulator needs; never use it for a build you distribute.
+- **On a phone:** leave the property out, and keep the phone awake and unlocked. **The run resets the saved setup and uninstalls the app at the end**, which deletes its settings and round logs on that phone; pull any logs you want to keep first.
+- **In CI:** `.github/workflows/android-instrumented.yml` runs them on GitHub Actions for pull requests and for pushes to `main` and `experiment/mobile-app` that touch `android/`, the ball models or the sounds. A failed run keeps its reports and logcat as the artifact `android-test-reports`.
+
+They do not cover folding (it needs the Fold), tracking accuracy or the 60 fps budget: the emulator's camera shows a generated picture at 30 fps.
 
 ## What the app does today (N6)
 

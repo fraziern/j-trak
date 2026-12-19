@@ -79,11 +79,9 @@ private fun syncBalls(text: String): Int? {
     return ballsOf(throws, 2 * pairs.size)
 }
 
-private val whitespace = Regex("""(?U)\s+""")
-
 /** How many balls the siteswap takes, or null when the text is not a valid one. */
 fun siteswapBalls(text: String): Int? {
-    val s = text.replace(whitespace, "").lowercase()
+    val s = text.replace(spaceRuns, "").lowercase()
     if (s.isEmpty()) return null
     return if (s.startsWith("(")) syncBalls(s) else asyncBalls(s)
 }
