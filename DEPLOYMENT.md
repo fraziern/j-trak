@@ -1,4 +1,4 @@
-# Deploying JTrack
+# Deploying J-Trak
 
 The app is a **static site**: a Vite build of HTML, JS and CSS plus the ONNX model files. There is no server-side code, and no video or frames are ever uploaded. Any static host that serves HTTPS works, such as GitHub Pages, Netlify, Cloudflare Pages, or nginx.
 
@@ -48,7 +48,7 @@ Rounds are kept in the visitor's own browser (IndexedDB, database `juggle-target
 
 ### Base path
 
-The build assumes the site is served from `/`. To serve from a subpath (e.g. `https://user.github.io/jtrack/`), build with `npm run build -- --base=/jtrack/` (keeps the type-check). Code must build asset URLs, including the models, from `import.meta.env.BASE_URL`, not `/`.
+The build assumes the site is served from `/`. To serve from a subpath (e.g. `https://user.github.io/j-trak/`), build with `npm run build -- --base=/j-trak/` (keeps the type-check). Code must build asset URLs, including the models, from `import.meta.env.BASE_URL`, not `/`.
 
 ### Offline use (service worker, SPEC 5.7)
 

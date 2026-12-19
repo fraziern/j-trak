@@ -1,5 +1,5 @@
 {
-  "name": "jtrack",
+  "name": "j-trak",
   "private": true,
   "version": "0.0.0",
   "description": "Browser app that tracks LED juggling balls and scores throw peaks against virtual targets.",
