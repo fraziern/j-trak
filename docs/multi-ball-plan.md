@@ -26,7 +26,7 @@ Work goes into SPEC.md as **M7 (steps 7.0–7.6)**; D7/D8 updated, D-entry added
 
 Goal: the user can label unlit/plain balls in more than 3 colors right away. The app's detector and tracker are untouched in this step.
 
-- **One shared class list**: new `src/labeler/ballClasses.json`:
+- **One shared class list**: new `src/detect/ballClasses.json`:
   `["red","green","blue","unknown","purple","white","lightblue"]` (the user's balls, 2026-12-07).
   New colors go **after** `unknown`, so existing label files and keys 1–4 keep their meaning; keys 5–7 are purple, white, light blue. More colors can be appended later (up to key 9).
 - Watch-outs for later steps:
@@ -69,7 +69,7 @@ Goal: the user can label unlit/plain balls in more than 3 colors right away. The
 
 - **Done (found in 7.2):** a straight-up throw is slow around its apex, and one missed detection there made `TrackManager` treat the track as held (dormant), so fountain and sync apexes were lost with dropped detections. A track that was rising fast a moment ago is at an apex, not at rest; see SPEC 7.3 for the numbers and the live regression.
 - **Crossing patterns:** the real test clip `M1_plain_4b_552_02` is the siteswap 552 (a 4-ball drill for 5 balls), the training clips are fountains. `test/synth/siteswap.ts` now makes such patterns. Remaining weak spot: a ball is sometimes lost and re-born under a new ID (5 5 5 5 0 most).
-- **Done:** the class list is `src/labeler/ballClasses.json` (via `src/detect/ballClasses.ts`), not each model's `names`; `identityClasses` = all but `unknown`; `isBallClass`, the `idStability` and `detectionEval` label maps and the box colors follow it. On `_05` it lifted peak recall from 72-74% to 81-89% (the purple ball was thrown away before tracking). See SPEC 7.3.
+- **Done:** the class list is `src/detect/ballClasses.json` (via `src/detect/ballClasses.ts`), not each model's `names`; `identityClasses` = all but `unknown`; `isBallClass`, the `idStability` and `detectionEval` label maps and the box colors follow it. On `_05` it lifted peak recall from 72-74% to 81-89% (the purple ball was thrown away before tracking). See SPEC 7.3.
 - Several parked IDs per class: **not done**, not needed with distinct colors (SPEC 7.3 says why).
 - Motion-only identity hardening: waits for a real clip (SPEC 7.3).
 - Color search stays LED-only: disable `roiRequests` for tracks whose class is unlit/`unknown`.

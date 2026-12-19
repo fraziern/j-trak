@@ -88,7 +88,7 @@ def test_fixtures_folders(tmp_path) -> None:
 
 
 def test_color_classes_keep_the_original_four_first() -> None:
-    # Existing labels and the four-class models mean these ids (src/labeler/ballClasses.json).
+    # Existing labels and the four-class models mean these ids (src/detect/ballClasses.json).
     assert COLOR_CLASSES[:4] == ["red", "green", "blue", "unknown"]
     assert len(set(COLOR_CLASSES)) == len(COLOR_CLASSES)
 

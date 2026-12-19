@@ -10,7 +10,7 @@
  * number. Balls get their numbers as they first appear. Same coordinates and simplifications as
  * `cascade.ts` (unmirrored pixels, y down, a held ball sits at its hand's point).
  */
-import ballClasses from '../../src/labeler/ballClasses.json';
+import ballClasses from '../../src/detect/ballClasses.json';
 import type { BallColor, BallState, Peak, SynthFrame } from './cascade';
 
 export interface SiteswapOptions {

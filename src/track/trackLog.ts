@@ -15,10 +15,10 @@
  *    `b` records hold everything, so a replay has to apply it (`applyZone`).
  * It keeps the most recent `maxRecords`, dropping the oldest in blocks.
  */
-import { detectionsInZone, inZone } from '../game/trackingZone';
-import type { PatternBox } from '../game/patternBox';
+import type { Box } from '../detect/types';
 import type { Peak } from './peakDetector';
 import type { Track, TrackEvent, TrackStatus } from './trackManager';
+import { detectionsInZone, inZone } from './zoneFilter';
 
 export type LogRecord =
   | { k: 'f'; t: number; tracks: LogTrack[] }
@@ -97,8 +97,8 @@ const roundSec = (tSec: number): number => round(tSec, 3);
 const roundTenth = (px: number): number => round(px, 1);
 
 /** A box as a log keeps it, `[x1, y1, x2, y2]` in whole pixels, and back. */
-const boxToLog = (b: PatternBox): number[] => [b.x1, b.y1, b.x2, b.y2].map((v) => round(v));
-const boxFromLog = ([x1 = 0, y1 = 0, x2 = 0, y2 = 0]: readonly number[]): PatternBox => ({
+const boxToLog = (b: Box): number[] => [b.x1, b.y1, b.x2, b.y2].map((v) => round(v));
+const boxFromLog = ([x1 = 0, y1 = 0, x2 = 0, y2 = 0]: readonly number[]): Box => ({
   x1,
   y1,
   x2,
@@ -246,7 +246,7 @@ export class TrackLog {
   }
 
   /** The tracking zone in force; recorded only when it changes. */
-  zone(tSec: number, zone: PatternBox | null): void {
+  zone(tSec: number, zone: Box | null): void {
     const value = zone === null ? null : boxToLog(zone);
     const key = JSON.stringify(value);
     if (key === this.lastZone) return;
@@ -290,7 +290,7 @@ interface ZonedRecord {
  * outside it read as not found. Same length and order as the input.
  */
 export function applyZone<T extends { k: string }>(records: readonly T[]): T[] {
-  let zone: PatternBox | null = null;
+  let zone: Box | null = null;
   return records.map((record) => {
     const r = record as T & ZonedRecord;
     if (r.k === 'z') {

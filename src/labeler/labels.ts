@@ -3,7 +3,7 @@
  * One JSON file per clip, in fixtures-private/labels/ (never committed, SPEC D12).
  */
 
-import ballClasses from './ballClasses.json';
+import ballClasses from '../detect/ballClasses.json';
 
 /**
  * Ball identity. build_dataset.py trains these as the model's classes, in this order (SPEC

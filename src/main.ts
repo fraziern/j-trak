@@ -40,7 +40,7 @@ import { settingsVersion, type Settings, type SourceKind } from './game/settings
 import { loadSettings, saveSettings } from './ui/settingsStore';
 import { PatternBoxInput } from './ui/patternBoxInput';
 import { drawPatternBox, drawTrackingZone } from './ui/patternBoxOverlay';
-import { activeZone, detectionsInZone, inZone, parseZoneParam } from './game/trackingZone';
+import { activeZone, parseZoneParam } from './game/trackingZone';
 import {
   TargetEditor,
   maxRadiusFrac,
@@ -117,6 +117,7 @@ import {
   trackerOptionsForFrame,
   type TrackManagerOptions,
 } from './track/trackManager';
+import { detectionsInZone, inZone } from './track/zoneFilter';
 import appVersion from 'virtual:git-version';
 import { Hud } from './ui/hud';
 import { Ema } from './util/ema';

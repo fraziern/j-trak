@@ -1,10 +1,10 @@
 /**
  * The class ids of the fine-tuned ball models (SPEC 4.3, 7.3): the labeler's class list
- * (`src/labeler/ballClasses.json`, append-only), in the order `training/build_dataset.py` trains
+ * (`src/detect/ballClasses.json`, append-only), in the order `training/build_dataset.py` trains
  * them. A model with fewer classes (the shipped ones have red, green, blue, unknown) never
  * outputs the higher ids, so one list serves every model. Pure.
  */
-import ballClasses from '../labeler/ballClasses.json';
+import ballClasses from './ballClasses.json';
 
 /** Class name per id: red, green, blue, unknown, then purple, white, lightblue, ... */
 export const ballColorNames: readonly string[] = ballClasses;

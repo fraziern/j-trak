@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import ballClasses from '../labeler/ballClasses.json';
+import ballClasses from './ballClasses.json';
 import { ballColorNames, identityClassIds, unknownBallName } from './ballClasses';
 
 describe('ball classes', () => {
