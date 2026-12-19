@@ -32,8 +32,6 @@ android {
     buildFeatures {
         compose = true
     }
-
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/webAssets"))
 }
 
 kotlin {
@@ -56,14 +54,14 @@ val copyWebAssets by tasks.registering(Copy::class) {
         into("sounds")
     }
     into(layout.buildDirectory.dir("generated/webAssets"))
+    doFirst {
+        val model = publicDir.file("models/ball-416.onnx").asFile
+        check(model.exists()) { "Missing $model: the web app's models are the single copy (SPEC A-D6)" }
+    }
 }
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
-    dependsOn(copyWebAssets)
-}
-tasks.matching { it.name.startsWith("lintVital") || it.name.startsWith("lintAnalyze") }.configureEach {
-    dependsOn(copyWebAssets)
-}
+// Every task that reads the assets (merge, lint) now depends on the copy through the source directory.
+android.sourceSets["main"].assets.srcDir(files(layout.buildDirectory.dir("generated/webAssets")).builtBy(copyWebAssets))
 
 dependencies {
     implementation(project(":core"))

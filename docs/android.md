@@ -23,6 +23,20 @@ Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../a
 
 USB debugging on, then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 
+## Dev server on the phone
+
+To open the web app's dev pages (for example `/fpstest.html`) in the phone's Chrome, run `npx vite --host 127.0.0.1` on the PC, then `adb reverse tcp:5173 tcp:5173`, and open `http://localhost:5173/...` on the phone (see [development.md](development.md)).
+
+## Signing
+
+Debug builds use the Android debug key that Gradle creates; nothing to set up. Release signing (a keystore that never goes in the repo) comes in N10.
+
+## Checks
+
+- `./gradlew check` also runs detekt with type resolution (`detektMain`, `detektTest`), which is what enforces no `!!` in `core`. The plain `detekt` task skips those rules.
+- To confirm the app has no network permission (SPEC A-D7): `aapt2 dump permissions app/build/outputs/apk/debug/app-debug.apk` (from the SDK's build-tools) lists only `CAMERA`.
+- The build fails with a message if `public/models/ball-416.onnx` is missing.
+
 ## Notes
 
 - The application ID (`dev.jtrack.app`) and name are placeholders (SPEC section 10).
