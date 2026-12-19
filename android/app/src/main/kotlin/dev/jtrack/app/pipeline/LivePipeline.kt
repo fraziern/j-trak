@@ -63,7 +63,7 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
-    private val game = LiveGame()
+    val game = LiveGame()
 
     /** Everything one start..stop of the camera owns, so a late stop or restart can never touch another run's state. */
     private class Run {
@@ -158,7 +158,13 @@ class LivePipeline(
         }
         Thread({
             try {
-                ClipRunner(appContext, { viewFlow.value = it }, { hudFlow.value = hudFlow.value.copy(camera = it) }, colorSpace).run(clip)
+                ClipRunner(
+                    appContext,
+                    { viewFlow.value = it },
+                    { hudFlow.value = hudFlow.value.copy(camera = it) },
+                    game,
+                    colorSpace,
+                ).run(clip)
             } catch (t: Throwable) {
                 Log.e(TAG, "clip failed", t)
                 hudFlow.value = hudFlow.value.copy(error = t.toString())

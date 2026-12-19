@@ -2,14 +2,21 @@ package dev.jtrack.app.pipeline
 
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.ActiveFeedback
+import dev.jtrack.core.game.ApexMark
+import dev.jtrack.core.game.ApexMarks
+import dev.jtrack.core.game.DEFAULT_FADE_SEC
+import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
+import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.PatternBox
+import dev.jtrack.core.game.PatternBoxEditor
 import dev.jtrack.core.game.RoundScorer
 import dev.jtrack.core.game.ScoringSetup
 import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.TargetEditor
 import dev.jtrack.core.game.TargetPair
-import dev.jtrack.core.game.defaultTarget
-import dev.jtrack.core.game.targetCircles
+import dev.jtrack.core.game.autoBox
+import dev.jtrack.core.game.suggestSetup
 import dev.jtrack.core.track.TrackLogMeta
 import dev.jtrack.core.track.TrackStatus
 import dev.jtrack.core.track.TrackingPipeline
@@ -24,39 +31,50 @@ class TrackDot(
     val sizePx: Double,
 )
 
+/** What a touch on the picture edits. */
+enum class EditMode { OFF, BOX, TARGETS }
+
 /** What the live screen draws of the game. */
 class GameView(
     val tSec: Double,
     val tracks: List<TrackDot>,
+    /** The box as drawn (a box being drawn included), or null. */
     val box: PatternBox?,
     val targets: TargetPair?,
     val summary: StatsSummary,
     val feedback: List<ActiveFeedback>,
+    val practice: Boolean,
+    val marks: List<FadingMark>,
+    val editMode: EditMode,
+    val message: String?,
 )
 
 /**
- * The tracker, peak detector and scorer of the live screen. Slice 1: every peak is scored against a default pattern
- * box and targets (no round yet, no editing). Not thread-safe by itself; every call takes [lock], so the camera thread
- * (frames) and the detector thread (measurements) can both use it.
+ * The tracker, peak detector, scorer and setup of the live screen. In practice every peak leaves a fading mark and
+ * nothing is scored; otherwise peaks are scored against the targets (none, and so nothing scored, until Suggest
+ * targets or a drag makes them). Not thread-safe by itself; every call takes [lock], so the camera thread (frames),
+ * the detector thread (measurements) and the UI thread (touch) can share it.
  */
 class LiveGame(
     expectedBalls: Int = DEFAULT_BALLS,
 ) {
     private val lock = Any()
     private val tracking = TrackingPipeline(expectedBalls) { null }
-    private val scorer =
-        RoundScorer(tracking.log).also {
-            it.begin(false)
-        }
+    private val scorer = RoundScorer(tracking.log).also { it.begin(false) }
     private val feedback = FeedbackLog()
+    private val boxEditor = PatternBoxEditor()
+    private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) })
+    private val marks = ApexMarks()
     private var firstTsNs = Long.MIN_VALUE
     private var frameSec = 0.0
     private var frameWidthPx = 0.0
     private var frameHeightPx = 0.0
-    private var box: PatternBox? = null
-    private var targets: TargetPair? = null
+    private var practice = false
+    private var editMode = EditMode.OFF
+    private var message: String? = null
+    private var messageUntilSec = 0.0
 
-    /** A new run of the camera: forgets the tracks, the throws and the clock. */
+    /** A new run of the camera: forgets the tracks, the throws and the clock (the setup stays). */
     fun reset() {
         synchronized(lock) {
             tracking.reset()
@@ -64,16 +82,15 @@ class LiveGame(
             scorer.resetPeakCounts()
             scorer.begin(false)
             feedback.clear()
+            marks.clear()
             firstTsNs = Long.MIN_VALUE
-            frameWidthPx = 0.0
-            frameHeightPx = 0.0
         }
     }
 
     /** Seconds since the first frame, from the camera's sensor timestamp. */
-    fun timeOf(sensorTimestampNs: Long): Double = (sensorTimestampNs - firstTsNs) / NS_PER_SEC
+    private fun timeOf(sensorTimestampNs: Long): Double = (sensorTimestampNs - firstTsNs) / NS_PER_SEC
 
-    /** A new frame (camera thread): moves the tracks to it and scores the peaks found. */
+    /** A new frame (camera thread): moves the tracks to it and scores (or marks) the peaks found. */
     fun onFrame(
         sensorTimestampNs: Long,
         uprightWidthPx: Int,
@@ -84,28 +101,26 @@ class LiveGame(
             if (uprightWidthPx.toDouble() != frameWidthPx || uprightHeightPx.toDouble() != frameHeightPx) {
                 frameWidthPx = uprightWidthPx.toDouble()
                 frameHeightPx = uprightHeightPx.toDouble()
-                resetBox()
+                boxEditor.setFrame(frameWidthPx, frameHeightPx)
+                targetEditor.setFrame(frameWidthPx, frameHeightPx)
             }
             val t = timeOf(sensorTimestampNs)
             frameSec = t
             scorer.frame(t, false)
-            val peaks = tracking.frame(t, frameHeightPx)
-            val setupTargets = targets
-            for (peak in peaks) {
-                if (setupTargets == null) {
-                    scorer.skip(peak)
-                    continue
-                }
-                val setup =
-                    ScoringSetup(
-                        targets = setupTargets,
-                        tracks = tracking.tracker.tracks,
-                        gravityPxPerS2 = tracking.tracker.gravityPxPerS2,
-                    )
-                val scored = scorer.score(peak, setup) ?: continue
-                feedback.add(scored.result, onTempo = false)
-            }
+            for (peak in tracking.frame(t, frameHeightPx)) onPeak(peak)
         }
+    }
+
+    private fun onPeak(peak: dev.jtrack.core.track.Peak) {
+        val targets = targetEditor.circles
+        if (practice || targets == null) {
+            scorer.skip(peak)
+            if (practice) marks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec))
+            return
+        }
+        val setup = ScoringSetup(targets, tracks = tracking.tracker.tracks, gravityPxPerS2 = tracking.tracker.gravityPxPerS2)
+        val scored = scorer.score(peak, setup) ?: return
+        feedback.add(scored.result, onTempo = false)
     }
 
     /** The detector's balls for the frame with this timestamp, which may be a few frames old (detector thread). */
@@ -119,18 +134,120 @@ class LiveGame(
         }
     }
 
+    // ---- setup (UI thread)
+
+    fun setPractice(on: Boolean) {
+        synchronized(lock) {
+            practice = on
+            if (on) {
+                feedback.clear()
+                say(if (on) "Throw a few, then Suggest targets" else null)
+            } else {
+                marks.clear()
+                say(null)
+            }
+        }
+    }
+
+    fun setEditMode(mode: EditMode) {
+        synchronized(lock) {
+            cancelDrags()
+            editMode = mode
+        }
+    }
+
+    /** Places the box and target from the practice throws (the web's Suggest targets). */
+    fun suggestTargets() {
+        synchronized(lock) {
+            val m = marks.positions()
+            val box = boxEditor.box ?: autoBox(m, boxEditor.frameSize)
+            val setup = if (box == null) null else suggestSetup(box, m)
+            if (setup == null) {
+                say("Need $MIN_MARKS_FOR_SUGGESTION+ practice throws (${m.size} so far)")
+                return
+            }
+            if (boxEditor.box == null || setup.boxMoved) boxEditor.setBox(setup.box)
+            targetEditor.setTarget(setup.target)
+            say("Targets set from ${m.size} throws" + if (setup.boxMoved) ", box centered on them" else "")
+        }
+    }
+
+    /** Puts the target back at its default place in the box. */
+    fun resetTargets() {
+        synchronized(lock) { targetEditor.reset() }
+    }
+
+    fun clearBox() {
+        synchronized(lock) {
+            boxEditor.clear()
+            say("Box removed")
+        }
+    }
+
+    fun pointerDown(
+        xPx: Double,
+        yPx: Double,
+        tolPx: Double,
+    ) {
+        synchronized(lock) {
+            when (editMode) {
+                EditMode.BOX -> boxEditor.pointerDown(xPx, yPx, tolPx)
+                EditMode.TARGETS -> targetEditor.pointerDown(xPx, yPx, tolPx)
+                EditMode.OFF -> Unit
+            }
+        }
+    }
+
+    fun pointerMove(
+        xPx: Double,
+        yPx: Double,
+    ) {
+        synchronized(lock) {
+            when (editMode) {
+                EditMode.BOX -> boxEditor.pointerMove(xPx, yPx)
+                EditMode.TARGETS -> targetEditor.pointerMove(xPx, yPx)
+                EditMode.OFF -> Unit
+            }
+        }
+    }
+
+    fun pointerUp() {
+        synchronized(lock) {
+            when (editMode) {
+                EditMode.BOX -> boxEditor.pointerUp()
+                EditMode.TARGETS -> targetEditor.pointerUp()
+                EditMode.OFF -> false
+            }
+        }
+    }
+
+    fun pointerCancel() {
+        synchronized(lock) { cancelDrags() }
+    }
+
+    private fun cancelDrags() {
+        boxEditor.cancel()
+        targetEditor.cancel()
+    }
+
+    private fun say(text: String?) {
+        message = text
+        messageUntilSec = frameSec + MESSAGE_SEC
+    }
+
     fun snapshot(): GameView =
         synchronized(lock) {
             GameView(
                 tSec = frameSec,
-                tracks =
-                    tracking.tracker.tracks.map {
-                        TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx)
-                    },
-                box = box,
-                targets = targets,
+                tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
+                box = boxEditor.displayBox,
+                targets = targetEditor.circles,
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
+                practice = practice,
+                marks = if (practice) marks.active(frameSec, DEFAULT_FADE_SEC) else emptyList(),
+                editMode = editMode,
+                message = if (frameSec < messageUntilSec) message else null,
             )
         }
 
@@ -144,19 +261,9 @@ class LiveGame(
             "peaks hit ${c.hit} miss ${c.miss} low ${c.low} off ${c.off}"
         }
 
-    private fun resetBox() {
-        val w = frameWidthPx
-        val h = frameHeightPx
-        val b = PatternBox(w * BOX_X_FRAC, h * BOX_TOP_FRAC, w * (1 - BOX_X_FRAC), h * BOX_BOTTOM_FRAC)
-        box = b
-        targets = targetCircles(b, defaultTarget(b))
-    }
-
     private companion object {
         const val DEFAULT_BALLS = 3
         const val NS_PER_SEC = 1e9
-        const val BOX_X_FRAC = 0.2
-        const val BOX_TOP_FRAC = 0.1
-        const val BOX_BOTTOM_FRAC = 0.8
+        const val MESSAGE_SEC = 4.0
     }
 }

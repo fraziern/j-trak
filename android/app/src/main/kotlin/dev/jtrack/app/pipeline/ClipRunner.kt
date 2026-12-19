@@ -21,10 +21,11 @@ class ClipRunner(
     private val context: Context,
     private val publish: (LiveView) -> Unit,
     private val status: (String) -> Unit,
+    private val game: LiveGame,
     private val colorSpace: YuvColorSpace = YuvColorSpace.BT601_FULL,
 ) {
     fun run(clip: File): File {
-        val game = LiveGame()
+        game.reset()
         val slot = FrameSlot()
         var info = VideoInfo(0, 0, 0)
         var frames = 0
