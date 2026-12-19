@@ -889,12 +889,14 @@ const drillBeepFromSec = 3;
 const roundTimer = new RoundTimer(byId('timer', HTMLElement));
 const roundDashboard = new RoundDashboard({
   onAgain: () => {
+    historyDialog.hide(); // open if the round ended behind it
     cancelRound();
     startScoring();
   },
   onClose: () => {
     cancelRound();
     resetStats();
+    if (historyDialog.isOpen) historyDialog.focus(); // the round ended behind it
   },
   onClosePast: () => {
     historyDialog.focus();
@@ -976,6 +978,7 @@ function showRoundSummary(): void {
 /** Opens a saved round's dashboard again (SPEC 8.3). */
 async function openPastRound(record: RoundRecord): Promise<void> {
   const detail = await roundHistory.getDetail(record);
+  if (round.phase === 'over') return; // a round ended meanwhile: its dashboard is up
   if (detail === null) {
     toast.show('This round’s dashboard was not kept');
     return;

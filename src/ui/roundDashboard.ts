@@ -47,9 +47,10 @@ export class RoundDashboard {
     return !this.card.hidden;
   }
 
+  /** Shows the round that just ended, also in place of a past round that is open. */
   show(data: DashboardData): void {
-    this.card.hidden = false; // first: the charts are drawn at their size on screen
-    this.view.show(data);
+    this.resetHeader();
+    this.draw(data);
   }
 
   /** Puts the keyboard in the card. */
@@ -61,7 +62,7 @@ export class RoundDashboard {
   showPast(record: RoundRecord, detail: RoundDetail, earlier: readonly RoundRecord[]): boolean {
     const { durationSec, plannedSec } = record;
     try {
-      this.show({ ...detail, durationSec, plannedSec, history: earlier });
+      this.draw({ ...detail, durationSec, plannedSec, history: earlier });
     } catch {
       this.hide(); // leaves nothing half open
       return false;
@@ -81,6 +82,19 @@ export class RoundDashboard {
   hide(): void {
     this.card.hidden = true;
     this.view.clear();
+    this.resetHeader();
+  }
+
+  private draw(data: DashboardData): void {
+    this.card.hidden = false; // first: the charts are drawn at their size on screen
+    this.view.show(data);
+  }
+
+  /** The title and buttons of a round that just ended. */
+  private resetHeader(): void {
+    this.viewingPast = false;
+    this.title.textContent = 'Round complete';
+    this.againButton.hidden = false;
   }
 
   private close(): void {
@@ -88,11 +102,7 @@ export class RoundDashboard {
       this.options.onClose();
       return;
     }
-    // The round just played, if any, is not touched.
-    this.viewingPast = false;
-    this.title.textContent = 'Round complete';
-    this.againButton.hidden = false;
-    this.hide();
+    this.hide(); // a round being played, if any, is not touched
     this.options.onClosePast();
   }
 

@@ -67,6 +67,10 @@ export class HistoryDialog {
     this.closeButton.focus();
   }
 
+  hide(): void {
+    this.dialog.hidden = true;
+  }
+
   /** Dev only (`?demohistory`): shows these rounds, with nothing to open, edit or delete. */
   showDemo(records: readonly RoundRecord[]): void {
     this.dialog.hidden = false;
@@ -81,7 +85,7 @@ export class HistoryDialog {
   }
 
   private close(): void {
-    this.dialog.hidden = true;
+    this.hide();
     this.openButton.focus();
   }
 
