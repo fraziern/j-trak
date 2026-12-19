@@ -18,7 +18,7 @@ import {
   timeGradient,
   viewBoxOf,
 } from './chartMath';
-import { el, svgEl } from './dom';
+import { el, svgEl } from '../dom';
 
 /** What the picture shows: a dot for each peak, or the arc of each throw. */
 export type ScatterView = 'peaks' | 'trails';

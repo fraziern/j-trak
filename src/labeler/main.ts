@@ -46,12 +46,7 @@ import { ballColor } from './ballColors';
 import { formatTimeSec } from '../ui/format';
 import { computeLetterbox } from '../detect/letterbox';
 import { WorkerDetector } from '../detect/workerDetector';
-
-function byId<T extends HTMLElement>(id: string, type: new () => T): T {
-  const el = document.getElementById(id);
-  if (!(el instanceof type)) throw new Error(`Missing #${id}`);
-  return el;
-}
+import { byId } from '../ui/dom';
 
 const el = {
   clipSelect: byId('clip-select', HTMLSelectElement),

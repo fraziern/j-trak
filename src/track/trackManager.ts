@@ -17,11 +17,17 @@
  */
 import { identityClassIds } from '../detect/ballClasses';
 import type { Detection } from '../detect/types';
+import { requireNumber, requireNumbers, withDefaults } from '../util/options';
 import { assign } from './hungarian';
 import { ColorLearner, hueDistanceDeg } from './color';
 import type { RoiRegion } from './roiSearch';
 import type { ColorSample } from '../detect/types';
-import { GravityKalman, type GravityKalmanOptions, type KalmanSnapshot } from './gravityKalman';
+import {
+  GravityKalman,
+  type GravityKalmanOptions,
+  type KalmanSnapshot,
+  type KalmanState,
+} from './gravityKalman';
 import {
   fitGravity,
   GravityEstimator,
@@ -198,6 +204,82 @@ export interface TrackManagerOptions {
   gravityEstimate?: GravityEstimatorOptions;
 }
 
+/** Every option with its value filled in, but for those with no value to fall back on. */
+type TrackerSettings = Required<Omit<TrackManagerOptions, 'expectedBalls' | 'onEvent' | 'firstId'>>;
+
+/** The defaults, for a 720 px high frame; `trackerOptionsForFrame` scales the pixel ones. */
+const defaultOptions: Omit<TrackerSettings, 'maxReachPx' | 'blobResetRadiusPx'> = {
+  gatePx: 60,
+  dormantGatePx: 80,
+  maxMissedRounds: 10,
+  minBirthScore: 0.5,
+  confirmHits: 3,
+  tentativeReachPxPerS: 0,
+  fullBirthBoost: 0,
+  heldSpeedPxPerS: 150,
+  dormantTimeoutSec: 5,
+  maxCoastSec: 0.5,
+  coastTrailSec: 0.2,
+  blobReachSizes: 2.5,
+  colorFreeHueDeg: 25,
+  colorAssociation: true,
+  colorRejectHueDeg: 70,
+  maxSpeedPxPerS: 2200,
+  maxFlightSpeedPxPerS: 3300,
+  maxYPx: Number.POSITIVE_INFINITY,
+  reachSpeedPxPerS: 900,
+  restartVelocitySigmaPxPerS: 400,
+  identityClasses: [],
+  classGate: false,
+  classVetoScore: 0.5,
+  classMismatchCostPx: Number.POSITIVE_INFINITY,
+  parkSec: 5,
+  holdRadiusPx: 5,
+  resetRadiusPx: 12,
+  restartSigmas: 3,
+  trailBreakPx: 100,
+  holdWindowSec: 0.15,
+  trailSec: 1,
+  roiSigmaPx: 3,
+  filter: {},
+  learnGravity: false,
+  gravityFit: {},
+  gravityWindowSec: 0.35,
+  gravityEverySec: 0.1,
+  gravityEstimate: {},
+};
+
+/** The defaults with `opts` on top, checked. */
+function resolveOptions(opts: TrackManagerOptions): TrackerSettings {
+  const base = withDefaults(defaultOptions, opts);
+  const all: TrackerSettings = {
+    ...base,
+    // These two follow another option unless they are set.
+    maxReachPx: opts.maxReachPx ?? 6 * base.dormantGatePx,
+    blobResetRadiusPx: opts.blobResetRadiusPx ?? base.resetRadiusPx,
+  };
+  if (!Number.isInteger(all.maxMissedRounds))
+    throw new RangeError('maxMissedRounds must be an integer');
+  requireNumbers(all, [
+    'gatePx',
+    'dormantGatePx',
+    'maxMissedRounds',
+    'dormantTimeoutSec',
+    'maxCoastSec',
+    'heldSpeedPxPerS',
+    'trailSec',
+    'holdRadiusPx',
+    'holdWindowSec',
+    'resetRadiusPx',
+    'blobResetRadiusPx',
+    'roiSigmaPx',
+    'gravityWindowSec',
+    'gravityEverySec',
+  ]);
+  requireNumbers(all, ['fullBirthBoost', 'parkSec', 'restartSigmas'], true);
+  return all;
+}
+
 export interface TrailPoint {
   tSec: number;
   xPx: number;
@@ -208,6 +290,14 @@ export interface TrailPoint {
 
 /** Why a filter restarted. */
 export type RestartCause = 'blob' | 'detection' | 'dormant' | 'speed';
+
+/**
+ * Why a track ended. coast: no detection or blob for too long; fell: predicted off the bottom;
+ * tentative: a candidate that missed a round (not confirmed, so it never had an ID: id is 0);
+ * missed: an active track that missed maxMissedRounds rounds; dormant: a held ball unseen for
+ * dormantTimeoutSec.
+ */
+export type DeathReason = 'coast' | 'fell' | 'tentative' | 'missed' | 'dormant';
 
 /** Something the tracker decided, for the track log (`onEvent`). Times are media seconds. */
 export type TrackEvent =
@@ -249,13 +339,7 @@ export type TrackEvent =
     }
   | {
       kind: 'death';
-      /**
-       * coast: no detection or blob for too long; fell: predicted off the bottom; tentative: a
-       * candidate that missed a round (not confirmed, so it never had an ID: id is 0);
-       * missed: an active track that missed maxMissedRounds rounds; dormant: a held ball unseen
-       * for dormantTimeoutSec.
-       */
-      reason: 'coast' | 'fell' | 'tentative' | 'missed' | 'dormant';
+      reason: DeathReason;
       nowSec: number;
       id: number;
       xPx: number;
@@ -331,12 +415,9 @@ interface InternalTrack {
    * prediction is poor and a large miss then does not mean the model broke. */
   sinceRestart: number;
   /** The last measurement, a matched detection or a blob: where a restart guesses velocity from. */
-  lastMeasSec: number;
-  lastMeasXPx: number;
-  lastMeasYPx: number;
-  /** Last matched detection. */
-  lastXPx: number;
-  lastYPx: number;
+  lastMeas: TrailPoint;
+  /** Where the last matched detection was. */
+  lastHit: Point;
   /** The most recent measured heights (`gravityWindowSec`), for the gravity fit. */
   flight: FlightSample[];
   /** Time of the newest sample at the last gravity fit. */
@@ -347,132 +428,69 @@ function boxSizePx(d: Detection): number {
   return Math.max(d.box.x2 - d.box.x1, d.box.y2 - d.box.y1);
 }
 
-function centerOf(d: Detection): { xPx: number; yPx: number } {
+interface Point {
+  xPx: number;
+  yPx: number;
+}
+
+/** A detection and its box center. */
+interface DetectionPoint extends Point {
+  d: Detection;
+}
+
+function centerOf(d: Detection): Point {
   return { xPx: (d.box.x1 + d.box.x2) / 2, yPx: (d.box.y1 + d.box.y2) / 2 };
 }
 
+function distancePx(a: Point, b: Point): number {
+  return Math.hypot(a.xPx - b.xPx, a.yPx - b.yPx);
+}
+
+function speedOf(v: KalmanState): number {
+  return Math.hypot(v.vxPxPerS, v.vyPxPerS);
+}
+
+/** Whether `p` is a second box on the ball at `other`: their centers are under half a ball apart. */
+function onSameBall(p: DetectionPoint, other: Point): boolean {
+  return distancePx(p, other) < 0.5 * boxSizePx(p.d);
+}
+
+/** When a detection or blob last matched the track. */
+function lastSeenSec(t: InternalTrack): number {
+  return Math.max(t.lastHitSec, t.lastBlobSec);
+}
+
+/** The track's learned LED color, once it rests on enough samples to be trusted. */
+function knownColor(t: InternalTrack): ColorSample | null {
+  return t.color.samples >= 3 ? t.color.signature : null;
+}
+
 export class TrackManager {
-  private readonly gatePx: number;
-  private readonly dormantGatePx: number;
-  private readonly maxMissedRounds: number;
-  private readonly minBirthScore: number;
-  private readonly confirmHits: number;
-  private readonly tentativeReachPxPerS: number;
-  private expectedBalls: number | undefined;
-  private readonly fullBirthBoost: number;
-  private readonly heldSpeedPxPerS: number;
-  private readonly dormantTimeoutSec: number;
-  private readonly maxCoastSec: number;
-  private readonly coastTrailSec: number;
-  private readonly blobReachSizes: number;
-  private readonly colorFreeHueDeg: number;
-  private readonly colorAssociation: boolean;
-  private readonly colorRejectHueDeg: number;
+  private readonly opt: TrackerSettings;
   private readonly onEvent: ((event: TrackEvent) => void) | undefined;
-  private readonly maxSpeedPxPerS: number;
-  private readonly reachSpeedPxPerS: number;
-  private readonly maxFlightSpeedPxPerS: number;
-  private readonly maxYPx: number;
-  private readonly restartVelocitySigmaPxPerS: number;
-  private nextId: number;
   private readonly identityClasses: ReadonlySet<number>;
-  private readonly parkSec: number;
-  private readonly classGate: boolean;
-  private readonly classVetoScore: number;
-  private readonly classMismatchCostPx: number;
+  private readonly gravityEstimator: GravityEstimator | null;
+  /** The gravity in use until flights have been fitted. */
+  private readonly startGPxPerS2: number;
+  private gPxPerS2: number;
+  private expectedBalls: number | undefined;
+  private nextId: number;
   /** Dead confirmed tracks whose ID a returning ball of the same class may take back. */
   private parked: { id: number; classId: number; sinceSec: number }[] = [];
-  private readonly maxReachPx: number;
-  private readonly trailSec: number;
-  private readonly holdRadiusPx: number;
-  private readonly holdWindowSec: number;
-  private readonly resetRadiusPx: number;
-  private readonly blobResetRadiusPx: number;
-  private readonly restartSigmas: number;
-  private readonly trailBreakPx: number;
-  private readonly roiSigmaPx: number;
-  private readonly filterOptions: GravityKalmanOptions;
-  private readonly gravityEstimator: GravityEstimator | null;
-  private readonly gravityFit: GravityFitOptions;
-  private readonly gravityWindowSec: number;
-  private readonly gravityEverySec: number;
-  private gPxPerS2: number;
   private tracks_: InternalTrack[] = [];
   private nowSec = Number.NEGATIVE_INFINITY;
 
   constructor(opts: TrackManagerOptions = {}) {
-    this.gatePx = opts.gatePx ?? 60;
-    this.dormantGatePx = opts.dormantGatePx ?? 80;
-    this.maxMissedRounds = opts.maxMissedRounds ?? 10;
-    this.minBirthScore = opts.minBirthScore ?? 0.5;
-    this.confirmHits = opts.confirmHits ?? 3;
-    this.tentativeReachPxPerS = opts.tentativeReachPxPerS ?? 0;
-    this.expectedBalls = undefined;
-    this.setExpectedBalls(opts.expectedBalls);
-    this.fullBirthBoost = opts.fullBirthBoost ?? 0;
-    if (!(this.fullBirthBoost >= 0) || !Number.isFinite(this.fullBirthBoost))
-      throw new RangeError('fullBirthBoost must be 0 or positive');
-    this.heldSpeedPxPerS = opts.heldSpeedPxPerS ?? 150;
-    if (!Number.isInteger(this.maxMissedRounds))
-      throw new RangeError('maxMissedRounds must be an integer');
-    this.dormantTimeoutSec = opts.dormantTimeoutSec ?? 5;
-    this.maxCoastSec = opts.maxCoastSec ?? 0.5;
-    this.coastTrailSec = opts.coastTrailSec ?? 0.2;
-    this.blobReachSizes = opts.blobReachSizes ?? 2.5;
-    this.colorFreeHueDeg = opts.colorFreeHueDeg ?? 25;
-    this.colorAssociation = opts.colorAssociation ?? true;
-    this.colorRejectHueDeg = opts.colorRejectHueDeg ?? 70;
+    this.opt = resolveOptions(opts);
     this.onEvent = opts.onEvent;
-    this.maxSpeedPxPerS = opts.maxSpeedPxPerS ?? 2200;
-    this.reachSpeedPxPerS = opts.reachSpeedPxPerS ?? 900;
-    this.maxFlightSpeedPxPerS = opts.maxFlightSpeedPxPerS ?? 3300;
-    this.maxYPx = opts.maxYPx ?? Number.POSITIVE_INFINITY;
-    this.restartVelocitySigmaPxPerS = opts.restartVelocitySigmaPxPerS ?? 400;
+    this.identityClasses = new Set(this.opt.identityClasses);
+    this.startGPxPerS2 = this.opt.filter.gPxPerS2 ?? 2400;
+    this.gPxPerS2 = this.startGPxPerS2;
+    this.gravityEstimator = this.opt.learnGravity
+      ? new GravityEstimator(this.startGPxPerS2, this.opt.gravityEstimate)
+      : null;
     this.nextId = opts.firstId ?? 1;
-    this.identityClasses = new Set(opts.identityClasses ?? []);
-    this.parkSec = opts.parkSec ?? 5;
-    this.classGate = opts.classGate ?? false;
-    this.classVetoScore = opts.classVetoScore ?? 0.5;
-    this.classMismatchCostPx = opts.classMismatchCostPx ?? Number.POSITIVE_INFINITY;
-    if (!(this.parkSec >= 0) || !Number.isFinite(this.parkSec))
-      throw new RangeError('parkSec must be 0 or positive');
-    this.maxReachPx = opts.maxReachPx ?? 6 * this.dormantGatePx;
-    this.trailSec = opts.trailSec ?? 1;
-    this.holdRadiusPx = opts.holdRadiusPx ?? 5;
-    this.holdWindowSec = opts.holdWindowSec ?? 0.15;
-    this.resetRadiusPx = opts.resetRadiusPx ?? 12;
-    this.blobResetRadiusPx = opts.blobResetRadiusPx ?? this.resetRadiusPx;
-    this.restartSigmas = opts.restartSigmas ?? 3;
-    if (!(this.restartSigmas >= 0) || !Number.isFinite(this.restartSigmas))
-      throw new RangeError('restartSigmas must be zero or positive');
-    this.trailBreakPx = opts.trailBreakPx ?? 100;
-    this.roiSigmaPx = opts.roiSigmaPx ?? 3;
-    this.filterOptions = opts.filter ?? {};
-    this.gPxPerS2 = this.filterOptions.gPxPerS2 ?? 2400;
-    this.gravityFit = opts.gravityFit ?? {};
-    this.gravityWindowSec = opts.gravityWindowSec ?? 0.35;
-    this.gravityEverySec = opts.gravityEverySec ?? 0.1;
-    if (!(this.gravityWindowSec > 0) || !(this.gravityEverySec > 0)) {
-      throw new RangeError('gravityWindowSec and gravityEverySec must be positive');
-    }
-    this.gravityEstimator =
-      opts.learnGravity === true ? new GravityEstimator(this.gPxPerS2, opts.gravityEstimate) : null;
-    for (const [name, value] of [
-      ['gatePx', this.gatePx],
-      ['dormantGatePx', this.dormantGatePx],
-      ['maxMissedRounds', this.maxMissedRounds],
-      ['dormantTimeoutSec', this.dormantTimeoutSec],
-      ['maxCoastSec', this.maxCoastSec],
-      ['heldSpeedPxPerS', this.heldSpeedPxPerS],
-      ['trailSec', this.trailSec],
-      ['holdRadiusPx', this.holdRadiusPx],
-      ['holdWindowSec', this.holdWindowSec],
-      ['resetRadiusPx', this.resetRadiusPx],
-      ['blobResetRadiusPx', this.blobResetRadiusPx],
-      ['roiSigmaPx', this.roiSigmaPx],
-    ] as const) {
-      if (!(value > 0) || !Number.isFinite(value)) throw new RangeError(`${name} must be positive`);
-    }
+    this.setExpectedBalls(opts.expectedBalls);
   }
 
   /** The gravity the filters use now: the estimate from flights once there is one (SPEC 2.7). */
@@ -491,7 +509,7 @@ export class TrackManager {
    */
   resetGravity(): void {
     this.gravityEstimator?.reset();
-    this.setGravity(this.filterOptions.gPxPerS2 ?? 2400);
+    this.setGravity(this.startGPxPerS2);
     for (const t of this.tracks_) t.flight = [];
   }
 
@@ -528,60 +546,26 @@ export class TrackManager {
         // Faster than any ball can fly: the filter was fed two different balls, or a bad blob.
         // The position is probably still about right, the velocity is not: forget the velocity.
         const v = t.kf.state;
-        if (Math.hypot(v.vxPxPerS, v.vyPxPerS) > this.maxFlightSpeedPxPerS) {
+        if (speedOf(v) > this.opt.maxFlightSpeedPxPerS) {
           t.flight = [];
           t.kf.init(v.xPx, v.yPx);
           t.history = [{ tSec, snap: t.kf.snapshot(), meas: [] }];
           t.sinceRestart = 0;
         }
-        if (v.vyPxPerS < -2 * this.heldSpeedPxPerS) t.lastRisingSec = tSec;
-        if (!t.held && v.yPx > this.maxYPx && v.vyPxPerS > 0) {
-          t.flight = [];
-          t.status = 'dead';
-          this.park(t);
-          this.onEvent?.({
-            kind: 'death',
-            reason: 'fell',
-            nowSec: tSec,
-            id: t.id,
-            xPx: v.xPx,
-            yPx: v.yPx,
-            classId: t.classId,
-            speedPxPerS: Math.hypot(v.vxPxPerS, v.vyPxPerS),
-            unseenSec: tSec - Math.max(t.lastHitSec, t.lastBlobSec),
-            lastXPx: t.lastXPx,
-            lastYPx: t.lastYPx,
-          });
+        if (v.vyPxPerS < -2 * this.opt.heldSpeedPxPerS) t.lastRisingSec = tSec;
+        if (!t.held && v.yPx > this.opt.maxYPx && v.vyPxPerS > 0) {
+          this.kill(t, 'fell', v);
         }
         // No detection for too long (the detector stalled or lost the ball): a model that
         // keeps falling under gravity is no longer a guess worth showing.
-        if (
-          t.status !== 'dead' &&
-          tSec - Math.max(t.lastHitSec, t.lastBlobSec) > this.maxCoastSec
-        ) {
-          if (!t.held) {
-            this.onEvent?.({
-              kind: 'death',
-              reason: 'coast',
-              nowSec: tSec,
-              id: t.id,
-              xPx: v.xPx,
-              yPx: v.yPx,
-              classId: t.classId,
-              speedPxPerS: Math.hypot(v.vxPxPerS, v.vyPxPerS),
-              unseenSec: tSec - Math.max(t.lastHitSec, t.lastBlobSec),
-              lastXPx: t.lastXPx,
-              lastYPx: t.lastYPx,
-            });
-          }
-          t.flight = [];
-          t.status = t.held ? 'dormant' : 'dead';
-          if (!t.held) this.park(t);
+        if (t.status !== 'dead' && tSec - lastSeenSec(t) > this.opt.maxCoastSec) {
+          if (t.held) this.rest(t);
+          else this.kill(t, 'coast', v);
         }
       }
       // Unseen for a while: the model is guessing (a caught or hidden ball keeps "falling" in it).
       // Don't draw the guess; the next measured point starts a new piece of the line.
-      if (tSec - Math.max(t.lastHitSec, t.lastBlobSec) > this.coastTrailSec && !t.held) {
+      if (tSec - lastSeenSec(t) > this.opt.coastTrailSec && !t.held) {
         t.trailGap = true;
         continue;
       }
@@ -590,7 +574,7 @@ export class TrackManager {
         t.trailGap ? { tSec, xPx: s.xPx, yPx: s.yPx, gap: true } : { tSec, xPx: s.xPx, yPx: s.yPx },
       );
       t.trailGap = false;
-      while (t.trail.length > 1 && tSec - (t.trail[0]?.tSec ?? tSec) > this.trailSec) {
+      while (t.trail.length > 1 && tSec - (t.trail[0]?.tSec ?? tSec) > this.opt.trailSec) {
         t.trail.shift();
       }
     }
@@ -604,8 +588,8 @@ export class TrackManager {
   roiRequests(): RoiRegion[] {
     const requests: RoiRegion[] = [];
     for (const t of this.tracks_) {
-      const color = t.color.signature;
-      if (t.status !== 'active' || t.held || color === null || t.color.samples < 3) continue;
+      const color = knownColor(t);
+      if (t.status !== 'active' || t.held || color === null) continue;
       const sigma = t.kf.positionSigmaPx;
       const marginPx = Math.max(0.5 * t.sizePx, 4 * Math.max(sigma.x, sigma.y));
       const s = t.kf.state;
@@ -632,58 +616,36 @@ export class TrackManager {
     if (t === undefined || tSec > this.nowSec + 1e-9) return;
     const lagSec = Math.max(0, this.nowSec - tSec);
     if (!t.history.some((h) => h.tSec <= tSec + 1e-9)) return; // older than the last restart
-    const at = t.kf.meanAt(-lagSec, !t.held);
-    const offPathPx = Math.hypot(xPx - at.xPx, yPx - at.yPx);
+    const offPathPx = this.pastDistance(t, xPx, yPx, lagSec);
+    const ignored = (reason: 'reach' | 'speed'): void => {
+      const { nowSec } = this;
+      this.onEvent?.({ kind: 'blobIgnored', reason, nowSec, tSec, id, xPx, yPx, offPathPx });
+    };
     // Something of the ball's color far from where it can be (a red cord on the floor, a light on
     // the shelf) is not the ball. Throws and catches bend the path by a ball or two, not more.
     const sigma = t.kf.positionSigmaPx;
-    if (offPathPx > this.blobReachSizes * t.sizePx + 4 * Math.max(sigma.x, sigma.y)) {
-      this.onEvent?.({
-        kind: 'blobIgnored',
-        reason: 'reach',
-        nowSec: this.nowSec,
-        tSec,
-        id,
-        xPx,
-        yPx,
-        offPathPx,
-      });
+    if (offPathPx > this.opt.blobReachSizes * t.sizePx + 4 * Math.max(sigma.x, sigma.y)) {
+      ignored('reach');
       return;
     }
-    if (this.pathBroke(t, offPathPx, this.blobResetRadiusPx, this.roiSigmaPx)) {
+    if (this.pathBroke(t, offPathPx, this.opt.blobResetRadiusPx, this.opt.roiSigmaPx)) {
       // The ball left the model's path (a throw, a catch): do not wait for a detection to say so.
       // Waiting for a second blob to confirm was tried and was worse: most far blobs are real.
       // Not if something newer was measured since: the path already has that, and a restart
       // here would clear it and put the track back at an older position.
-      if (tSec < t.lastMeasSec - 1e-9) return;
+      if (tSec < t.lastMeas.tSec - 1e-9) return;
       // (A restart clears the history, so blobs for the frames before it find no entry and are
       // dropped: they are older than the restart anyway.)
       this.restartFilter(t, xPx, yPx, lagSec, 'blob');
-      t.recent = [];
-      t.held = false;
-      t.sinceRestart = 0;
     } else {
-      if (!this.measureAt(t, xPx, yPx, lagSec, this.roiSigmaPx, false)) {
-        this.onEvent?.({
-          kind: 'blobIgnored',
-          reason: 'speed',
-          nowSec: this.nowSec,
-          tSec,
-          id,
-          xPx,
-          yPx,
-          offPathPx,
-        });
+      if (!this.measureAt(t, xPx, yPx, lagSec, this.opt.roiSigmaPx, false)) {
+        ignored('speed');
         return;
       }
       t.sinceRestart++;
     }
     t.lastBlobSec = Math.max(t.lastBlobSec, tSec);
-    if (tSec >= t.lastMeasSec) {
-      t.lastMeasSec = tSec;
-      t.lastMeasXPx = xPx;
-      t.lastMeasYPx = yPx;
-    }
+    if (tSec >= t.lastMeas.tSec) t.lastMeas = { tSec, xPx, yPx };
   }
 
   /**
@@ -696,13 +658,14 @@ export class TrackManager {
     det: ColorSample | undefined,
     gatePx: number,
   ): number {
-    if (!this.colorAssociation || track === null || det === undefined) return 0;
+    if (!this.opt.colorAssociation || track === null || det === undefined) return 0;
     if (track.saturation < 0.45 || det.saturation < 0.45) return 0;
     const hueDeg = hueDistanceDeg(track.hueDeg, det.hueDeg);
-    if (hueDeg <= this.colorFreeHueDeg) return 0;
-    if (hueDeg >= this.colorRejectHueDeg) return Number.POSITIVE_INFINITY;
+    if (hueDeg <= this.opt.colorFreeHueDeg) return 0;
+    if (hueDeg >= this.opt.colorRejectHueDeg) return Number.POSITIVE_INFINITY;
     return (
-      (gatePx * (hueDeg - this.colorFreeHueDeg)) / (this.colorRejectHueDeg - this.colorFreeHueDeg)
+      (gatePx * (hueDeg - this.opt.colorFreeHueDeg)) /
+      (this.opt.colorRejectHueDeg - this.opt.colorFreeHueDeg)
     );
   }
 
@@ -714,7 +677,7 @@ export class TrackManager {
     // or they sit at an older moment than the detections.
     if (detTSec > this.nowSec) this.advance(detTSec);
     const lagSec = Math.max(0, this.nowSec - detTSec);
-    const points = detections.map((d) => ({ d, ...centerOf(d) }));
+    const points: DetectionPoint[] = detections.map((d) => ({ d, ...centerOf(d) }));
 
     // Candidates: every track; a dormant one sits where it froze.
     const candidates = this.tracks_;
@@ -727,13 +690,13 @@ export class TrackManager {
         t.status === 'dormant'
           ? this.dormantGate(t)
           : t.held
-            ? this.gatePx + this.maxSpeedPxPerS * sinceHitSec
+            ? this.opt.gatePx + this.opt.maxSpeedPxPerS * sinceHitSec
             : t.status === 'tentative'
-              ? this.gatePx + this.tentativeReachPxPerS * sinceHitSec
-              : this.gatePx;
-      const signature = t.color.samples >= 3 ? t.color.signature : null;
+              ? this.opt.gatePx + this.opt.tentativeReachPxPerS * sinceHitSec
+              : this.opt.gatePx;
+      const signature = knownColor(t);
       return points.map((p) => {
-        const dist = Math.hypot(p.xPx - at.xPx, p.yPx - at.yPx);
+        const dist = distancePx(p, at);
         if (dist > gate) return Infinity;
         return dist + this.colorCostPx(signature, p.d.color, gate) + this.classCostPx(t, p.d);
       });
@@ -763,11 +726,9 @@ export class TrackManager {
     const duplicate = new Set<number>();
     points.forEach((p, pi) => {
       if (matchedPoint.has(pi)) return;
-      const size = Math.max(p.d.box.x2 - p.d.box.x1, p.d.box.y2 - p.d.box.y1);
       for (const mi of matchedPoint) {
         const m = points[mi];
-        if (m !== undefined && Math.hypot(p.xPx - m.xPx, p.yPx - m.yPx) < 0.5 * size)
-          duplicate.add(pi);
+        if (m !== undefined && onSameBall(p, m)) duplicate.add(pi);
       }
     });
     const free = points
@@ -776,17 +737,15 @@ export class TrackManager {
     const second = assign(
       lost.map(({ t }) =>
         free.map(({ p }) => {
-          const dist = Math.hypot(p.xPx - t.lastXPx, p.yPx - t.lastYPx);
-          const v = t.kf.state;
+          const dist = distancePx(p, t.lastHit);
           const reachPx = Math.min(
-            this.dormantGatePx +
-              Math.hypot(v.vxPxPerS, v.vyPxPerS) * Math.max(0, this.nowSec - t.lastHitSec),
-            this.maxReachPx,
+            this.opt.dormantGatePx + speedOf(t.kf.state) * Math.max(0, this.nowSec - t.lastHitSec),
+            this.opt.maxReachPx,
           );
           if (dist > reachPx) return Infinity;
           const classCost = this.classCostPx(t, p.d);
           // Another ball's color is not this ball coming back, however near it is.
-          const signature = t.color.samples >= 3 ? t.color.signature : null;
+          const signature = knownColor(t);
           return Number.isFinite(this.colorCostPx(signature, p.d.color, reachPx))
             ? dist + classCost
             : Infinity;
@@ -809,29 +768,24 @@ export class TrackManager {
     // With every ball accounted for, a new track needs a more convincing box.
     const birthScore =
       this.expectedBalls !== undefined && this.confirmedCount() >= this.expectedBalls
-        ? this.minBirthScore + this.fullBirthBoost
-        : this.minBirthScore;
+        ? this.opt.minBirthScore + this.opt.fullBirthBoost
+        : this.opt.minBirthScore;
     // Strongest first, so of two boxes on one ball the better one starts the track.
-    const born: { xPx: number; yPx: number }[] = [];
+    const born: Point[] = [];
     points
       .map((p, pi) => ({ p, pi }))
       .sort((a, b) => b.p.d.score - a.p.d.score)
       .forEach(({ p, pi }) => {
         if (matchedPoint.has(pi) || duplicate.has(pi) || p.d.score < birthScore) return;
-        const size = Math.max(p.d.box.x2 - p.d.box.x1, p.d.box.y2 - p.d.box.y1);
-        if (born.some((b) => Math.hypot(p.xPx - b.xPx, p.yPx - b.yPx) < 0.5 * size)) return;
-        born.push({ xPx: p.xPx, yPx: p.yPx });
-        this.birth(p.xPx, p.yPx, p.d.classId, detTSec, lagSec, p.d.color, boxSizePx(p.d));
+        if (born.some((b) => onSameBall(p, b))) return;
+        born.push(p);
+        this.birth(p, detTSec, lagSec);
       });
 
     this.tracks_ = this.tracks_.filter((t) => {
-      if (t.status === 'dead') return false;
-      if (t.status === 'dormant' && this.nowSec - t.lastHitSec > this.dormantTimeoutSec) {
-        this.emitDeath(t, 'dormant');
-        this.park(t);
-        return false;
-      }
-      return true;
+      if (t.status === 'dormant' && this.nowSec - t.lastHitSec > this.opt.dormantTimeoutSec)
+        this.kill(t, 'dormant');
+      return t.status !== 'dead';
     });
   }
 
@@ -841,7 +795,7 @@ export class TrackManager {
    * of a throw, not at rest.
    */
   private risingRecently(t: InternalTrack): boolean {
-    const windowSec = (4.5 * this.heldSpeedPxPerS) / Math.max(this.gPxPerS2, 1);
+    const windowSec = (4.5 * this.opt.heldSpeedPxPerS) / Math.max(this.gPxPerS2, 1);
     return this.nowSec - t.lastRisingSec <= windowSec;
   }
 
@@ -867,61 +821,55 @@ export class TrackManager {
     lagSec: number,
     restart = false,
   ): void {
-    let restarted = false;
+    const cause = this.measureOrBreak(t, xPx, yPx, lagSec, restart);
+    if (cause === null) t.sinceRestart++;
+    else this.restartFilter(t, xPx, yPx, lagSec, cause);
     if (t.status === 'dormant') {
-      // The ball moved while unseen: restart the filter at the detection, at the current time.
-      this.restartFilter(t, xPx, yPx, lagSec, 'dormant');
-      t.recent = [];
-      t.held = false;
-      restarted = true;
       t.tSec = this.nowSec;
       t.status = 'active';
-    } else if (
-      restart ||
-      this.pathBroke(
-        t,
-        this.pastDistance(t, xPx, yPx, lagSec),
-        this.resetRadiusPx,
-        this.filterOptions.measurementSigmaPx ?? 2,
-      )
-    ) {
-      // A throw or a catch (or a hand that moved): the current motion model no longer
-      // holds, so restart the filter on the detection and advance it by the lag.
-      this.restartFilter(t, xPx, yPx, lagSec, 'detection');
-      restarted = true;
-      t.recent = [];
-      t.held = false;
-    } else if (!this.measureAt(t, xPx, yPx, lagSec, undefined, true)) {
-      // Would need an impossible speed to be this ball: the detection is right, the model is
-      // not. Start over there (the trail breaks if it is far).
-      this.restartFilter(t, xPx, yPx, lagSec, 'speed');
-      restarted = true;
-      t.recent = [];
-      t.held = false;
     }
     t.hits++;
-    t.sinceRestart = restarted ? 0 : t.sinceRestart + 1;
     // The box that confirms a track counts for its class before the ID is chosen.
     t.classId = classId;
     this.vote(t, classId);
-    if (t.status === 'tentative' && t.hits >= this.confirmHits) {
+    if (t.status === 'tentative' && t.hits >= this.opt.confirmHits) {
       t.status = 'active';
       t.id = this.claimId(t); // only confirmed tracks use up an ID
     }
     t.missedRounds = 0;
     t.lastHitSec = this.nowSec - lagSec;
-    t.lastMeasSec = t.lastHitSec;
-    t.lastMeasXPx = xPx;
-    t.lastMeasYPx = yPx;
-    t.lastXPx = xPx;
-    t.lastYPx = yPx;
+    t.lastHit = { xPx, yPx };
+    t.lastMeas = { tSec: t.lastHitSec, xPx, yPx };
     this.updateHeld(t, xPx, yPx);
+  }
+
+  /**
+   * Corrects the track's filter with a matched detection and returns null, or returns why the
+   * filter has to restart on the detection instead (it is then left as it was).
+   */
+  private measureOrBreak(
+    t: InternalTrack,
+    xPx: number,
+    yPx: number,
+    lagSec: number,
+    restart: boolean,
+  ): RestartCause | null {
+    // The ball moved while unseen.
+    if (t.status === 'dormant') return 'dormant';
+    // A throw or a catch (or a hand that moved): the current motion model no longer holds.
+    const offPathPx = this.pastDistance(t, xPx, yPx, lagSec);
+    const sigmaPx = this.opt.filter.measurementSigmaPx ?? 2;
+    if (restart || this.pathBroke(t, offPathPx, this.opt.resetRadiusPx, sigmaPx))
+      return 'detection';
+    // Would need an impossible speed to be this ball: the detection is right, the model is not.
+    // Start over there (the trail breaks if it is far).
+    return this.measureAt(t, xPx, yPx, lagSec, undefined, true) ? null : 'speed';
   }
 
   /** A dormant ball may have been thrown: its gate grows with the time unseen (capped). */
   private dormantGate(t: InternalTrack): number {
     const ageSec = Math.min(Math.max(0, this.nowSec - t.lastHitSec), 0.4);
-    return this.dormantGatePx + this.reachSpeedPxPerS * ageSec;
+    return this.opt.dormantGatePx + this.opt.reachSpeedPxPerS * ageSec;
   }
 
   /**
@@ -941,19 +889,23 @@ export class TrackManager {
     const before = t.kf.state;
     // A restart far from the path is probably another ball: its heights do not belong in the
     // window the gravity is fitted on.
-    if (Math.hypot(xPx - before.xPx, yPx - before.yPx) > this.trailBreakPx) t.flight = [];
-    const dtSec = this.nowSec - lagSec - t.lastMeasSec;
-    const vxGuess = (xPx - t.lastMeasXPx) / dtSec;
-    const vyGuess = (yPx - t.lastMeasYPx) / dtSec;
+    if (distancePx({ xPx, yPx }, before) > this.opt.trailBreakPx) t.flight = [];
+    const dtSec = this.nowSec - lagSec - t.lastMeas.tSec;
+    const vxGuess = (xPx - t.lastMeas.xPx) / dtSec;
+    const vyGuess = (yPx - t.lastMeas.yPx) / dtSec;
     const guessedVelocity =
-      dtSec > 0 && dtSec <= 0.15 && Math.hypot(vxGuess, vyGuess) <= this.maxFlightSpeedPxPerS;
+      dtSec > 0 && dtSec <= 0.15 && Math.hypot(vxGuess, vyGuess) <= this.opt.maxFlightSpeedPxPerS;
     if (guessedVelocity) {
-      t.kf.init(xPx, yPx, vxGuess, vyGuess, this.restartVelocitySigmaPxPerS);
+      t.kf.init(xPx, yPx, vxGuess, vyGuess, this.opt.restartVelocitySigmaPxPerS);
     } else {
       t.kf.init(xPx, yPx);
     }
     t.kf.predict(lagSec);
     if (!t.held) this.sampleFlight(t, this.nowSec - lagSec, yPx);
+    // What was known about the old motion (at rest, how settled) no longer applies.
+    t.recent = [];
+    t.held = false;
+    t.sinceRestart = 0;
     if (this.onEvent !== undefined) {
       const now = t.kf.state;
       this.onEvent({
@@ -975,7 +927,7 @@ export class TrackManager {
     t.history.push({ tSec: this.nowSec, snap: t.kf.snapshot(), meas: [] });
     // Only a real jump starts a new stroke; a small correction keeps the line continuous.
     const after = t.kf.state;
-    if (Math.hypot(after.xPx - before.xPx, after.yPx - before.yPx) <= this.trailBreakPx) return;
+    if (distancePx(after, before) <= this.opt.trailBreakPx) return;
     t.trailGap = true;
     const last = t.trail[t.trail.length - 1];
     if (last !== undefined && Math.abs(last.tSec - this.nowSec) < 1e-9) {
@@ -1024,7 +976,7 @@ export class TrackManager {
     // Pulled to a speed no ball can have: this is another ball (or a bad blob), not a
     // correction. Taking it would draw a straight line across the frame; leave it out.
     const v = t.kf.state;
-    if (Math.hypot(v.vxPxPerS, v.vyPxPerS) > this.maxFlightSpeedPxPerS) {
+    if (speedOf(v) > this.opt.maxFlightSpeedPxPerS) {
       base.meas.pop();
       if (newest) t.kf.restore(before);
       else this.replayFrom(t, k);
@@ -1082,28 +1034,33 @@ export class TrackManager {
   ): boolean {
     if (t.sinceRestart < 3 || offPathPx <= radiusPx) return false;
     const sigma = t.kf.positionSigmaPx;
-    return offPathPx > this.restartSigmas * Math.hypot(sigma.x, sigma.y, measSigmaPx);
+    return offPathPx > this.opt.restartSigmas * Math.hypot(sigma.x, sigma.y, measSigmaPx);
   }
 
+  /** How far a measurement of the frame `lagSec` ago is from where the filter had the ball then. */
   private pastDistance(t: InternalTrack, xPx: number, yPx: number, lagSec: number): number {
-    const at = t.kf.meanAt(-lagSec, !t.held);
-    return Math.hypot(xPx - at.xPx, yPx - at.yPx);
+    return distancePx({ xPx, yPx }, t.kf.meanAt(-lagSec, !t.held));
   }
 
   /** A ball whose detections stay put for the hold window is resting in a hand. */
   private updateHeld(t: InternalTrack, xPx: number, yPx: number): void {
     t.recent.push({ tSec: t.lastHitSec, xPx, yPx });
-    while (t.recent.length > 2 && t.lastHitSec - (t.recent[1]?.tSec ?? 0) >= this.holdWindowSec) {
+    while (
+      t.recent.length > 2 &&
+      t.lastHitSec - (t.recent[1]?.tSec ?? 0) >= this.opt.holdWindowSec
+    ) {
       t.recent.shift();
     }
     const first = t.recent[0];
     const spanSec = first === undefined ? 0 : t.lastHitSec - first.tSec;
     const n = t.recent.length;
-    const cx = t.recent.reduce((s, p) => s + p.xPx, 0) / n;
-    const cy = t.recent.reduce((s, p) => s + p.yPx, 0) / n;
+    const center = {
+      xPx: t.recent.reduce((s, p) => s + p.xPx, 0) / n,
+      yPx: t.recent.reduce((s, p) => s + p.yPx, 0) / n,
+    };
     t.held =
-      spanSec >= this.holdWindowSec &&
-      t.recent.every((p) => Math.hypot(p.xPx - cx, p.yPx - cy) <= this.holdRadiusPx) &&
+      spanSec >= this.opt.holdWindowSec &&
+      t.recent.every((p) => distancePx(p, center) <= this.opt.holdRadiusPx) &&
       // Not at the top of a throw: a ball there is nearly still too, but was just rising (SPEC 7.3).
       !this.risingRecently(t);
     if (t.held) t.flight = []; // at rest: the free-flight model does not apply
@@ -1119,10 +1076,10 @@ export class TrackManager {
     if (estimator === null) return;
     t.flight.push({ tSec, yPx });
     const newestSec = t.flight.reduce((m, s) => Math.max(m, s.tSec), tSec);
-    t.flight = t.flight.filter((s) => newestSec - s.tSec <= this.gravityWindowSec);
-    if (newestSec - t.lastFitSec < this.gravityEverySec) return;
+    t.flight = t.flight.filter((s) => newestSec - s.tSec <= this.opt.gravityWindowSec);
+    if (newestSec - t.lastFitSec < this.opt.gravityEverySec) return;
     t.lastFitSec = newestSec;
-    const fit = fitGravity(t.flight, this.gravityFit);
+    const fit = fitGravity(t.flight, this.opt.gravityFit);
     if (fit !== null && estimator.add(fit.gPxPerS2)) this.setGravity(estimator.gPxPerS2);
   }
 
@@ -1135,25 +1092,26 @@ export class TrackManager {
   private miss(t: InternalTrack): void {
     t.missedRounds++;
     if (t.status === 'tentative') {
-      this.emitDeath(t, 'tentative');
-      t.status = 'dead';
+      this.kill(t, 'tentative');
       return;
     }
     if (t.status !== 'active') return;
-    const s = t.kf.state;
-    const slow = Math.hypot(s.vxPxPerS, s.vyPxPerS) < this.heldSpeedPxPerS;
+    const slow = speedOf(t.kf.state) < this.opt.heldSpeedPxPerS;
     // A ball thrown straight up is slow around its apex too, and still in flight there: it was
     // rising fast a moment ago. A ball just thrown from a hand also looks slow (the filter has not
     // caught up) but was falling into the hand, and going dormant lets it be found again (SPEC 7.3).
     const turning = slow && this.risingRecently(t);
     if (t.held || (slow && !turning && t.missedRounds >= 1)) {
-      t.flight = [];
-      t.status = 'dormant';
-    } else if (t.missedRounds >= this.maxMissedRounds) {
-      this.emitDeath(t, 'missed');
-      t.status = 'dead';
-      this.park(t);
+      this.rest(t);
+    } else if (t.missedRounds >= this.opt.maxMissedRounds) {
+      this.kill(t, 'missed');
     }
+  }
+
+  /** The ball lies in a hand, unseen: wait for it where it is. */
+  private rest(t: InternalTrack): void {
+    t.flight = [];
+    t.status = 'dormant';
   }
 
   /** Count a matched box's class; only identity classes vote, older votes fade. */
@@ -1178,18 +1136,24 @@ export class TrackManager {
     return best !== null && bestW >= 2 && bestW >= 0.7 * total ? best : null;
   }
 
+  /** The class that names the track's ball (its majority, else its last box's), if it names one. */
+  private ballClass(t: InternalTrack): number | null {
+    const classId = this.trackClass(t) ?? t.classId;
+    return this.identityClasses.has(classId) ? classId : null;
+  }
+
   /** What the class gate adds to matching this detection to this track (Infinity: barred). */
   private classCostPx(t: InternalTrack, d: Detection): number {
-    if (!this.classGate || d.score < this.classVetoScore) return 0;
+    if (!this.opt.classGate || d.score < this.opt.classVetoScore) return 0;
     if (!this.identityClasses.has(d.classId)) return 0;
     const own = this.trackClass(t);
-    return own !== null && own !== d.classId ? this.classMismatchCostPx : 0;
+    return own !== null && own !== d.classId ? this.opt.classMismatchCostPx : 0;
   }
 
   /** Remember a dead confirmed track's ID, if its class names one ball. */
   private park(t: InternalTrack): void {
-    const classId = this.trackClass(t) ?? t.classId;
-    if (this.parkSec <= 0 || t.id <= 0 || !this.identityClasses.has(classId)) return;
+    const classId = this.ballClass(t);
+    if (this.opt.parkSec <= 0 || t.id <= 0 || classId === null) return;
     this.parked = this.parked.filter((p) => p.classId !== classId);
     this.parked.push({ id: t.id, classId, sinceSec: this.nowSec });
   }
@@ -1199,26 +1163,25 @@ export class TrackManager {
    * ball came back), else a new one.
    */
   private claimId(t: InternalTrack): number {
-    this.parked = this.parked.filter((p) => this.nowSec - p.sinceSec <= this.parkSec);
-    const classId = this.trackClass(t) ?? t.classId;
+    this.parked = this.parked.filter((p) => this.nowSec - p.sinceSec <= this.opt.parkSec);
+    const classId = this.ballClass(t);
     const i = this.parked.findIndex((p) => p.classId === classId);
     const old = this.parked[i];
-    if (old === undefined || !this.identityClasses.has(classId)) return this.nextId++;
+    if (old === undefined) return this.nextId++;
     this.parked.splice(i, 1);
     this.onEvent?.({
       kind: 'reclaim',
       nowSec: this.nowSec,
       id: old.id,
-      classId,
+      classId: old.classId,
       parkedSec: this.nowSec - old.sinceSec,
     });
     return old.id;
   }
 
-  private emitDeath(t: InternalTrack, reason: 'tentative' | 'missed' | 'dormant'): void {
-    if (this.onEvent === undefined) return;
-    const v = t.kf.state;
-    this.onEvent({
+  /** Ends a track: reports it, and parks its ID if its ball may come back. */
+  private kill(t: InternalTrack, reason: DeathReason, v: KalmanState = t.kf.state): void {
+    this.onEvent?.({
       kind: 'death',
       reason,
       nowSec: this.nowSec,
@@ -1226,24 +1189,19 @@ export class TrackManager {
       xPx: v.xPx,
       yPx: v.yPx,
       classId: t.classId,
-      speedPxPerS: Math.hypot(v.vxPxPerS, v.vyPxPerS),
-      unseenSec: this.nowSec - Math.max(t.lastHitSec, t.lastBlobSec),
-      lastXPx: t.lastXPx,
-      lastYPx: t.lastYPx,
+      speedPxPerS: speedOf(v),
+      unseenSec: this.nowSec - lastSeenSec(t),
+      lastXPx: t.lastHit.xPx,
+      lastYPx: t.lastHit.yPx,
     });
+    t.status = 'dead';
+    this.park(t);
   }
 
-  private birth(
-    xPx: number,
-    yPx: number,
-    classId: number,
-    detTSec: number,
-    lagSec: number,
-    color: ColorSample | undefined,
-    sizePx: number,
-  ): void {
+  private birth({ d, xPx, yPx }: DetectionPoint, detTSec: number, lagSec: number): void {
+    const { classId, color } = d;
     this.onEvent?.({ kind: 'birth', nowSec: this.nowSec, xPx, yPx, classId });
-    const kf = new GravityKalman({ ...this.filterOptions, gPxPerS2: this.gPxPerS2 });
+    const kf = new GravityKalman({ ...this.opt.filter, gPxPerS2: this.gPxPerS2 });
     kf.init(xPx, yPx);
     kf.predict(lagSec);
     const learner = new ColorLearner();
@@ -1257,7 +1215,7 @@ export class TrackManager {
       tSec: this.nowSec,
       lastHitSec: detTSec,
       lastBlobSec: Number.NEGATIVE_INFINITY,
-      sizePx,
+      sizePx: boxSizePx(d),
       hits: 1,
       missedRounds: 0,
       trail: [],
@@ -1268,11 +1226,8 @@ export class TrackManager {
       held: false,
       lastRisingSec: Number.NEGATIVE_INFINITY,
       sinceRestart: 0,
-      lastMeasSec: detTSec,
-      lastMeasXPx: xPx,
-      lastMeasYPx: yPx,
-      lastXPx: xPx,
-      lastYPx: yPx,
+      lastMeas: { tSec: detTSec, xPx, yPx },
+      lastHit: { xPx, yPx },
       flight: [],
       lastFitSec: Number.NEGATIVE_INFINITY,
     });
@@ -1289,7 +1244,7 @@ function toView(t: InternalTrack, nowSec: number): Track {
     yPx: s.yPx,
     vxPxPerS: s.vxPxPerS,
     vyPxPerS: s.vyPxPerS,
-    coastSec: Math.max(0, nowSec - Math.max(t.lastHitSec, t.lastBlobSec)),
+    coastSec: Math.max(0, nowSec - lastSeenSec(t)),
     lastRisingSec: t.lastRisingSec,
     color: t.color.signature,
     sinceRestart: t.sinceRestart,
@@ -1300,34 +1255,46 @@ function toView(t: InternalTrack, nowSec: number): Track {
   };
 }
 
+/** The options in pixels whose default is right for a 720 px high frame and scales with the height. */
+const scaledOptions = [
+  'gatePx',
+  'dormantGatePx',
+  'heldSpeedPxPerS',
+  'maxSpeedPxPerS',
+  'maxFlightSpeedPxPerS',
+  'reachSpeedPxPerS',
+  'restartVelocitySigmaPxPerS',
+  'holdRadiusPx',
+  'resetRadiusPx',
+  'trailBreakPx',
+  'roiSigmaPx',
+] as const;
+
+/** The balls that are known for sure: in flight or caught (active), or held (dormant). */
+export function confirmedTracks(tracks: readonly Track[]): Track[] {
+  return tracks.filter((t) => t.status !== 'tentative');
+}
+
 /**
  * Options for a frame of the given height. The defaults suit a 720 px high frame; everything
  * measured in pixels scales with the height, and gravity starts at about 10 frame heights per
  * second squared (measured on the fixture clips; step 2.7 replaces it with an estimate).
  */
 export function trackerOptionsForFrame(heightPx: number): TrackManagerOptions {
-  if (!(heightPx > 0)) throw new RangeError('heightPx must be positive');
+  requireNumber('heightPx', heightPx);
   const s = heightPx / 720;
+  const scaled: TrackManagerOptions = {};
+  for (const name of scaledOptions) scaled[name] = defaultOptions[name] * s;
   return {
-    gatePx: 60 * s,
-    maxSpeedPxPerS: 2200 * s,
-    reachSpeedPxPerS: 900 * s,
+    ...scaled,
+    blobResetRadiusPx: defaultOptions.resetRadiusPx * s,
     tentativeReachPxPerS: 900 * s, // a fresh throw seen every other frame (SPEC 7.3)
-    maxFlightSpeedPxPerS: 3300 * s,
     maxYPx: 1.3 * heightPx,
-    restartVelocitySigmaPxPerS: 400 * s,
-    dormantGatePx: 80 * s,
-    resetRadiusPx: 12 * s,
-    blobResetRadiusPx: 12 * s,
     restartSigmas: 0,
-    trailBreakPx: 100 * s,
-    roiSigmaPx: 3 * s,
-    holdRadiusPx: 5 * s,
-    heldSpeedPxPerS: 150 * s,
     minBirthScore: 0.7,
     colorAssociation: false, // measured worse on G3 (SPEC 2.6)
     identityClasses: identityClassIds, // every color the ball model names but unknown (SPEC 7.3); COCO's ball (32) is not one
-    parkSec: 5,
+    parkSec: defaultOptions.parkSec,
     classGate: true, // measured live 2026-12-03: A1 100/100%, A2 99.3% (94.9% off), G3 99.1% (94.1% off) (SPEC 2.6)
     learnGravity: true,
     gravityFit: { maxRmsPx: 4 * s },

@@ -3,7 +3,6 @@ import type { PatternBox } from './patternBox';
 import {
   TargetEditor,
   defaultTarget,
-  insideCircle,
   maxRadiusFrac,
   minRadiusFrac,
   targetCircles,
@@ -51,13 +50,6 @@ describe('target geometry', () => {
     const t = defaultTarget(narrow, 0.5); // a radius of half the width
     expect(t.xFrac).toBe(0); // both circles meet on the center line, not past it
     expect(defaultTarget(narrow, 0.25).xFrac).toBeCloseTo(0.5);
-  });
-
-  it('tests a point against a circle, with reach', () => {
-    const c = { xPx: 10, yPx: 10, radiusPx: 5 };
-    expect(insideCircle(c, 13, 14)).toBe(true); // exactly 5 away
-    expect(insideCircle(c, 14, 14)).toBe(false);
-    expect(insideCircle(c, 14, 14, 1)).toBe(true);
   });
 });
 

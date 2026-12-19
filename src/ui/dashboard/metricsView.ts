@@ -12,7 +12,7 @@ import type { RoundThrow } from '../../game/roundLog';
 import { analyzeRound } from '../../game/roundAnalysis';
 import type { ScoreMode, SideSummary, StatsSummary } from '../../game/stats';
 import { scoreboardText } from '../statsPanel';
-import { el } from './dom';
+import { el } from '../dom';
 
 export interface MetricsData {
   throws: readonly RoundThrow[];

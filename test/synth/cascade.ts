@@ -19,10 +19,10 @@
  * start. The throws must stay inside the frame (apex y ≥ 0), which the defaults allow for up to
  * 5 balls (5 barely: apex at y ≈ 2 px); more needs a lower beat or gravity.
  *
- * Ball colors are the labeler's balls (`src/labeler/ballClasses.json`), so a box's class id is
+ * Ball colors are the labeler's balls (`src/detect/ballClasses.json`), so a box's class id is
  * the model's (and the labeler's) id for that color.
  */
-import ballClasses from '../../src/labeler/ballClasses.json';
+import ballClasses from '../../src/detect/ballClasses.json';
 import type { Detection } from '../../src/detect/types';
 
 /** A ball name from ballClasses.json (red, green, blue, unknown, purple, white, lightblue). */

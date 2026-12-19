@@ -1,7 +1,7 @@
 import { ballColorOf, isBallClass, type DetectorModel } from '../detect/models';
 import type { Detection } from '../detect/types';
 import type { PatternBox } from '../game/patternBox';
-import { inZone } from '../game/trackingZone';
+import { inZone } from '../track/zoneFilter';
 import type { OverlayView } from './videoCanvas';
 
 /** Box colors for the ball colors a fine-tuned model names (as in the labeler). */

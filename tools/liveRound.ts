@@ -14,8 +14,9 @@
  * plays from the start to its end with no round. The log covers that whole pass. So the first
  * seconds of the clip must have juggling in them.
  * - `--round`: instead of the second pass, press Start and run one timed round of `--sec` seconds
- *   (default 30) in the same page; the log holds the practice throws and the round. The clip must
- *   be at least warmup + practice + 5 + round seconds long.
+ *   (default 30; only the app's lengths: 30, 60, 90, 120 or 180) in the same page; the log holds
+ *   the practice throws and the round. The clip must be at least warmup + practice + 5 + round
+ *   seconds long.
  * - `--settings` skips Suggest targets and uses a saved setup (pattern box and targets): the text
  *   of the `juggle-targets.settings` entry in the app's localStorage, saved to a file.
  * - `--eval peaks|detections|both` runs `npm run eval:peaks` (needs peak marks for the clip) and/or
@@ -36,35 +37,45 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { drillLengthsSec } from '../src/game/drill.ts';
 import { ballCountOfClip } from '../src/labeler/labelCheck.ts';
 
-const argv = process.argv.slice(2).filter((a) => a !== '--');
-const clips: string[] = [];
-const opt = new Map<string, string>();
-for (let i = 0; i < argv.length; i++) {
-  const a = argv[i] ?? '';
-  if (!a.startsWith('--')) clips.push(a);
-  else if (a === '--round' || a === '--trial' || a === '--color-search') opt.set(a.slice(2), '1');
-  else if (a === '--score') opt.set('eval', 'peaks');
-  else opt.set(a.slice(2), argv[++i] ?? '');
-}
+// An unknown option, or one without its value, is an error: a typo must not run with the defaults.
+const { values: opt, positionals: clips } = parseArgs({
+  args: process.argv.slice(2).filter((a) => a !== '--'),
+  allowPositionals: true,
+  options: {
+    runs: { type: 'string', default: '1' },
+    practice: { type: 'string', default: '15' },
+    warmup: { type: 'string', default: '6' },
+    url: { type: 'string', default: 'http://localhost:5173' },
+    rate: { type: 'string', default: '1' },
+    sec: { type: 'string' },
+    settings: { type: 'string' },
+    eval: { type: 'string' },
+    opts: { type: 'string' },
+    balls: { type: 'string' },
+    score: { type: 'boolean', default: false },
+    round: { type: 'boolean', default: false },
+    trial: { type: 'boolean', default: false },
+    'color-search': { type: 'boolean', default: false },
+  },
+});
 if (clips.length === 0)
   throw new Error('usage: liveRound.ts <clip.mp4> [...] [--runs N] [--sec S]');
-const runs = Number(opt.get('runs') ?? 1);
-const baseUrl = opt.get('url') ?? 'http://localhost:5173';
-const warmupSec = Number(opt.get('warmup') ?? 6);
-const practiceSec = Number(opt.get('practice') ?? 15);
+const runs = Number(opt.runs);
+const baseUrl = opt.url;
+const warmupSec = Number(opt.warmup);
+const practiceSec = Number(opt.practice);
+const evalKind = opt.eval ?? (opt.score ? 'peaks' : undefined);
 const evals =
-  opt.get('eval') === 'both'
-    ? ['peaks', 'detections']
-    : opt.has('eval')
-      ? [opt.get('eval') ?? '']
-      : [];
-const rate = Number(opt.get('rate') ?? 1);
+  evalKind === 'both' ? ['peaks', 'detections'] : evalKind === undefined ? [] : [evalKind];
+const rate = Number(opt.rate);
 if (evals.some((e) => e !== 'peaks' && e !== 'detections') || !(rate > 0 && rate <= 1))
   throw new Error('--eval peaks|detections|both, --rate 0 < r <= 1');
-const roundMode = opt.has('round');
-const settingsFile = opt.get('settings');
+const roundMode = opt.round;
+const settingsFile = opt.settings;
 // Without a saved setup the app starts in Practice mode, and Suggest targets makes the setup.
 let settings: Record<string, unknown> = { version: 2 };
 if (settingsFile !== undefined) {
@@ -73,9 +84,14 @@ if (settingsFile !== undefined) {
 }
 const useSuggest = settingsFile === undefined;
 settings.source = 'file';
-if (opt.has('color-search')) settings.colorSearch = true;
-settings.drillSec = Number(opt.get('sec') ?? settings.drillSec ?? 30);
+if (opt['color-search']) settings.colorSearch = true;
+settings.drillSec = Number(opt.sec ?? settings.drillSec ?? 30);
 const roundSec = Number(settings.drillSec);
+// The app plays its default length instead of one it does not offer, so the wait would be wrong.
+if (!drillLengthsSec.includes(roundSec))
+  throw new Error(
+    `The app has no ${String(opt.sec ?? roundSec)} s round: use ${drillLengthsSec.filter((s) => s > 0).join(', ')}`,
+  );
 if (roundMode && !(roundSec > 0)) throw new Error('The round length is 0 (untimed): pass --sec 30');
 
 const port = 9555;
@@ -154,7 +170,7 @@ async function openAndPlay(
   clip: string,
   playbackRate = 1,
 ): Promise<{ duration: number; loop: boolean } | null> {
-  const url = `${baseUrl}/?clip=${encodeURIComponent(`/fixtures-private/${clip}`)}&autolog${opt.has('trial') ? '&trialmodels' : ''}${opt.has('opts') ? `&opts=${encodeURIComponent(opt.get('opts') ?? '')}` : ''}`;
+  const url = `${baseUrl}/?clip=${encodeURIComponent(`/fixtures-private/${clip}`)}&autolog${opt.trial ? '&trialmodels' : ''}${opt.opts === undefined ? '' : `&opts=${encodeURIComponent(opt.opts)}`}`;
   await send('Page.navigate', { url });
   await sleep(warmupSec * 1000);
   const state = (await evaluate(`(() => { const v = window.__juggleVideo();
@@ -181,7 +197,7 @@ for (const clip of clips) {
       }
     };
     // The ball count is the clip name's `4b` (3 for older clips), or --balls.
-    settings.ballCount = opt.has('balls') ? Number(opt.get('balls')) : ballCountOfClip(clip);
+    settings.ballCount = opt.balls === undefined ? ballCountOfClip(clip) : Number(opt.balls);
     await seedSettings(JSON.stringify(settings));
     const info = await openAndPlay(clip, useSuggest || roundMode ? 1 : rate);
     if (info === null) {

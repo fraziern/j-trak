@@ -65,21 +65,6 @@ export function activeZone(state: {
   return zone;
 }
 
-export function inZone(zone: PatternBox, xPx: number, yPx: number): boolean {
-  return xPx >= zone.x1 && xPx <= zone.x2 && yPx >= zone.y1 && yPx <= zone.y2;
-}
-
-/** The items whose box center is in the zone; all of them when there is no zone. */
-export function detectionsInZone<T extends { box: PatternBox }>(
-  zone: PatternBox | null,
-  detections: readonly T[],
-): readonly T[] {
-  if (zone === null) return detections;
-  return detections.filter((d) =>
-    inZone(zone, (d.box.x1 + d.box.x2) / 2, (d.box.y1 + d.box.y2) / 2),
-  );
-}
-
 /**
  * Reads the dev parameter `?zone=`: "off" (null), or JSON overriding some margins. Anything
  * missing or not a number of 0 or more keeps its default.

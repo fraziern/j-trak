@@ -3,6 +3,8 @@
  * storage; `ui/historyStore.ts` reads and writes the text. The wall-clock time (`endedAtMs`) only
  * labels a record; no physics uses it. A bad save gives an empty history, never an error.
  */
+import { isRecord } from '../util/isRecord';
+
 export const historyVersion = 1;
 /** The most rounds kept; the oldest are dropped. */
 export const maxRecords = 1000;
@@ -104,8 +106,6 @@ export interface HistoryFile {
   records: RoundRecord[];
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 const maybe = (v: unknown): v is number | null =>

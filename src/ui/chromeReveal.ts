@@ -21,7 +21,6 @@ export class ChromeReveal {
   private readonly transportReveal = new IdleReveal();
   /** The cursor over the stage: shown for a while after any mouse movement. */
   private readonly cursorReveal = new IdleReveal();
-  private timer: number | null = null;
   private lastDrawer: boolean | null = null;
   private lastTransport: boolean | null = null;
   private lastIdle: boolean | null = null;
@@ -105,15 +104,10 @@ export class ChromeReveal {
     window.addEventListener('pointermove', (e) => {
       if (e.buttons === 0 && e.target instanceof Node && !drawer.contains(e.target)) letGo();
     });
-    this.timer = window.setInterval(() => {
+    window.setInterval(() => {
       this.update();
     }, 150);
     this.update();
-  }
-
-  stop(): void {
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
   }
 
   private update(): void {

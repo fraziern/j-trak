@@ -3,6 +3,7 @@
  * reads and writes the text. Everything is in unmirrored video pixels or fractions of the box, as
  * elsewhere; the box also records the frame it was drawn on, so another frame size scales it.
  */
+import { isRecord } from '../util/isRecord';
 import { defaultBallCount, isBallCount, type BallCount } from './ballCount';
 import { defaultDrillSec, parseDrillSec } from './drill';
 import { parsePattern } from './history';
@@ -120,8 +121,6 @@ export function serializeSettings(settings: Settings): string {
   return JSON.stringify(settings);
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 function parseBox(v: unknown): SavedBox | null {

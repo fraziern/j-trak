@@ -4,130 +4,73 @@ import { LoadSupersededError, type FrameSource, type VideoInfo } from './capture
 import { FrameStats } from './capture/frameStats';
 import { RoiClient } from './capture/roiClient';
 import { VideoFileSource } from './capture/videoFileSource';
-import { identityClassIds } from './detect/ballClasses';
 import { WorkerDetector } from './detect/workerDetector';
 import { DetectionController } from './ui/detectionController';
 import { detectorModels, trialModels } from './detect/models';
 import { drawDetections } from './ui/detectionOverlay';
 import { drawTracks } from './ui/trackOverlay';
+import { bpmFromApexes, clampBpm } from './game/metronome';
 import {
-  bpmFromApexes,
-  clampBpm,
-  maxThrowsKept,
-  classifyTempo,
-  rollingTempo,
-  type TempoClass,
-} from './game/metronome';
-import { ArcadeTracker } from './game/arcade';
-import {
-  BallColorCounter,
   BallCountWatch,
   ballCountText,
   isBallCount,
   parseBallCount,
   type BallCount,
 } from './game/ballCount';
-import { dropSec } from './game/drop';
 import { ArcadePopups } from './ui/arcadePopups';
 import { SoundPack } from './ui/soundPack';
 import { Metronome } from './ui/metronome';
 import { drawFeedbackTrails } from './ui/feedbackTrail';
 import { drawThrowArcs } from './ui/throwArcs';
-import { ArcStore, buildArc } from './game/throwArcs';
 import { trailStyleLabels, trailStyles, type TrailStyle } from './game/trailShape';
 import { PatternBoxEditor, type PatternBox } from './game/patternBox';
 import { settingsVersion, type Settings, type SourceKind } from './game/settings';
 import { loadSettings, saveSettings } from './ui/settingsStore';
 import { PatternBoxInput } from './ui/patternBoxInput';
 import { drawPatternBox, drawTrackingZone } from './ui/patternBoxOverlay';
-import { activeZone, detectionsInZone, inZone, parseZoneParam } from './game/trackingZone';
-import {
-  TargetEditor,
-  maxRadiusFrac,
-  minRadiusFrac,
-  scalePair,
-  type TargetPair,
-} from './game/targets';
-import { isRoundMode, sniperScaleAt, sniperShrinkSec, type RoundMode } from './game/roundMode';
+import { activeZone, parseZoneParam } from './game/trackingZone';
+import { TargetEditor, maxRadiusFrac, minRadiusFrac, scalePair } from './game/targets';
+import { isRoundMode, sniperShrinkSec, type RoundMode } from './game/roundMode';
 import { TargetInput } from './ui/targetInput';
 import { drawTargets } from './ui/targetOverlay';
-import { PeakDetector, peakOptionsForFrame, type Peak } from './track/peakDetector';
-import { evaluatePeak, type HitResult } from './game/hits';
-import {
-  AutoCorrector,
-  isWorthMoving,
-  rebuildRun,
-  translatePair,
-  type RunPeak,
-  type Shift,
-} from './game/autoCorrect';
+import { TargetEffects } from './ui/targetEffects';
+import type { Peak } from './track/peakDetector';
 import { FeedbackLog } from './game/feedback';
 import {
   ApexMarks,
-  Countdown,
   clampFadeSec,
   minMarksForSuggestion,
   autoBox,
   suggestSetup,
 } from './game/practice';
-import { drillLabel, drillLengthsSec, formatClock, parseDrillSec } from './game/drill';
-import {
-  addRecord,
-  maxRecords,
-  type RoundRecord,
-  editRound,
-  parsePattern,
-  patternsOf,
-} from './game/history';
-import { analyzeRound } from './game/roundAnalysis';
-import { RoundTimeline, roundThrow, type RoundThrow } from './game/roundLog';
-import { Dashboard } from './ui/dashboard/dashboardView';
+import { drillLabel, drillLengthsSec, parseDrillSec } from './game/drill';
+import { parsePattern, patternsOf, type RoundRecord } from './game/history';
+import { storedRound } from './game/finishedRound';
+import { RoundFlow } from './game/roundFlow';
+import { RoundScorer, type ScoredPeak } from './game/roundScorer';
+import { RoundDashboard } from './ui/roundDashboard';
+import { RoundTimer } from './ui/roundTimer';
 import { captureStill, type Still } from './ui/stillCapture';
 import { ChromeReveal } from './ui/chromeReveal';
 import { Toast } from './ui/toast';
 import { drawApexMarks, drawCountdown } from './ui/practiceOverlay';
 import { AudioFeedback } from './ui/audioFeedback';
 import { drawFeedback } from './ui/feedbackOverlay';
-import { clearLegacyHistory, loadHistory, saveHistory } from './ui/historyStore';
-import { RoundStore, requestPersistence, storageStatus } from './ui/roundStore';
-import {
-  parseExport,
-  serializeExport,
-  type RoundDetail,
-  type StoredRound,
-} from './game/roundDetail';
+import { HistoryDialog } from './ui/historyDialog';
+import { RoundHistory } from './ui/roundHistory';
 import { registerOfflineSupport } from './ui/offline';
-import { renderHistory } from './ui/historyView';
 import { siteswapBalls } from './game/siteswap';
-import {
-  addBonus,
-  addResult,
-  emptyStats,
-  isScoreMode,
-  summarize,
-  type ScoreMode,
-  type StatsSummary,
-} from './game/stats';
+import { isScoreMode, type ScoreMode } from './game/stats';
 import { formatRows, scoreboardText, screenSide, statsRows } from './ui/statsPanel';
 import { downloadTextFile } from './ui/downloadFile';
-import { TrackLog, type LogRecord } from './track/trackLog';
-import { LiveErrorMeter } from './track/liveError';
-import {
-  TrackManager,
-  trackerOptionsForFrame,
-  type TrackManagerOptions,
-} from './track/trackManager';
+import type { TrackManagerOptions } from './track/trackManager';
+import { TrackingPipeline } from './track/trackingPipeline';
 import appVersion from 'virtual:git-version';
 import { Hud } from './ui/hud';
 import { Ema } from './util/ema';
+import { byId } from './ui/dom';
 import { PlaybackControls } from './ui/playbackControls';
 import { VideoCanvas } from './ui/videoCanvas';
-
-function byId<T extends HTMLElement>(id: string, type: new () => T): T {
-  const el = document.getElementById(id);
-  if (!(el instanceof type)) throw new Error(`Missing #${id}`);
-  return el;
-}
 
 const stage = byId('stage', HTMLElement);
 const stageMessage = byId('stage-message', HTMLElement);
@@ -162,10 +105,16 @@ controls.onScrubChange = (scrubbing) => {
   else scheduler.endSeekGesture();
 };
 const frameStats = new FrameStats();
-/** What the tracker saw and decided, for the "Save track log" button (SPEC 2.8). */
-const trackLog = new TrackLog();
-/** The frame on screen, so detector and color-search results can say when they arrived. */
-let lastFrameSec = 0;
+/** Dev only: `?opts={"resetRadiusPx":30}` overrides tracker options, to try values on a clip. */
+const devTrackerOptions: TrackManagerOptions = import.meta.env.DEV
+  ? (JSON.parse(new URLSearchParams(location.search).get('opts') ?? '{}') as TrackManagerOptions)
+  : {};
+/** The tracker and peak detector, with what they are fed and the track log. */
+const tracking = new TrackingPipeline({
+  expectedBalls: saved.ballCount,
+  trackerOptions: devTrackerOptions,
+  zone: currentZone,
+});
 
 /**
  * Stalls of the main thread go in the track log as notes, with what Chrome says ran (long
@@ -184,7 +133,7 @@ if (typeof PerformanceObserver !== 'undefined') {
           top === undefined
             ? ''
             : ` ${top.sourceFunctionName ?? ''} ${(top.sourceURL ?? '').split('/').pop() ?? ''}`;
-        trackLog.note(lastFrameSec, `long frame ${entry.duration.toFixed(0)} ms${where}`);
+        tracking.note(`long frame ${entry.duration.toFixed(0)} ms${where}`);
       }
     }).observe({ type: 'long-animation-frame', buffered: false });
   } catch {
@@ -194,46 +143,23 @@ if (typeof PerformanceObserver !== 'undefined') {
 /** How many balls the player juggles (SPEC 7.1); the tracker and Match my throws use it. */
 let ballCount: BallCount = saved.ballCount;
 const ballCountWatch = new BallCountWatch();
-/** The colors the tracker follows during a round: the round's ball count (SPEC 8.3). */
-const ballColors = new BallColorCounter();
-let tracker = new TrackManager({
-  expectedBalls: ballCount,
-  onEvent: (e) => {
-    trackLog.event(e);
-  },
-});
-let trackerHeightPx = 0;
-/** Peaks (SPEC 3.1) are scored against the targets and shown as feedback (3.5). */
-let peakDetector = new PeakDetector();
+/** Scores the peaks (SPEC 3.4): the stats, and the round's throws and arcs. */
+const scorer = new RoundScorer(tracking.log);
 const feedback = new FeedbackLog();
-/** The arcs of a round's scored throws, kept on screen when Visible arcs is on (SPEC 8.1). */
-const arcStore = new ArcStore();
 const audio = new AudioFeedback();
 const metronome = new Metronome(audio);
 const soundPack = new SoundPack(
   audio,
   import.meta.env.DEV ? new URLSearchParams(location.search).get('sounds') : null, // dev: ?sounds=alt tries public/sounds/alt/ first
 );
-const arcade = new ArcadeTracker();
 const arcadePopups = new ArcadePopups(byId('arcade', HTMLElement), (popup) => {
   soundPack.play(popup.kind);
 });
-/** The scored throws' apex times this round, for the rolling tempo (SPEC 5.10). */
-let throwTimesSec: number[] = [];
 const peakLatencyMs = new Ema(0.2);
 /** The last scored peak, for the HUD. */
 let lastResultText = '–';
-/** Peaks in this pass of the clip (reset by a seek, a loop or a new source), by what scoring did with them (HUD `peaks`). */
-const peakCounts = { hit: 0, miss: 0, low: 0, off: 0 };
-/** Session stats (SPEC 3.6): reset by the button, a new source, and a clip's seek or loop. */
-let stats = emptyStats();
-/** The scored throws behind `stats`, for the round dashboard (SPEC 5.8); cleared with them. */
-let roundThrows: RoundThrow[] = [];
-const roundTimeline = new RoundTimeline();
-/** Shifts the targets to fit the throws early in a run, once (SPEC 5.9). */
-const autoCorrector = new AutoCorrector();
-/** The track log's record of each of the run's peaks, to rewrite when they are scored again. */
-const runLogRecords = new Map<RunPeak['peak'], LogRecord>();
+/** The round being played: its phase, clock and target size. */
+const round = new RoundFlow();
 const statsPanel = byId('stats-panel', HTMLElement);
 const statsText = byId('stats-text', HTMLPreElement);
 const scoreValue = byId('score-value', HTMLElement);
@@ -271,7 +197,7 @@ scoreModeSelect.addEventListener('change', () => {
 /** Writes the panel: shown while the targets are, with the sides as they are drawn. */
 function renderStats(): void {
   statsPanel.hidden = !targetsToggle.checked;
-  const summary = summarize(stats);
+  const { summary } = scorer;
   statsText.textContent = formatRows(statsRows(summary, videoCanvas.mirrored));
   // The big score in the corner (SPEC 6.2, 6.4): by the chosen mode, the left/right breakout, then hits and streak.
   const board = scoreboardText(summary, scoreModeNow(), videoCanvas.mirrored);
@@ -285,182 +211,37 @@ function renderStats(): void {
   }
   shownScore = board.value;
 }
+/** By the button, a new round, a new source, and a clip's seek or loop. */
 function resetStats(): void {
-  stats = emptyStats();
-  roundThrows = [];
-  throwTimesSec = [];
-  arcade.reset();
+  scorer.reset();
   arcadePopups.clear();
-  arcStore.clear(); // a new round starts with no trails (SPEC 8.1)
-  autoCorrector.clear();
-  runLogRecords.clear();
   renderStats();
 }
 byId('stats-reset', HTMLButtonElement).addEventListener('click', resetStats);
-const historyDialog = byId('history-dialog', HTMLElement);
-const historyButton = byId('history-button', HTMLButtonElement);
-function closeHistory(): void {
-  historyDialog.hidden = true;
-  historyButton.focus();
-}
-const historyStorageEl = byId('history-storage', HTMLElement);
-/** Fills the history dialog: the rounds, and a line on whether the browser keeps them. */
-function showHistory(): void {
-  renderHistory(byId('history-body', HTMLElement), history, {
-    hasDetail: (r) => detailIds.has(r.endedAtMs),
-    open: (r) => {
-      void openPastRound(r);
-    },
-    remove: (r) => {
-      const when = new Date(r.endedAtMs).toLocaleString(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
-      const text =
-        r.throws === 0
-          ? `The round of ${when} has no throws (probably started by mistake). Delete it?`
-          : `Delete the round of ${when}, with its saved dashboard?`;
-      if (!window.confirm(text)) return history;
-      history = history.filter((h) => h.endedAtMs !== r.endedAtMs);
-      detailIds.delete(r.endedAtMs);
-      if (roundStore === null) saveHistory(history);
-      else {
-        void roundStore.remove(r.endedAtMs).catch(() => {
-          toast.show('The round could not be deleted from the device');
-        });
-      }
-      return history;
-    },
-    edit: (r, change) => {
-      const edited = editRound(r, change);
-      history = history.map((h) => (h.endedAtMs === r.endedAtMs ? edited : h));
-      if (roundStore === null) saveHistory(history);
-      else {
-        void roundStore.putRecord(edited).catch(() => {
-          toast.show('The change could not be saved on the device');
-        });
-      }
-      return history;
-    },
-  });
-  void storageStatus().then((text) => {
-    historyStorageEl.textContent = text;
-  });
-}
-historyButton.addEventListener('click', () => {
-  void historyReady.then(() => {
-    showHistory();
-    historyDialog.hidden = false;
-    byId('history-close', HTMLButtonElement).focus(); // so the keyboard can reach the card
-  });
+/** The saved rounds (SPEC 5.6, 8.3), and the card that shows them. */
+const roundHistory = new RoundHistory({
+  notify: (text) => {
+    toast.show(text);
+  },
 });
-byId('history-close', HTMLButtonElement).addEventListener('click', closeHistory);
-byId('history-clear', HTMLButtonElement).addEventListener('click', () => {
-  if (
-    history.length === 0 ||
-    !window.confirm('Delete all saved rounds, with their saved dashboards?')
-  )
-    return;
-  history = [];
-  detailIds = new Set();
-  saveHistory(history);
-  clearLegacyHistory();
-  void roundStore?.clear().catch(() => {
-    toast.show('The saved rounds could not be deleted from the device');
-  });
-  showHistory(); // nothing left: the card says so, and still offers Import
-});
-byId('history-export', HTMLButtonElement).addEventListener('click', () => {
-  void (async () => {
-    try {
-      await historyReady;
-      const rounds = roundStore
-        ? await roundStore.exportAll()
-        : history.map((record) => ({ record, detail: null }));
-      if (rounds.length === 0) {
-        toast.show('No rounds to export yet');
-        return;
-      }
-      const day = new Date().toISOString().slice(0, 10);
-      downloadTextFile(`jtrack-history-${day}.json`, serializeExport(rounds), 'application/json');
-    } catch {
-      toast.show('The history could not be exported');
-    }
-  })();
-});
-const historyImportInput = byId('history-import-input', HTMLInputElement);
-byId('history-import', HTMLButtonElement).addEventListener('click', () => {
-  historyImportInput.click();
-});
-historyImportInput.addEventListener('change', () => {
-  const file = historyImportInput.files?.[0];
-  historyImportInput.value = ''; // so the same file can be chosen again
-  if (file === undefined) return;
-  void (async () => {
-    try {
-      await historyReady;
-      const rounds = parseExport(await file.text());
-      if (rounds.length === 0) {
-        toast.show('That file has no rounds JTrack can read');
-        return;
-      }
-      const known = new Set(history.map((r) => r.endedAtMs));
-      const fresh = rounds.filter((r) => !known.has(r.record.endedAtMs));
-      // The newest rounds up to the limit stay: older imports past it are not saved at all.
-      const merged = [...history.map((record) => ({ record })), ...fresh]
-        .sort((x, y) => x.record.endedAtMs - y.record.endedAtMs)
-        .slice(-maxRecords);
-      const kept = new Set(merged.map((r) => r.record.endedAtMs));
-      const added = fresh.filter((r) => kept.has(r.record.endedAtMs));
-      if (roundStore) {
-        for (const round of added) await roundStore.put(round);
-      }
-      history = merged.map((r) => r.record);
-      detailIds = new Set(
-        [
-          ...detailIds,
-          ...added.flatMap((r) => (r.detail === null ? [] : [r.record.endedAtMs])),
-        ].filter((id) => kept.has(id)),
-      );
-      if (!roundStore) saveHistory(history);
-      showHistory();
-      const same = rounds.length - fresh.length;
-      toast.show(
-        `Imported ${String(added.length)} round${added.length === 1 ? '' : 's'}${same > 0 ? `, ${String(same)} already here` : ''}`,
-      );
-    } catch {
-      toast.show('The rounds could not be imported');
-    }
-  })();
-});
-historyDialog.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeHistory();
+const historyDialog = new HistoryDialog({
+  history: roundHistory,
+  openRound: (record) => void openPastRound(record),
+  notify: (text) => {
+    toast.show(text);
+  },
 });
 
-function resetPeakCounts(): void {
-  peakCounts.hit = peakCounts.miss = peakCounts.low = peakCounts.off = 0;
-}
 const roiClient = new RoiClient();
-/** Dev only: `?opts={"resetRadiusPx":30}` overrides tracker options, to try values on a clip. */
-const devTrackerOptions: TrackManagerOptions = import.meta.env.DEV
-  ? (JSON.parse(new URLSearchParams(location.search).get('opts') ?? '{}') as TrackManagerOptions)
-  : {};
 /** Dev only: `?noroi` switches the color search off, to compare the ring error without it. */
 const roiEnabled = !(import.meta.env.DEV && new URLSearchParams(location.search).has('noroi'));
 /** Dev only: `?zone=off` or `?zone={"side":0.3}` switches off or resizes the tracking zone. */
 const zoneMargins = parseZoneParam(
   import.meta.env.DEV ? new URLSearchParams(location.search).get('zone') : null,
 );
-/** Detector boxes and color blobs kept from the tracker for being outside the zone (HUD `zone`). */
-const zoneDropped = { boxes: 0, blobs: 0 };
-/** How far the rings drawn were from the detector's balls, a few frames later (SPEC 2.5). */
-let ringError = new LiveErrorMeter(50);
 /** Main-thread ms per frame spent on tracking: advance, the ROI step and the detector results. */
 const trackerMs = new Ema(0.1);
-/** Share of the ROI searches that found their ball, and the worker's ms per search. */
-const roiHitRate = new Ema(0.1);
-const roiWorkerMs = new Ema(0.1);
-/** Time spent in `tracker.ingest` since the last frame, added to that frame's tracker ms. */
+/** Time spent on detector and color-search results since the last frame, added to that frame's tracker ms. */
 let ingestMs = 0;
 const hud = new Hud(byId('hud', HTMLPreElement));
 const toast = new Toast(byId('toast', HTMLElement));
@@ -492,14 +273,14 @@ patternInput.addEventListener('change', () => {
 // Suggests the patterns already in the history, so one pattern is not saved under two spellings.
 patternInput.addEventListener('focus', () => {
   byId('pattern-list', HTMLDataListElement).replaceChildren(
-    ...patternsOf(history).map((p) => new Option(p)),
+    ...patternsOf(roundHistory.records).map((p) => new Option(p)),
   );
 });
 const ballCountSelect = byId('ball-count-select', HTMLSelectElement);
 ballCountSelect.value = String(ballCount);
 ballCountSelect.addEventListener('change', () => {
   ballCount = parseBallCount(ballCountSelect.value);
-  tracker.setExpectedBalls(ballCount);
+  tracking.setExpectedBalls(ballCount);
   ballCountWatch.reset();
   // A siteswap for another number of balls no longer applies; a pattern's name stays.
   const patternBalls = siteswapBalls(patternInput.value);
@@ -566,27 +347,23 @@ function logName(): string {
 }
 
 /** The track log so far, as the Save track log button and ?autolog write it. */
-function buildTrackLog(): ReturnType<TrackLog['toJSON']> {
-  const heightPx = trackerHeightPx;
-  zoneForTracker();
-  return trackLog.toJSON({
+function buildTrackLog(): ReturnType<TrackingPipeline['savedLog']> {
+  return tracking.savedLog({
     clip: logName(),
     widthPx: activeSource?.video.videoWidth ?? 0,
-    heightPx,
     app: appVersion,
     ...(detection.info === null ? {} : { detector: detection.info }),
-    options: heightPx > 0 ? { ...trackerOptionsForFrame(heightPx), ...devTrackerOptions } : {},
   });
 }
 function logFileName(): string {
   const base = logName()
     .replace(/\.[^.]+$/, '')
     .replace(/[^\w-]+/g, '_');
-  return `track-log-${base}-${lastFrameSec.toFixed(1)}s.json`;
+  return `track-log-${base}-${tracking.frameSec.toFixed(1)}s.json`;
 }
 
 byId('save-log-button', HTMLButtonElement).addEventListener('click', () => {
-  trackLog.note(lastFrameSec, 'saved'); // marks the moment you pressed the button
+  tracking.note('saved'); // marks the moment you pressed the button
   downloadTextFile(logFileName(), JSON.stringify(buildTrackLog()));
 });
 
@@ -607,7 +384,7 @@ if (autoLog) {
   hooks.__juggleSaveLog = () => saveRoundLog('clip-end');
 }
 async function saveRoundLog(note = 'round-end'): Promise<string> {
-  trackLog.note(lastFrameSec, note);
+  tracking.note(note);
   // Wall clock in the file name only, so repeated runs of one clip do not overwrite each other.
   const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
   const name = logFileName().replace(/\.json$/, `-${stamp}.json`);
@@ -644,17 +421,17 @@ videoCanvas.addOverlay((ctx, view) => {
   drawFeedbackTrails(
     ctx,
     view,
-    tracker.tracks,
+    tracking.tracker.tracks,
     trailStyle,
     metronomePulseToggle.checked ? metronome.pulse() : 0,
   );
 });
 // The visible arcs (SPEC 8.1): the arcs of the last few seconds' scored throws, fading, in the throwing hand's color.
 videoCanvas.addOverlay((ctx, view) => {
-  if (visibleTrailsToggle.checked) drawThrowArcs(ctx, view, arcStore.visible(lastFrameSec));
+  if (visibleTrailsToggle.checked) drawThrowArcs(ctx, view, scorer.arcs.visible(tracking.frameSec));
 });
 videoCanvas.addOverlay((ctx, view) => {
-  if (showTrackerAids()) drawTracks(ctx, view, tracker.tracks);
+  if (showTrackerAids()) drawTracks(ctx, view, tracking.tracker.tracks);
 });
 // The pattern box (SPEC 3.2) lives in unmirrored video pixels and outlasts a source switch: a
 // frame of another size scales it, and hiding it (the toggle) does not clear it.
@@ -685,17 +462,12 @@ function zoneWhen(practice: boolean): PatternBox | null {
     targets: targets.circles,
   });
 }
-/** The zone to filter the tracker's input with, noted in the track log when it changes. */
-function zoneForTracker(): PatternBox | null {
-  const zone = currentZone();
-  trackLog.zone(lastFrameSec, zone);
-  return zone;
-}
 function zoneHudText(): string {
   if (zoneMargins === null) return 'off';
   if (patternBox.box === null) return 'off (no pattern box)';
   if (practiceToggle.checked) return 'off (practice)';
-  return `on, ${String(zoneDropped.boxes)} boxes and ${String(zoneDropped.blobs)} blobs dropped`;
+  const { boxes, blobs } = tracking.zoneDropped;
+  return `on, ${String(boxes)} boxes and ${String(blobs)} blobs dropped`;
 }
 const targetsToggle = byId('targets-toggle', HTMLInputElement);
 const radiusSlider = byId('radius-slider', HTMLInputElement);
@@ -715,7 +487,7 @@ function updateEditing(): void {
   if (targetsOn) targetInput.setEnabled(true);
 }
 boxToggle.addEventListener('change', () => {
-  if (boxToggle.checked) autoCorrector.disarm(); // the setup is being changed by hand
+  if (boxToggle.checked) scorer.stopAutoCorrect(); // the setup is being changed by hand
   updateEditing();
   persistSoon();
 });
@@ -811,7 +583,7 @@ autoCorrectButton.addEventListener('click', () => {
   toast.show(
     autoCorrectToggle.checked ? 'Enabled target auto-correct' : 'Disabled target auto-correct',
   );
-  if (!autoCorrectToggle.checked) autoCorrector.disarm(); // back on takes effect next run
+  if (!autoCorrectToggle.checked) scorer.stopAutoCorrect(); // back on takes effect next run
   persistSoon();
 });
 const bpmSlider = byId('bpm-slider', HTMLInputElement);
@@ -823,7 +595,7 @@ const metronomeTailToggle = byId('metronome-tail-toggle', HTMLInputElement);
 const bpmNow = (): number => clampBpm(Number(bpmSlider.value));
 function setBpm(bpm: number): void {
   const value = clampBpm(bpm);
-  if (metronome.running) roundBpm = value; // the dashboard judges against the last tempo
+  if (metronome.running) round.bpm = value; // the dashboard judges against the last tempo
   bpmSlider.value = String(value);
   bpmLabel.textContent = `${String(value)} BPM`;
   metronome.setBpm(value);
@@ -858,12 +630,6 @@ matchBpmButton.addEventListener('click', () => {
 let roundMode: RoundMode = saved.roundMode;
 const modeButtons = [...byId('mode-buttons', HTMLElement).querySelectorAll('button')];
 const modeBadge = byId('mode-badge', HTMLElement);
-/** The targets' radius now, as a share of their set size: under 1 late in a sniper round. */
-let sniperScale = 1;
-function updateSniperScale(): void {
-  const leftMs = drillClock.leftMs(performance.now());
-  sniperScale = roundMode === 'sniper' && leftMs !== null ? sniperScaleAt(leftMs / 1000) : 1;
-}
 /** The pressed button, and the icon in the corner for beat and sniper. */
 function syncRoundMode(): void {
   for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === roundMode));
@@ -879,14 +645,14 @@ for (const button of modeButtons) {
     syncRoundMode();
     // Mid-round it takes effect now.
     if (mode !== 'beat') metronome.stop();
-    else if (roundRunning()) {
-      roundBpm = bpmNow();
-      metronome.start(roundBpm);
+    else if (round.phase === 'running') {
+      round.bpm = bpmNow();
+      metronome.start(round.bpm);
     }
-    if (drillEndTimer === null) updateSniperScale();
+    round.updateTargetScale(performance.now(), mode === 'sniper');
     videoCanvas.draw();
     // The running round's length, or else the menu's.
-    const roundSec = roundRunning() ? roundPlannedSec : drillSec();
+    const roundSec = round.phase === 'running' ? round.plannedSec : drillSec();
     if (mode === 'sniper' && roundSec === 0) say('Sniper needs a timed round: pick a Round length');
     persistSoon();
   });
@@ -898,13 +664,13 @@ metronomeTailToggle.addEventListener('change', () => {
   persistSoon();
 });
 byId('targets-reset-button', HTMLButtonElement).addEventListener('click', () => {
-  autoCorrector.disarm();
+  scorer.stopAutoCorrect();
   targets.reset();
   videoCanvas.draw();
   persistSoon();
 });
 byId('box-clear-button', HTMLButtonElement).addEventListener('click', () => {
-  autoCorrector.disarm();
+  scorer.stopAutoCorrect();
   patternBox.clear();
   videoCanvas.draw();
   persistSoon();
@@ -921,66 +687,22 @@ videoCanvas.addOverlay((ctx, view) => {
   targets.setFrame(view.widthPx, view.heightPx);
   const pair = targets.circles;
   if (targetsToggle.checked && pair !== null) {
+    const nowMs = performance.now();
+    if (targets.dragging) targetEffects.stopGlide(); // they follow the pointer
     drawTargets(
       ctx,
       view,
-      scalePair(glided(pair), sniperScale),
+      scalePair(targetEffects.placed(pair, nowMs), round.targetScale),
       !boxToggle.checked,
-      ringAlphaNow(),
+      targetEffects.ringAlpha(nowMs),
       metronomePulseToggle.checked ? metronome.pulse() : 0,
     );
   }
 });
-// After an auto-correction (SPEC 5.9) the circles are drawn gliding from where they were.
-const glideMs = 500;
-let glide: { shift: Shift; startMs: number } | null = null;
-let glideRedrawPending = false;
-function glided(pair: TargetPair): TargetPair {
-  if (glide === null) return pair;
-  const k = (performance.now() - glide.startMs) / glideMs;
-  if (k >= 1 || targets.dragging) {
-    glide = null;
-    return pair;
-  }
-  if (!glideRedrawPending) {
-    glideRedrawPending = true;
-    requestAnimationFrame(() => {
-      glideRedrawPending = false;
-      videoCanvas.draw();
-    });
-  }
-  const remaining = (1 - k) ** 3; // the share of the way still to go: fast at first, easing in
-  return translatePair(pair, {
-    dxPx: -remaining * glide.shift.dxPx,
-    dyPx: -remaining * glide.shift.dyPx,
-  });
-}
-// The outlines fade out while a timed round runs (the fill and center dots stay), and back in after it.
-const ringFadeMs = 800;
-let ringFrom = 1;
-let ringTo = 1;
-let ringStartMs = 0;
-let ringRedrawPending = false;
-function ringAlphaNow(): number {
-  const k = Math.min(1, (performance.now() - ringStartMs) / ringFadeMs);
-  // A paused frame has no loop to redraw during the fade. One redraw at a time: this is called by
-  // two overlays per draw, so scheduling one each would double the redraws every frame.
-  if (k < 1 && !ringRedrawPending) {
-    ringRedrawPending = true;
-    requestAnimationFrame(() => {
-      ringRedrawPending = false;
-      videoCanvas.draw();
-    });
-  }
-  return ringFrom + (ringTo - ringFrom) * k;
-}
-function fadeRingsTo(alpha: number): void {
-  if (alpha === ringTo) return;
-  ringFrom = ringAlphaNow();
-  ringTo = alpha;
-  ringStartMs = performance.now();
+/** The circles glide after an auto-correction, and their outlines fade out during a timed round. */
+const targetEffects = new TargetEffects(() => {
   videoCanvas.draw();
-}
+});
 // Practice mode (SPEC 5.2): apex dots that fade, and the countdown to scoring.
 const practiceToggle = byId('practice-toggle', HTMLInputElement);
 const practiceButton = byId('practice-button', HTMLButtonElement);
@@ -992,9 +714,6 @@ const fadeLabel = byId('fade-label', HTMLSpanElement);
 const practiceStatus = byId('practice-status', HTMLParagraphElement);
 const startButton = byId('start-button', HTMLButtonElement);
 const practiceMarks = new ApexMarks();
-const countdown = new Countdown();
-let countdownTimer: ReturnType<typeof setInterval> | null = null;
-let countdownLeft = 0;
 let trailFadeSec = clampFadeSec(saved.trailFadeSec);
 fadeSlider.value = String(trailFadeSec);
 fadeLabel.textContent = `${String(trailFadeSec)} s`;
@@ -1006,20 +725,25 @@ fadeSlider.addEventListener('input', () => {
 });
 videoCanvas.addOverlay((ctx, view) => {
   if (practiceToggle.checked) {
-    drawApexMarks(ctx, view, practiceMarks.active(lastFrameSec, trailFadeSec));
+    drawApexMarks(ctx, view, practiceMarks.active(tracking.frameSec, trailFadeSec));
   }
-  if (countdown.running && countdownLeft > 0) drawCountdown(ctx, view, countdownLeft);
+  if (round.startSecondsLeft > 0) drawCountdown(ctx, view, round.startSecondsLeft);
 });
 /** A practice message: in the drawer, and as a toast since the drawer is gone by the time it is read. */
 function say(text: string): void {
   practiceStatus.textContent = text;
   toast.show(text);
 }
-function stopCountdown(): void {
-  countdown.cancel();
-  countdownLeft = 0;
-  if (countdownTimer !== null) clearInterval(countdownTimer);
-  countdownTimer = null;
+/** The timer of the round's phase: a tick while starting and running, the wait while ending. */
+let phaseTimer: ReturnType<typeof setInterval> | null = null;
+function stopPhaseTimer(): void {
+  if (phaseTimer !== null) clearInterval(phaseTimer); // also clears a timeout
+  phaseTimer = null;
+}
+/** Cancels the Start countdown, if it is on. */
+function cancelStart(): void {
+  if (round.phase === 'starting') stopPhaseTimer();
+  round.cancelStart();
   startButton.disabled = false;
 }
 // The timed drill (SPEC 5.4): after the Start countdown, a round of the chosen length.
@@ -1028,184 +752,81 @@ for (const s of drillLengthsSec) drillSelect.add(new Option(drillLabel(s), Strin
 drillSelect.value = String(saved.drillSec);
 const drillSec = (): number => parseDrillSec(Number(drillSelect.value));
 drillSelect.addEventListener('change', persistSoon);
-const drillClock = new Countdown();
-let drillTimerId: ReturnType<typeof setInterval> | null = null;
-/** The round is over and its dashboard is up: throws are not scored until it is closed. */
-let drillOver = false;
-let drillEndTimer: ReturnType<typeof setTimeout> | null = null;
-let drillLastStepMs = 0;
 /** Throws are scored this long after the clock hits zero: a peak is found a little after its apex. */
 const drillGraceMs = 400;
 /** One beep a second from this many seconds left (3, 2, 1), then a longer one at zero. */
 const drillBeepFromSec = 3;
-/** An untimed run is on: a click on the video stops it (and shows the dashboard). */
-let untimedRun = false;
-const timerEl = byId('timer', HTMLElement);
-const drillSummaryEl = byId('drill-summary', HTMLElement);
-const dashboard = new Dashboard(byId('dashboard-body', HTMLElement));
+const roundTimer = new RoundTimer(byId('timer', HTMLElement));
+const roundDashboard = new RoundDashboard({
+  onAgain: () => {
+    historyDialog.hide(); // open if the round ended behind it
+    cancelRound();
+    startScoring();
+  },
+  onClose: () => {
+    cancelRound();
+    resetStats();
+    if (historyDialog.isOpen) historyDialog.focus(); // the round ended behind it
+  },
+  onClosePast: () => {
+    historyDialog.focus();
+  },
+});
 /** The frame at the start of the round, behind the dashboard's peaks. */
 let roundStill: Still | null = null;
-/** Seconds of footage the round covered when it ended. */
-let roundEndSec = 0;
-/** Ends the clock and clears the timer and the summary, without scoring. */
-function cancelDrill(): void {
-  drillClock.cancel();
+/** Ends a round in any phase without its dashboard, or closes that; a Start countdown goes on. */
+function cancelRound(): void {
+  if (round.phase !== 'starting') stopPhaseTimer();
+  round.cancel();
+  clearRound();
+}
+/** Clears what a running round has on the page: the sounds, the timer and the dashboard. */
+function clearRound(): void {
   metronome.stop();
-  if (drillEndTimer !== null) clearTimeout(drillEndTimer);
-  drillEndTimer = null;
-  if (drillTimerId !== null) clearInterval(drillTimerId);
-  drillTimerId = null;
-  drillOver = false;
-  untimedRun = false;
-  sniperScale = 1;
-  autoCorrector.disarm();
-  runLogRecords.clear();
-  glide = null;
-  timerEl.hidden = true;
-  timerEl.classList.remove('low');
-  timerEl.style.removeProperty('--timer-scale');
-  drillSummaryEl.hidden = true;
-  dashboard.clear();
-  fadeRingsTo(1);
+  scorer.stopAutoCorrect();
+  targetEffects.stopGlide();
+  roundTimer.hide();
+  roundDashboard.hide();
+  targetEffects.fadeRingsTo(1, performance.now());
   syncStartButton();
 }
-/** The clock hit zero: a final tone now, and the dashboard once the last throws have been scored. */
-function endDrill(fullSec?: number): void {
-  // The round's length when its clock ran out, else how long it ran before a click ended it.
-  roundTotalSec = fullSec ?? (performance.now() - roundStartMs) / 1000;
-  roundEndSec = roundTimeline.elapsedSec;
-  const endScale = sniperScale;
-  cancelDrill();
-  sniperScale = endScale; // the last throws, still to be scored, are judged at the size it ended at
-  audio.playEnd();
-  drillEndTimer = setTimeout(showDrillSummary, drillGraceMs);
+/** Ends the running round now, before its time or with no time set. */
+function endRound(): void {
+  round.end(performance.now(), scorer.elapsedSec);
+  onRoundEnding();
 }
-/** When the round (or untimed run) began, and how long it lasted: the dashboard's time. */
-let roundStartMs = 0;
-let roundTotalSec = 0;
-/** The metronome's BPM when this round started, 0 for a round without it (SPEC 5.10). */
-let roundBpm = 0;
-/** A round or untimed run is being scored. */
-const roundRunning = (): boolean => drillClock.running || untimedRun;
+/** The clock has stopped: a final tone now, and the dashboard once the last throws have been scored. */
+function onRoundEnding(): void {
+  stopPhaseTimer();
+  clearRound();
+  audio.playEnd();
+  phaseTimer = setTimeout(showRoundSummary, drillGraceMs);
+}
 const startButtonTitle = startButton.title;
 /** The Start button is a Stop button while a round or untimed run is being scored. */
 function syncStartButton(): void {
-  const stopping = roundRunning();
+  const stopping = round.phase === 'running';
   startButton.textContent = stopping ? 'Stop' : 'Start';
   startButton.title = stopping ? 'End the round now and show its dashboard' : startButtonTitle;
   startButton.classList.toggle('stop', stopping);
 }
-/** The length the round was set to, 0 for an untimed run. */
-let roundPlannedSec = 0;
-/** The saved rounds (SPEC 5.6), oldest first. */
-let history: RoundRecord[] = [];
-/** The saved rounds' store (SPEC 8.3), or null when IndexedDB is not available. */
-let roundStore: RoundStore | null = null;
-/** The rounds whose throws, arcs and still were kept, so their dashboards can be opened again. */
-let detailIds = new Set<number>();
-/**
- * Opens the store and loads the history. Rounds an older version kept in `localStorage` move into
- * it. Without IndexedDB the history stays in `localStorage` as before.
- */
-async function initHistory(): Promise<void> {
-  const legacy = loadHistory();
-  try {
-    roundStore = await RoundStore.open();
-    if (roundStore === null) {
-      history = legacy;
-    } else {
-      if (legacy.length > 0) {
-        const known = new Set((await roundStore.loadAll()).records.map((r) => r.endedAtMs));
-        for (const record of legacy) {
-          if (!known.has(record.endedAtMs)) await roundStore.put({ record, detail: null });
-        }
-        clearLegacyHistory(); // only once every round is in the new store
-      }
-      const all = await roundStore.loadAll();
-      history = all.records;
-      detailIds = all.withDetail;
-      void requestPersistence();
-    }
-  } catch {
-    roundStore = null; // keep what the old store had
-    history = legacy;
-  }
-  historyLoaded = true;
-  // A round that finished while this was loading: it is in the list, now it goes to the store too.
-  for (const round of earlyRounds.splice(0)) {
-    if (!history.some((r) => r.endedAtMs === round.record.endedAtMs)) {
-      history = addRecord(history, round.record);
-    }
-    persistRound(round);
-  }
-}
-/** The history is loaded (rounds finished before that wait in `earlyRounds`). */
-let historyLoaded = false;
-const earlyRounds: StoredRound[] = [];
-const historyReady = initHistory();
-/** Saves a finished round on the device. */
-function persistRound(round: StoredRound): void {
-  if (!historyLoaded) {
-    earlyRounds.push(round);
-    return;
-  }
-  const store = roundStore;
-  if (store === null) {
-    saveHistory(history);
-    return;
-  }
-  void store
-    .put(round)
-    .then(() => {
-      if (round.detail !== null) detailIds.add(round.record.endedAtMs);
-    })
-    .catch(() => {
-      toast.show('This round could not be saved on the device');
-    });
-  void requestPersistence();
-}
-function recordRound(summary: StatsSummary, detail: RoundDetail): void {
-  if (summary.scored === 0) return; // nothing was thrown: nothing to keep
-  const pattern = parsePattern(patternInput.value);
-  const record: RoundRecord = {
-    endedAtMs: Date.now(), // labels the record only; no physics uses it
-    durationSec: roundTotalSec,
-    plannedSec: roundPlannedSec,
-    points: summary.totalScore,
-    hits: summary.hits,
-    throws: summary.scored,
-    bestStreak: summary.bestStreak,
-    // A siteswap is certain; the colors can be misread.
-    balls: siteswapBalls(pattern) ?? ballColors.detected(ballCount),
-    ...(pattern === '' ? {} : { pattern }),
-    analysis: analyzeRound(
-      roundThrows,
-      Math.max(1, roundEndSec, ...roundThrows.map((t) => t.tSec)),
-    ),
-    ...(roundBpm > 0
-      ? {
-          metronome: {
-            bpm: roundBpm,
-            onTempo: summary.onTempo,
-            fast: summary.fast,
-            slow: summary.slow,
-          },
-        }
-      : {}),
-  };
-  history = addRecord(history, record);
-  persistRound({ record, detail });
-}
-function showDrillSummary(): void {
-  drillEndTimer = null;
-  drillOver = true;
+/** The round is over: saves it and shows its dashboard. */
+function showRoundSummary(): void {
+  phaseTimer = null;
+  round.close();
   if (autoLog) void saveRoundLog();
-  const summary = summarize(stats);
-  const earlier = history; // before this round joins it
+  const earlier = roundHistory.records; // before this round joins it
+  const { durationSec, plannedSec, footageSec, bpm } = round;
   const video = activeSource?.video;
-  const detail: RoundDetail = {
-    throws: [...roundThrows],
-    endSec: Math.max(1, roundEndSec, ...roundThrows.map((t) => t.tSec)),
+  const { record, detail } = storedRound({
+    endedAtMs: Date.now(),
+    durationSec,
+    plannedSec,
+    footageSec,
+    bpm,
+    patternText: patternInput.value,
+    ballsSeen: scorer.ballsSeen(ballCount),
+    throws: scorer.throws,
     mode: scoreModeNow(),
     mirrored: videoCanvas.mirrored,
     targets: targets.circles,
@@ -1214,142 +835,57 @@ function showDrillSummary(): void {
       heightPx: roundStill?.heightPx ?? (video?.videoHeight || canvas.height),
     },
     stillUrl: roundStill?.canvas.toDataURL('image/jpeg', 0.85) ?? null,
-    arcs: arcStore.counted(),
-    summary,
-    ...(roundBpm > 0 ? { metronomeBpm: roundBpm } : {}),
-  };
-  recordRound(summary, detail);
-  drillSummaryEl.hidden = false; // first: the charts are drawn at their size on screen
-  dashboard.show({
-    ...detail,
-    durationSec: roundTotalSec,
-    plannedSec: roundPlannedSec,
-    history: earlier,
+    arcs: scorer.arcs.counted(),
+    summary: scorer.summary,
   });
+  if (record.throws > 0) roundHistory.add({ record, detail }); // else there is nothing to keep
+  roundDashboard.show({ ...detail, durationSec, plannedSec, history: earlier });
   roundStill = null; // the dashboard holds its own copy
-  dashAgain.focus(); // so the keyboard can reach the dashboard
+  roundDashboard.focus(); // so the keyboard can reach the dashboard
   videoCanvas.draw();
 }
-/** A saved round's dashboard is open (from Round history), not the one that just ended. */
-let viewingPast = false;
-const dashTitle = byId('dashboard-title', HTMLElement);
-const dashAgain = byId('drill-again', HTMLButtonElement);
 /** Opens a saved round's dashboard again (SPEC 8.3). */
 async function openPastRound(record: RoundRecord): Promise<void> {
-  let detail: RoundDetail | null;
-  try {
-    detail = (await roundStore?.getDetail(record.endedAtMs)) ?? null;
-  } catch {
-    detail = null;
-  }
+  const detail = await roundHistory.getDetail(record);
+  if (round.phase === 'over') return; // a round ended meanwhile: its dashboard is up
   if (detail === null) {
     toast.show('This round’s dashboard was not kept');
     return;
   }
-  drillSummaryEl.hidden = false; // first: the charts are drawn at their size on screen
-  try {
-    dashboard.show({
-      ...detail,
-      durationSec: record.durationSec,
-      plannedSec: record.plannedSec,
-      history: history.filter((r) => r.endedAtMs < record.endedAtMs),
-    });
-  } catch {
-    drillSummaryEl.hidden = true; // a saved round that cannot be drawn leaves nothing half open
-    dashboard.clear();
+  const earlier = roundHistory.records.filter((r) => r.endedAtMs < record.endedAtMs);
+  if (!roundDashboard.showPast(record, detail, earlier))
     toast.show('This round’s dashboard could not be shown');
-    return;
-  }
-  viewingPast = true;
-  dashTitle.textContent = `Round of ${new Date(record.endedAtMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}${record.pattern === undefined ? '' : ` · ${record.pattern}`}`;
-  dashAgain.hidden = true;
-  byId('drill-close', HTMLButtonElement).focus();
 }
-function beginDrill(): void {
-  const seconds = drillSec();
-  roundStartMs = performance.now();
-  roundPlannedSec = seconds;
-  ballColors.reset();
-  roundTimeline.reset();
-  // Not if the pattern box was brought up during the countdown: the setup is being changed.
-  if (autoCorrectToggle.checked && !boxToggle.checked) autoCorrector.arm();
+/** The Start countdown is done: scoring begins. */
+function beginRound(): void {
+  // No auto-correct if the pattern box was brought up during the countdown: the setup is being changed.
+  scorer.begin(autoCorrectToggle.checked && !boxToggle.checked);
   roundStill = activeSource === null ? null : captureStill(activeSource.video);
-  if (seconds === 0) {
-    untimedRun = true;
-    syncStartButton();
-    return;
-  }
-  drillClock.start(performance.now(), seconds);
+  round.begin(performance.now(), drillSec());
   syncStartButton();
-  fadeRingsTo(0);
-  drillLastStepMs = performance.now();
-  const step = (): void => {
-    const nowMs = performance.now();
+  if (round.plannedSec > 0) targetEffects.fadeRingsTo(0, performance.now());
+  tickRound();
+  phaseTimer = setInterval(tickRound, 100);
+  round.bpm = roundMode === 'beat' ? bpmNow() : 0;
+  if (round.bpm > 0) metronome.start(round.bpm);
+}
+function tickRound(): void {
+  const tick = round.tick(performance.now(), {
     // A paused clip does not play, so the round waits for it.
-    if (activeSource?.kind === 'file' && activeSource.video.paused) {
-      drillClock.extend(nowMs - drillLastStepMs);
-    }
-    drillLastStepMs = nowMs;
-    updateSniperScale(); // before the tick, which stops a finished clock
-    const state = drillClock.tick(nowMs);
-    if (state === null) return;
-    if (state.finished) {
-      endDrill(seconds);
-      return;
-    }
-    timerEl.textContent = formatClock(state.secondsLeft);
-    timerEl.hidden = false;
-    timerEl.classList.toggle('low', state.secondsLeft <= 10);
-    // Bigger each second of the last 10: 1x at 10 s left, 2x at 0.
-    timerEl.style.setProperty(
-      '--timer-scale',
-      String(1 + (10 - Math.min(10, state.secondsLeft)) / 10),
-    );
-    if (state.changed && state.secondsLeft <= drillBeepFromSec) {
-      audio.playCountdownBeep();
-    }
-  };
-  step();
-  drillTimerId = setInterval(step, 100);
-}
-dashAgain.addEventListener('click', () => {
-  cancelDrill();
-  startScoring();
-});
-function closeDrill(): void {
-  if (viewingPast) {
-    // Back to Round history: the round just played, if any, is not touched.
-    viewingPast = false;
-    dashTitle.textContent = 'Round complete';
-    dashAgain.hidden = false;
-    drillSummaryEl.hidden = true;
-    dashboard.clear();
-    byId('history-close', HTMLButtonElement).focus();
-    return;
+    paused: activeSource?.kind === 'file' && activeSource.video.paused,
+    sniper: roundMode === 'sniper',
+    footageSec: scorer.elapsedSec,
+  });
+  if (tick === null) return;
+  if (!tick.timed) {
+    roundTimer.showElapsed(tick.elapsedSec);
+  } else if (tick.finished) {
+    onRoundEnding();
+  } else {
+    roundTimer.showLeft(tick.secondsLeft);
+    if (tick.changed && tick.secondsLeft <= drillBeepFromSec) audio.playCountdownBeep();
   }
-  cancelDrill();
-  resetStats();
 }
-byId('drill-close', HTMLButtonElement).addEventListener('click', closeDrill);
-// The dashboard is modal. On the window, in the capture phase: a click on a chart leaves the focus
-// on the page, and nothing behind (the drawer, the playback keys) may get Escape, Tab or Space.
-window.addEventListener(
-  'keydown',
-  (e) => {
-    if (drillSummaryEl.hidden) return;
-    if (e.key === 'Escape') {
-      closeDrill();
-    } else if (e.key === 'Tab') {
-      const close = byId('drill-close', HTMLButtonElement);
-      (document.activeElement === dashAgain || dashAgain.hidden ? close : dashAgain).focus();
-    } else if (e.code !== 'Space' || e.target instanceof HTMLButtonElement) {
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-  },
-  true,
-);
 const practiceLabel = byId('practice-label', HTMLElement);
 /** The large "Practice Mode" label on the stage, shown while practice is on. */
 function showPracticeLabel(): void {
@@ -1358,9 +894,9 @@ function showPracticeLabel(): void {
 }
 practiceToggle.addEventListener('change', () => {
   showPracticeLabel();
-  if (practiceToggle.checked) cancelDrill(); // moving the setup ends a round
+  if (practiceToggle.checked) cancelRound(); // moving the setup ends a round
   if (!practiceToggle.checked) {
-    stopCountdown();
+    cancelStart();
     practiceMarks.clear();
   }
   practiceStatus.textContent = practiceToggle.checked ? 'Throw a few, then Suggest targets' : '';
@@ -1368,12 +904,12 @@ practiceToggle.addEventListener('change', () => {
 });
 window.addEventListener('keydown', (e) => {
   if (!isShortcut(e, 'p')) return;
-  if (!historyDialog.hidden || !drillSummaryEl.hidden) return; // a dialog is up: not behind it
-  if (drillEndTimer !== null) return; // the round just ended: the dashboard is about to show
+  if (historyDialog.isOpen || roundDashboard.isOpen) return; // a dialog is up: not behind it
+  if (round.phase === 'ending') return; // the round just ended: the dashboard is about to show
   practiceToggle.click(); // as the switch: it fires `change`
 });
 byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
-  const marks = practiceMarks.active(lastFrameSec, trailFadeSec);
+  const marks = practiceMarks.active(tracking.frameSec, trailFadeSec);
   // No box drawn (the usual start): one implied by the throws serves as the targets' frame.
   const box = patternBox.box ?? autoBox(marks, patternBox.frameSize);
   const setup = box === null ? null : suggestSetup(box, marks);
@@ -1395,12 +931,12 @@ byId('suggest-button', HTMLButtonElement).addEventListener('click', () => {
 });
 /** Stops practice and counts down to scoring (the Start button, or a click on the video). */
 function startScoring(): void {
-  if (countdown.running) return;
+  if (round.phase === 'starting') return;
   if (patternBox.box === null) {
     say('Turn on Practice, throw a few, then Suggest targets');
     return;
   }
-  cancelDrill(); // a new start replaces a round in progress
+  cancelRound(); // a new start replaces a round in progress
   audio.unlock();
   soundPack.preload();
   // Scoring needs the targets shown and the box not being edited.
@@ -1410,17 +946,18 @@ function startScoring(): void {
   renderStats();
   persistSoon();
   startButton.disabled = true;
-  countdown.start(performance.now());
+  round.start(performance.now());
   const step = (): void => {
-    const state = countdown.tick(performance.now());
+    const state = round.tickStart(performance.now());
     if (state === null) return;
     if (state.finished) {
-      stopCountdown();
+      stopPhaseTimer();
+      startButton.disabled = false;
       practiceToggle.checked = false;
       showPracticeLabel();
       practiceMarks.clear();
       resetStats();
-      resetPeakCounts();
+      scorer.resetPeakCounts();
       say(
         roundMode === 'sniper' && drillSec() === 0
           ? 'Scoring (targets only shrink in a timed round)'
@@ -1429,23 +966,20 @@ function startScoring(): void {
             : 'Scoring',
       );
       audio.playTick(true);
-      beginDrill();
-      roundBpm = roundMode === 'beat' ? bpmNow() : 0;
-      if (roundBpm > 0) metronome.start(roundBpm);
+      beginRound();
     } else {
-      countdownLeft = state.secondsLeft;
       practiceStatus.textContent = `Starting in ${String(state.secondsLeft)}…`;
       if (state.changed) audio.playTick(false);
     }
     videoCanvas.draw(); // a paused frame is not redrawn by the frame loop
   };
   step();
-  countdownTimer = setInterval(step, 100);
+  phaseTimer = setInterval(step, 100);
 }
 startButton.addEventListener('click', () => {
   // While a round runs the button reads Stop: it ends the round (and shows the dashboard), as a
   // click on the video does. Otherwise it starts one.
-  if (roundRunning()) endDrill();
+  if (round.phase === 'running') endRound();
   else startScoring();
 });
 
@@ -1469,29 +1003,30 @@ canvas.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= clickSlopPx) return;
   press.moved = true;
   if (!press.onTarget) return;
-  if (countdown.running) {
-    stopCountdown(); // moving the setup cancels a start in progress
+  if (round.phase === 'starting') {
+    cancelStart(); // moving the setup cancels a start in progress
     practiceStatus.textContent = '';
   }
-  // Not during a round: the targets move under the scoring, which carries on (auto-correct stops).
-  if (practiceToggle.checked || roundRunning()) return;
+  scorer.stopAutoCorrect(); // the targets were placed by hand: not moved again in this run
+  // Not during a round: the targets move under the scoring, which carries on.
+  if (practiceToggle.checked || round.phase === 'running') return;
   practiceToggle.checked = true;
   practiceToggle.dispatchEvent(new Event('change'));
 });
 /** What a click on the video does (and Space with the camera): start, cancel a start, or end a run. */
 function runAction(): void {
-  if (drillEndTimer !== null) return; // the round just ended: the dashboard is about to show
-  if (countdown.running) {
+  if (round.phase === 'ending') return; // the round just ended: the dashboard is about to show
+  if (round.phase === 'starting') {
     // A click during the Start countdown cancels it, and the round that would follow.
-    stopCountdown();
+    cancelStart();
     say('Start canceled');
     videoCanvas.draw();
     return;
   }
   // Practice or not: a click starts a run, unless one is starting.
   if (boxToggle.checked) return;
-  if (untimedRun || drillClock.running)
-    endDrill(); // a run or a timed round in progress: the click ends it (and shows the dashboard)
+  if (round.phase === 'running')
+    endRound(); // a run or a timed round in progress: the click ends it (and shows the dashboard)
   else startScoring();
 }
 canvas.addEventListener('pointerup', (e) => {
@@ -1513,7 +1048,7 @@ window.addEventListener(
     ) {
       return;
     }
-    if (!historyDialog.hidden || !drillSummaryEl.hidden) return; // a dialog is up: not behind it
+    if (historyDialog.isOpen || roundDashboard.isOpen) return; // a dialog is up: not behind it
     const t = e.target;
     if (t instanceof HTMLButtonElement || t instanceof HTMLSelectElement) return;
     if (t instanceof HTMLTextAreaElement) return;
@@ -1533,8 +1068,8 @@ videoCanvas.addOverlay((ctx, view) => {
   drawFeedback(
     ctx,
     view,
-    feedback.active(lastFrameSec),
-    ringAlphaNow(),
+    feedback.active(tracking.frameSec),
+    targetEffects.ringAlpha(performance.now()),
     metronomeRippleToggle.checked,
   );
 });
@@ -1553,28 +1088,7 @@ detection.onResult = () => {
   const tSec = detection.latestMediaTimeSec;
   if (tSec !== null) {
     const startMs = performance.now();
-    const balls = detectionsInZone(zoneForTracker(), detection.ballDetections);
-    zoneDropped.boxes += detection.ballDetections.length - balls.length;
-    tracker.ingest(tSec, balls);
-    trackLog.detections(
-      lastFrameSec,
-      tSec,
-      detection.ballDetections.map((d) => ({
-        ...d.box,
-        score: d.score,
-        classId: d.classId,
-        ...(d.color === undefined
-          ? {}
-          : { hueDeg: d.color.hueDeg, saturation: d.color.saturation }),
-      })),
-    );
-    ringError.compare(
-      tSec,
-      balls.map((d) => ({
-        xPx: (d.box.x1 + d.box.x2) / 2,
-        yPx: (d.box.y1 + d.box.y2) / 2,
-      })),
-    );
+    tracking.detections(tSec, detection.ballDetections);
     ingestMs += performance.now() - startMs;
   }
   // A paused frame isn't redrawn by the frame loop, so show its boxes now.
@@ -1582,17 +1096,7 @@ detection.onResult = () => {
 };
 roiClient.onResult = (tSec, results, workerMs) => {
   const startMs = performance.now();
-  const zone = zoneForTracker();
-  for (const r of results) {
-    trackLog.blob(lastFrameSec, tSec, r.id, r.blob);
-    if (r.blob === null) continue;
-    if (zone !== null && !inZone(zone, r.blob.xPx, r.blob.yPx)) zoneDropped.blobs++;
-    else tracker.applyBlob(r.id, r.blob.xPx, r.blob.yPx, tSec);
-  }
-  if (results.length > 0) {
-    roiHitRate.add(results.filter((r) => r.blob !== null).length / results.length);
-  }
-  roiWorkerMs.add(workerMs);
+  tracking.blobs(tSec, results, workerMs);
   ingestMs += performance.now() - startMs;
 };
 detection.onStatusChange = () => {
@@ -1614,58 +1118,27 @@ scheduler.onFrame((frame) => {
   // Boxes from before a seek/loop belong to another moment: drop them.
   if (frame.discontinuity) {
     detection.clearResults();
-    tracker.reset();
-    peakDetector.reset();
+    tracking.discontinuity(frame.mediaTimeSec);
     feedback.clear();
     practiceMarks.clear();
     lastResultText = '–';
-    resetPeakCounts(); // the HUD counts are for this pass of the clip
-    zoneDropped.boxes = zoneDropped.blobs = 0;
+    scorer.resetPeakCounts(); // the HUD counts are for this pass of the clip
     // A clip's seek or loop starts a new pass; a camera has no such thing, so its session goes on.
     // (not mid-round: a clip shorter than the round loops, and the round counts all of it)
-    const inRound = drillClock.running || untimedRun || drillEndTimer !== null;
+    const inRound = round.phase === 'running' || round.phase === 'ending';
     if (activeSource?.kind === 'file' && !inRound) resetStats();
-    trackLog.note(frame.mediaTimeSec, 'discontinuity');
     roiClient.cancel(); // its answer is about the old moment
-    ringError.reset();
-  }
-  const heightPx = activeSource?.video.videoHeight ?? 0;
-  if (heightPx > 0 && heightPx !== trackerHeightPx) {
-    trackerHeightPx = heightPx; // pixel gates and gravity scale with the frame
-    ringError = new LiveErrorMeter(0.05 * heightPx, { maxPairPx: 0.15 * heightPx });
-    peakDetector = new PeakDetector(peakOptionsForFrame(heightPx));
-    tracker = new TrackManager({
-      ...trackerOptionsForFrame(heightPx),
-      expectedBalls: ballCount, // only acts with `fullBirthBoost` (dev: `?opts=`); off by default
-      ...devTrackerOptions,
-      firstId: tracker.nextTrackId,
-      onEvent: (e) => {
-        trackLog.event(e);
-      },
-    });
   }
   const trackStartMs = performance.now();
-  lastFrameSec = frame.mediaTimeSec;
-  roundTimeline.advance(frame.mediaTimeSec, frame.discontinuity);
-  tracker.advance(frame.mediaTimeSec);
-  if (roundRunning()) {
-    const confirmed = tracker.tracks.filter((t) => t.status === 'active' || t.status === 'dormant');
-    if (confirmed.some((t) => t.status === 'active'))
-      ballColors.observe(
-        confirmed.map((t) => t.classId).filter((id) => identityClassIds.includes(id)),
-      );
-  }
-  trackLog.frame(frame.mediaTimeSec, tracker.tracks);
-  const scored = scorePeaks(frame.mediaTimeSec);
+  const peaks = tracking.frame(frame.mediaTimeSec, activeSource?.video.videoHeight ?? 0);
+  scorer.frame(frame.mediaTimeSec, frame.discontinuity);
+  if (round.phase === 'running') scorer.observeBalls(tracking.tracker.tracks);
+  const scored = scorePeaks(frame.mediaTimeSec, peaks);
   autoCorrectTargets(frame.mediaTimeSec);
   if (roiEnabled && colorSearchToggle.checked && activeSource !== null && !roiClient.busy) {
-    const regions = tracker.roiRequests();
+    const regions = tracking.roiRequests();
     if (regions.length > 0) void roiClient.search(activeSource.video, frame.mediaTimeSec, regions);
   }
-  ringError.record(
-    frame.mediaTimeSec,
-    tracker.tracks.filter((t) => t.status === 'active'),
-  );
   trackerMs.add(performance.now() - trackStartMs + ingestMs);
   ingestMs = 0;
   if (activeSource !== null) {
@@ -1684,157 +1157,81 @@ scheduler.onFrame((frame) => {
   frameCpuMs.add(performance.now() - startMs); // shown on the next HUD update
 });
 
-const outcomeOf = (result: HitResult | null): 'hit' | 'miss' | 'low' =>
-  result === null ? 'low' : result.hit ? 'hit' : 'miss';
-const loggedTarget = (result: HitResult | null) =>
-  result === null
-    ? undefined
-    : {
-        xPx: result.peak.xPx - result.dxPx,
-        yPx: result.peak.yPx - result.dyPx,
-        radiusPx: result.hitRadiusPx,
-        distPx: result.distPx,
-      };
-
-/**
- * When due (early in a run, once), shifts the targets to fit the throws and
- * scores those throws again against them (SPEC 5.9).
- */
+/** When due (early in a run, once), shifts the targets to fit the throws (SPEC 5.9). */
 function autoCorrectTargets(tSec: number): void {
   if (practiceToggle.checked || !targetsToggle.checked || boxToggle.checked) return;
   if (targets.dragging) return; // not from under the pointer
-  autoCorrector.checkDrop(roundTimeline.elapsedSec);
-  const due = autoCorrector.take(roundTimeline.elapsedSec);
-  if (due === null) return;
-  const radiusPx = targets.circles?.right.radiusPx;
-  if (radiusPx === undefined || !isWorthMoving(due.shift, radiusPx)) return;
-  const shift = targets.shift(due.shift.dxPx, due.shift.dyPx); // less if the frame stops it
-  if (shift === null || (shift.dxPx === 0 && shift.dyPx === 0)) return;
-  const { before, after, run } = autoCorrector.apply({ shift, from: due.from });
-  ({ stats, throws: roundThrows } = rebuildRun(run, roundTimeline));
-  after.forEach((p, i) => {
-    const was = before[i]?.result ?? null;
-    arcStore.setCounted(p.peak, p.result !== null);
-    // The HUD's counts are for this pass of the clip.
-    if (p.segment === roundTimeline.segment) {
-      peakCounts[outcomeOf(was)]--;
-      peakCounts[outcomeOf(p.result)]++;
-    }
-    const record = runLogRecords.get(p.peak);
-    if (record !== undefined) {
-      trackLog.rescorePeak(record, p.peak, outcomeOf(p.result), loggedTarget(p.result));
-    }
-  });
-  trackLog.note(
-    tSec,
-    `targets auto-corrected by ${shift.dxPx.toFixed(0)}, ${shift.dyPx.toFixed(0)} px`,
-  );
-  glide = { shift, startMs: performance.now() };
+  const shift = scorer.autoCorrect(tSec, targets);
+  if (shift === null) return;
+  targetEffects.startGlide(shift, performance.now());
   renderStats();
   persistSoon();
   toast.show('Targets adjusted');
 }
 
 /**
- * Keeps the arc of a scored peak (SPEC 8.1) whether or not Visible arcs is on, since the
- * dashboard shows them; `counted` is whether the peak is a hit or a miss, and auto-correct can
- * score it again.
+ * Scores this frame's peaks against the targets and gives the feedback. Scores only while the
+ * targets are shown and the pattern box is not being edited. Returns the peaks that were scored.
  */
-function keepArc(peak: Peak, counted: boolean): void {
-  const track = tracker.tracks.find((t) => t.id === peak.trackId);
-  if (track === undefined) return;
-  const arc = buildArc(peak, track.trail, tracker.gravityPxPerS2, { ballSizePx: track.sizePx });
-  if (arc !== null) arcStore.add(arc, counted);
-}
-
-/**
- * Finds this frame's peaks and scores them against the targets, adding feedback (and a tone for a
- * hit). Scores only while the targets are shown and the pattern box is not being edited. Returns
- * the peaks that were scored.
- */
-function scorePeaks(tSec: number): { tSec: number }[] {
-  const peaks = peakDetector.update(tSec, tracker.tracks, tracker.gravityPxPerS2);
-  const pair = targets.circles;
+function scorePeaks(tSec: number, peaks: readonly Peak[]): Peak[] {
   // After a drop or a pause the throw rate is no longer on tempo, and the tail should stop.
-  const lastThrowSec = throwTimesSec[throwTimesSec.length - 1];
-  if (metronome.onTempo && lastThrowSec !== undefined && tSec - lastThrowSec >= dropSec)
-    metronome.onTempo = false;
+  if (metronome.onTempo && scorer.tempoLost(tSec)) metronome.onTempo = false;
+  const pair = targets.circles;
   // Not during the Start countdown (a round's Again), and not once the round's dashboard is up.
   const scoring =
+    !practiceToggle.checked &&
     pair !== null &&
     targetsToggle.checked &&
     !boxToggle.checked &&
-    !drillOver &&
-    !countdown.running;
-  const scored: { tSec: number }[] = [];
+    round.phase !== 'over' &&
+    round.phase !== 'starting';
+  const scored: Peak[] = [];
   for (const peak of peaks) {
-    if (practiceToggle.checked) {
-      // Practice (SPEC 5.2): the apex leaves a fading dot and is not scored.
-      practiceMarks.add({
-        xPx: peak.xPx,
-        yPx: peak.yPx,
-        tSec: peak.detectedSec,
-        apexSec: peak.tSec,
-      });
-      peakCounts.off++;
-      trackLog.peak(peak, 'off');
-      continue;
-    }
     if (!scoring) {
-      peakCounts.off++;
-      trackLog.peak(peak, 'off');
+      // Practice (SPEC 5.2): the apex leaves a fading dot.
+      if (practiceToggle.checked)
+        practiceMarks.add({
+          xPx: peak.xPx,
+          yPx: peak.yPx,
+          tSec: peak.detectedSec,
+          apexSec: peak.tSec,
+        });
+      scorer.skip(peak);
       continue;
     }
-    const result = evaluatePeak(peak, pair, { radiusScale: sniperScale });
-    keepArc(peak, result !== null);
-    peakCounts[outcomeOf(result)]++;
-    const record = trackLog.peak(peak, outcomeOf(result), loggedTarget(result));
-    // The metronome rewards the throw rate, not the beat (SPEC 5.10): the tempo of the last few
-    // throws against the BPM, whatever the phase.
-    let tempo: TempoClass | null = null;
-    if (result !== null && metronome.running) {
-      throwTimesSec.push(peak.tSec);
-      if (throwTimesSec.length > maxThrowsKept) throwTimesSec.shift();
-      tempo = classifyTempo(rollingTempo(throwTimesSec), bpmNow());
-      metronome.onTempo = tempo === 'onTempo';
-    }
-    const popups = result === null ? [] : arcade.onThrow(result.hit, tempo);
-    const bonus = popups.reduce((sum, p) => sum + p.points, 0);
-    if (autoCorrector.active) {
-      const at = { tSec: roundTimeline.timeOf(peak.tSec), segment: roundTimeline.segment };
-      autoCorrector.add({
-        peak,
-        targets: pair,
-        radiusScale: sniperScale,
-        result,
-        ...at,
-        tempo,
-        bonus,
-      });
-      runLogRecords.set(peak, record);
-    }
-    if (result === null) continue; // a low pass
-    feedback.add(result, result.hit && tempo === 'onTempo');
-    stats = addResult(stats, result, tempo);
-    stats = addBonus(stats, bonus);
-    for (const popup of popups) {
-      if (!arcadeToggle.checked) break; // the bonus counts either way; the show is optional
-      arcadePopups.show(popup); // its sound plays as it appears
-    }
-    roundThrows.push(roundThrow(result, roundTimeline));
-    renderStats();
-    if (!result.hit) {
-      // misses.wav, or the synthesized thud while it loads or if the file is missing.
-      if (missSoundToggle.checked && !soundPack.play('misses')) audio.playMiss();
-    } else if (!metronome.running) audio.playHit(result.score); // the ticks are the sound
-    // The side as drawn: the mirrored display swaps the video-space sides.
-    const shownSide = screenSide(result.side, videoCanvas.mirrored);
-    lastResultText = result.hit
-      ? `hit ${shownSide} ${String(result.score)} (dx ${result.dxPx.toFixed(0)}, dy ${result.dyPx.toFixed(0)} px)`
-      : `miss ${shownSide} (${result.distPx.toFixed(0)} px out of ${result.hitRadiusPx.toFixed(0)})`;
+    const { tracks, gravityPxPerS2 } = tracking.tracker;
+    const outcome = scorer.score(peak, {
+      targets: pair,
+      radiusScale: round.targetScale,
+      bpm: metronome.running ? bpmNow() : null,
+      tracks,
+      gravityPxPerS2,
+    });
+    if (outcome === null) continue; // a low pass
+    showScored(outcome);
     scored.push(peak);
   }
   return scored;
+}
+
+/** The feedback for a hit or a miss: on the stage, in the stats and as a sound. */
+function showScored({ result, tempo, popups }: ScoredPeak): void {
+  if (metronome.running) metronome.onTempo = tempo === 'onTempo';
+  feedback.add(result, result.hit && tempo === 'onTempo');
+  if (arcadeToggle.checked) {
+    // The bonus counts either way; the show is optional. Its sound plays as it appears.
+    for (const popup of popups) arcadePopups.show(popup);
+  }
+  renderStats();
+  if (!result.hit) {
+    // misses.wav, or the synthesized thud while it loads or if the file is missing.
+    if (missSoundToggle.checked && !soundPack.play('misses')) audio.playMiss();
+  } else if (!metronome.running) audio.playHit(result.score); // the ticks are the sound
+  // The side as drawn: the mirrored display swaps the video-space sides.
+  const shownSide = screenSide(result.side, videoCanvas.mirrored);
+  lastResultText = result.hit
+    ? `hit ${shownSide} ${String(result.score)} (dx ${result.dxPx.toFixed(0)}, dy ${result.dyPx.toFixed(0)} px)`
+    : `miss ${shownSide} (${result.distPx.toFixed(0)} px out of ${result.hitRadiusPx.toFixed(0)})`;
 }
 
 /** The live camera's real settings (label, size, fps), to see what a phone's front camera gives. */
@@ -1864,6 +1261,8 @@ function updateHud(mediaTimeSec: number, frameIndex: number | null): void {
   hud.set('frame cpu', Number.isNaN(frameCpuMs.value) ? '–' : `${frameCpuMs.value.toFixed(2)} ms`);
   hud.set('t', `${mediaTimeSec.toFixed(3)} s`);
   hud.set('frame', frameIndex === null ? '–' : `#${String(frameIndex)}`);
+  const { tracker, frameHeightPx, ringError, roiHitRate, roiWorkerMs } = tracking;
+  const { peakCounts } = scorer;
   const all = tracker.tracks;
   const live = all.filter((t) => t.status === 'active');
   const held = all.filter((t) => t.status === 'dormant');
@@ -1883,8 +1282,8 @@ function updateHud(mediaTimeSec: number, frameIndex: number | null): void {
   hud.set('balls', mismatch === null ? ballsText : `${ballsText}: check the tracking`);
   hud.set(
     'gravity',
-    trackerHeightPx > 0
-      ? `${tracker.gravityPxPerS2.toFixed(0)} px/s² (${(tracker.gravityPxPerS2 / trackerHeightPx).toFixed(2)} H/s², ${String(tracker.gravityFitCount)} fits)`
+    frameHeightPx > 0
+      ? `${tracker.gravityPxPerS2.toFixed(0)} px/s² (${(tracker.gravityPxPerS2 / frameHeightPx).toFixed(2)} H/s², ${String(tracker.gravityFitCount)} fits)`
       : '–',
   );
   hud.set('zone', zoneHudText());
@@ -1973,23 +1372,18 @@ function deactivate(): void {
   frameStats.reset();
   frameCpuMs.reset();
   trackerMs.reset();
-  roiHitRate.reset();
-  roiWorkerMs.reset();
   roiClient.cancel();
-  ringError.reset();
-  peakDetector.reset();
   feedback.clear();
   practiceMarks.clear(); // another source has its own media-time base
-  stopCountdown();
-  cancelDrill();
+  cancelStart();
+  cancelRound();
   practiceStatus.textContent = '';
   peakLatencyMs.reset();
   lastResultText = '–';
-  resetPeakCounts();
+  scorer.resetPeakCounts();
   resetStats();
   detection.clearResults();
-  tracker.reset();
-  tracker.resetGravity(); // another source, another camera setup
+  tracking.reset(); // another source, another camera setup
   hud.clear();
 }
 
@@ -2024,7 +1418,7 @@ async function activate(source: FrameSource, start: () => Promise<VideoInfo>): P
 function openClip(load: () => Promise<VideoInfo>): Promise<void> {
   return activate(fileSource, async () => {
     loadedClip = null; // the element's previous clip is being replaced
-    trackLog.clear();
+    tracking.log.clear();
     const info = await load();
     loadedClip = info;
     return info;
@@ -2055,7 +1449,7 @@ function syncSourceButtons(kind: SourceKind | null): void {
 
 cameraButton.addEventListener('click', () => {
   if (activeSource === cameraSource) return;
-  trackLog.clear(); // the log would otherwise still hold the clip's records
+  tracking.log.clear(); // the log would otherwise still hold the clip's records
   void activate(cameraSource, () => cameraSource.start());
 });
 
@@ -2110,16 +1504,14 @@ if (import.meta.env.DEV) {
 // Dev only: ?demodash shows the round dashboard with made-up data, no round needed.
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demodash')) {
   void import('./dev/demoRound').then(({ demoRound }) => {
-    drillSummaryEl.hidden = false; // first: the charts are drawn at their size on screen
-    dashboard.show(demoRound(videoCanvas.mirrored));
+    roundDashboard.show(demoRound(videoCanvas.mirrored));
   });
 }
 
 // Dev only: ?demohistory shows Round history with made-up rounds (nothing is saved).
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demohistory')) {
   void import('./dev/demoRound').then(({ demoHistory }) => {
-    historyDialog.hidden = false;
-    renderHistory(byId('history-body', HTMLElement), demoHistory());
+    historyDialog.showDemo(demoHistory());
   });
 }
 
@@ -2129,7 +1521,7 @@ if (
   saved.source === 'camera' &&
   !(import.meta.env.DEV && new URLSearchParams(location.search).has('clip'))
 ) {
-  trackLog.clear();
+  tracking.log.clear();
   void activate(cameraSource, () => cameraSource.start());
 }
 

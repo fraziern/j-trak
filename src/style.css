@@ -203,25 +203,6 @@ body {
   color: var(--muted);
 }
 
-.drill-rows {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: space-between;
-  gap: 6px 24px;
-  margin: 0 0 18px;
-  font-size: 0.875rem;
-  text-align: left;
-}
-
-.drill-rows dt {
-  color: var(--muted);
-}
-
-.drill-rows dd {
-  margin: 0;
-  text-align: right;
-}
-
 .card .buttons {
   justify-content: center;
 }
@@ -472,7 +453,7 @@ body {
   position: absolute;
   top: 18px;
   left: 24px;
-  /* Grows through the last 10 seconds: main.ts sets --timer-scale from 1 to 2. */
+  /* Grows through the last 10 seconds: roundTimer.ts sets --timer-scale from 1 to 2. */
   transform: scale(var(--timer-scale, 1));
   transform-origin: top left;
   transition: transform 0.4s ease-out;

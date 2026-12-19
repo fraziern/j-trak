@@ -10,7 +10,7 @@ import { previousRounds, tempoOf } from '../../game/roundMetrics';
 import type { ScoreMode, StatsSummary } from '../../game/stats';
 import type { TargetPair } from '../../game/targets';
 import { screenSide } from '../statsPanel';
-import { el } from './dom';
+import { el } from '../dom';
 import { renderMetrics } from './metricsView';
 import { renderScatter } from './scatterView';
 import { renderSeries } from './seriesView';

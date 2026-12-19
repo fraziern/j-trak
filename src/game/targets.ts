@@ -73,11 +73,6 @@ export function scalePair(pair: TargetPair, scale: number): TargetPair {
   return { left: resize(pair.left), right: resize(pair.right) };
 }
 
-/** Whether (x, y) is inside the circle, or within `tolPx` of its edge. */
-export function insideCircle(c: Circle, x: number, y: number, tolPx = 0): boolean {
-  return Math.hypot(x - c.xPx, y - c.yPx) <= c.radiusPx + tolPx;
-}
-
 /**
  * A drag moves the circles, or (grabbed at the edge) resizes them about the grabbed center, or
  * (with Shift, anywhere) shifts both together by moving the box they hang on.

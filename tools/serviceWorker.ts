@@ -14,6 +14,7 @@
  * - Only same-site GET requests are handled; nothing is sent anywhere else, and video never
  *   goes through it (clips are opened from disk, the camera is a stream).
  */
+import { createHash } from 'node:crypto';
 
 /** Cache name prefix; every build adds its own version after it. */
 export const cachePrefix = 'juggle-targets-';
@@ -102,13 +103,9 @@ self.addEventListener('fetch', (event) => {
  * version, and any changed byte (a retrained model of the same size) gives a new one.
  */
 export function buildVersion(entries: readonly (readonly [string, string])[]): string {
-  let hash = 2166136261; // FNV-1a over "path:digest" lines, sorted
   const text = [...entries]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([path, digest]) => `${path}:${digest}`)
     .join('\n');
-  for (let i = 0; i < text.length; i++) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
+  return createHash('sha256').update(text).digest('hex').slice(0, 8);
 }
