@@ -46,6 +46,9 @@ class TrackDot(
 /** What a touch on the picture edits. */
 enum class EditMode { OFF, TARGETS }
 
+/** The largest circle radius a touch can make, in box widths: lets the two circles overlap by half a diameter. */
+const val TOUCH_MAX_RADIUS_FRAC = 0.8
+
 /** The sounds the game asks for (made by the app; null in tests). */
 interface GameSounds {
     fun hit(score: Int)
@@ -111,6 +114,9 @@ class LiveGame(
 
     // No setup is saved yet, so the app starts with no targets: begin in Practice, which Suggest targets then uses.
     private var practice = true
+
+    /** The player (or a dev extra) has chosen Practice on or off, so loading the saved setup leaves it alone. */
+    private var practiceChosen = false
     private val flow = RoundFlow()
     private var drillSec = DEFAULT_DRILL_SEC
     private var clockSec = 0
@@ -142,6 +148,7 @@ class LiveGame(
     /** A new run of the camera: forgets the tracks, the throws and the clock (the setup stays). */
     fun reset() {
         synchronized(lock) {
+            cancelRound() // a camera restart ends a round: its clock, scorer and timeline start over
             tracking.reset()
             scorer.reset()
             scorer.resetPeakCounts()
@@ -210,6 +217,7 @@ class LiveGame(
 
     fun setPractice(on: Boolean) {
         synchronized(lock) {
+            practiceChosen = true
             if (on) cancelRound() // moving the setup ends a round
             practice = on
             if (on) {
@@ -299,8 +307,7 @@ class LiveGame(
     fun pointerUp() {
         synchronized(lock) {
             if (editMode == EditMode.TARGETS) {
-                targetEditor.pointerUp()
-                onSetupChanged?.invoke()
+                if (targetEditor.pointerUp()) onSetupChanged?.invoke()
             }
         }
     }
@@ -322,8 +329,8 @@ class LiveGame(
 
     fun pinchEnd() {
         synchronized(lock) {
+            if (pinchStartRadiusFrac != null) onSetupChanged?.invoke()
             pinchStartRadiusFrac = null
-            onSetupChanged?.invoke()
         }
     }
 
@@ -467,12 +474,20 @@ class LiveGame(
     fun settings(): Settings =
         synchronized(lock) {
             base.copy(
-                box = boxEditor.box?.let { SavedBox(it.x1, it.y1, it.x2, it.y2, frameWidthPx, frameHeightPx) },
+                box = boxEditor.box?.let { savedBoxOf(it) },
                 target = targetEditor.target?.let { Place(it.xFrac, it.yFrac) },
                 radiusFrac = targetEditor.radiusFrac,
                 drillSec = drillSec,
             )
         }
+
+    /** The box with the frame it is in: the live frame, or before the first frame the one it was loaded with. */
+    private fun savedBoxOf(box: PatternBox): SavedBox? {
+        val live = frameWidthPx > 0 && frameHeightPx > 0
+        val width = if (live) frameWidthPx else base.box?.frameWidthPx ?: return null
+        val height = if (live) frameHeightPx else base.box?.frameHeightPx ?: return null
+        return SavedBox(box.x1, box.y1, box.x2, box.y2, width, height)
+    }
 
     /** Restores a saved setup. With saved targets the app starts scoring-ready, else in Practice. */
     fun applySettings(saved: Settings) {
@@ -480,7 +495,8 @@ class LiveGame(
             base = saved
             drillSec = saved.drillSec
             val box = saved.box
-            if (box == null || flow.phase != RoundPhase.IDLE) return
+            // A setup made before the load finished is not replaced.
+            if (box == null || flow.phase != RoundPhase.IDLE || boxEditor.box != null) return
             // The box is in the frame it was saved in; the live frame (if any yet) scales it.
             boxEditor.setFrame(box.frameWidthPx, box.frameHeightPx)
             targetEditor.setFrame(box.frameWidthPx, box.frameHeightPx)
@@ -491,7 +507,7 @@ class LiveGame(
                 boxEditor.setFrame(frameWidthPx, frameHeightPx)
                 targetEditor.setFrame(frameWidthPx, frameHeightPx)
             }
-            practice = false
+            if (!practiceChosen) practice = false
             marks.clear()
         }
     }
@@ -543,9 +559,6 @@ class LiveGame(
         const val GRACE_MS = 400.0
         const val BEEP_FROM_SEC = 3
         const val MESSAGE_SEC = 4.0
-
-        /** The largest circle radius a touch can make, in box widths: lets the two circles overlap by half a diameter. */
-        const val TOUCH_MAX_RADIUS_FRAC = 0.8
 
         const val BOX_X_FRAC = 0.2
         const val BOX_TOP_FRAC = 0.1

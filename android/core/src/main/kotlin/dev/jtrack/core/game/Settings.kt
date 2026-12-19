@@ -191,7 +191,10 @@ private val resetOnNewVersion = listOf("colorSearch")
  * Settings from stored text. Anything unreadable (bad JSON, another version, a field of the wrong type) gives the
  * defaults for that field, never an error: a bad save must not stop the app.
  */
-fun parseSettings(text: String?): Settings {
+fun parseSettings(
+    text: String?,
+    maxRadiusFrac: Double = MAX_RADIUS_FRAC,
+): Settings {
     if (text == null) return defaultSettings
     val parsed =
         try {
@@ -212,7 +215,7 @@ fun parseSettings(text: String?): Settings {
         targetsVisible = raw["targetsVisible"].asBoolean() == true,
         box = parseBox(raw["box"]),
         target = parseTarget(raw["target"]),
-        radiusFrac = clampRadiusFrac(savedRadius(raw), DEFAULT_RADIUS_FRAC),
+        radiusFrac = clampRadiusFrac(savedRadius(raw), DEFAULT_RADIUS_FRAC, maxRadiusFrac),
         trailStyle = TrailStyle.fromValue(raw["trailStyle"].asNumber()) ?: DEFAULT_TRAIL_STYLE,
         drillSec = parseDrillSec(raw["drillSec"].asNumber()),
         scoreMode = ScoreMode.fromCode(raw["scoreMode"].asString()) ?: d.scoreMode,

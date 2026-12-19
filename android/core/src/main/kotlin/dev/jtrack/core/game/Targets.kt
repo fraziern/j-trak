@@ -39,9 +39,10 @@ const val DEFAULT_RADIUS_FRAC = 0.1
 fun clampRadiusFrac(
     radiusFrac: Double?,
     fallback: Double,
+    maxRadiusFrac: Double = MAX_RADIUS_FRAC,
 ): Double =
     if (radiusFrac != null && radiusFrac.isFinite()) {
-        min(MAX_RADIUS_FRAC, max(MIN_RADIUS_FRAC, radiusFrac))
+        min(maxRadiusFrac, max(MIN_RADIUS_FRAC, radiusFrac))
     } else {
         fallback
     }

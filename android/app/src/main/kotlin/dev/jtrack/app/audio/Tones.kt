@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import dev.jtrack.app.pipeline.GameSounds
 import dev.jtrack.core.game.toneFrequencyHz
 import kotlin.math.PI
@@ -19,13 +20,20 @@ import kotlin.math.sin
 class Tones : GameSounds {
     private val main = Handler(Looper.getMainLooper())
 
-    override fun hit(score: Int) = play(sine(toneFrequencyHz(score.toDouble()), HIT_SEC, HIT_VOLUME))
+    // Rendered once, so playing one on the camera thread costs nothing.
+    private val hits = Array(MAX_SCORE + 1) { sine(toneFrequencyHz(it.toDouble()), HIT_SEC, HIT_VOLUME) }
+    private val tickTone = sine(TICK_HZ, TICK_SEC, TICK_VOLUME)
+    private val finalTickTone = sine(TICK_FINAL_HZ, TICK_SEC, TICK_VOLUME)
+    private val beepTone = sine(BEEP_HZ, BEEP_SEC, BEEP_VOLUME)
+    private val endTone = sine(BEEP_HZ, END_SEC, BEEP_VOLUME)
 
-    override fun tick(final: Boolean) = play(sine(if (final) TICK_FINAL_HZ else TICK_HZ, TICK_SEC, TICK_VOLUME))
+    override fun hit(score: Int) = play(hits[score.coerceIn(0, MAX_SCORE)])
 
-    override fun countdownBeep() = play(sine(BEEP_HZ, BEEP_SEC, BEEP_VOLUME))
+    override fun tick(final: Boolean) = play(if (final) finalTickTone else tickTone)
 
-    override fun end() = play(sine(BEEP_HZ, END_SEC, BEEP_VOLUME))
+    override fun countdownBeep() = play(beepTone)
+
+    override fun end() = play(endTone)
 
     private fun sine(
         hz: Double,
@@ -41,34 +49,44 @@ class Tones : GameSounds {
         }
     }
 
+    /** Plays one tone; a sound that cannot be played (no audio output, too many tracks) is dropped, never fatal. */
     private fun play(samples: ShortArray) {
-        val bytes = samples.size * 2
-        val track =
-            AudioTrack
-                .Builder()
-                .setAudioAttributes(
-                    AudioAttributes
-                        .Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                ).setAudioFormat(
-                    AudioFormat
-                        .Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                ).setBufferSizeInBytes(bytes)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-        track.write(samples, 0, samples.size)
-        track.play()
-        main.postDelayed({ track.release() }, (samples.size * MS_PER_SEC / SAMPLE_RATE).toLong() + RELEASE_SLACK_MS)
+        try {
+            val track = newTrack(samples)
+            track.write(samples, 0, samples.size)
+            track.play()
+            main.postDelayed({ track.release() }, (samples.size * MS_PER_SEC / SAMPLE_RATE).toLong() + RELEASE_SLACK_MS)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "tone not played", e)
+        } catch (e: UnsupportedOperationException) {
+            Log.w(TAG, "tone not played", e)
+        }
     }
 
+    private fun newTrack(samples: ShortArray): AudioTrack =
+        AudioTrack
+            .Builder()
+            .setAudioAttributes(
+                AudioAttributes
+                    .Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            ).setAudioFormat(
+                AudioFormat
+                    .Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            ).setBufferSizeInBytes(samples.size * 2)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+
     private companion object {
+        const val TAG = "jtrak"
         const val SAMPLE_RATE = 44100
+        const val MAX_SCORE = 100
         const val MS_PER_SEC = 1000L
         const val RELEASE_SLACK_MS = 200L
         const val ATTACK_SEC = 0.005

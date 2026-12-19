@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.jtrack.app.pipeline.TOUCH_MAX_RADIUS_FRAC
 import dev.jtrack.core.game.Settings
 import dev.jtrack.core.game.parseSettings
 import dev.jtrack.core.game.serializeSettings
@@ -25,6 +26,7 @@ class SettingsStore(
             context.dataStore.data
                 .map { it[SETTINGS_KEY] }
                 .first(),
+            TOUCH_MAX_RADIUS_FRAC,
         )
 
     suspend fun save(settings: Settings) {

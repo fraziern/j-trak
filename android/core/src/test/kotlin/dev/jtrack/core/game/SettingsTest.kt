@@ -269,4 +269,11 @@ class SettingsTest {
         eq(0.1, parseSettings(null).radiusFrac)
         eq(0.1, defaultSettings.radiusFrac)
     }
+
+    @Test
+    fun `a saved radius above the web's maximum survives when the caller allows it`() {
+        val text = serializeSettings(Settings(radiusFrac = 0.5).copy(radiusFrac = 0.5))
+        assertEquals(MAX_RADIUS_FRAC, parseSettings(text).radiusFrac, 0.0)
+        assertEquals(0.5, parseSettings(text, maxRadiusFrac = 0.8).radiusFrac, 0.0)
+    }
 }

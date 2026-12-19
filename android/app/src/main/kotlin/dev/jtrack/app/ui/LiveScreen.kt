@@ -179,6 +179,7 @@ fun LiveScreen(
                         }
                         var startSpreadPx = 0f
                         var pinching = false
+                        var twoDown = false
                         while (true) {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.filter { it.pressed }
@@ -188,10 +189,14 @@ fun LiveScreen(
                             }
                             if (pressed.size >= 2) {
                                 val spread = (pressed[0].position - pressed[1].position).getDistance()
-                                if (!pinching) {
-                                    pinching = true
+                                if (!twoDown) {
+                                    // Two fingers down (again): measure from here, so the radius does not jump.
+                                    twoDown = true
                                     startSpreadPx = spread
-                                    pipeline.game.pointerCancel()
+                                    if (!pinching) {
+                                        pinching = true
+                                        pipeline.game.pointerCancel()
+                                    }
                                     pipeline.game.pinchBegin()
                                 } else if (startSpreadPx > 1f) {
                                     pipeline.game.pinchTo((spread / startSpreadPx).toDouble())
@@ -200,6 +205,7 @@ fun LiveScreen(
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: pressed[0]
                                 toVideo(change.position)?.let { pipeline.game.pointerMove(it.first, it.second) }
                             }
+                            if (pressed.size < 2) twoDown = false
                             event.changes.forEach { it.consume() }
                         }
                     }
@@ -355,7 +361,7 @@ private fun RoundSummary(
         val accuracy = s.accuracy?.let { String.format(Locale.US, " (%.0f%%)", it * PERCENT) }.orEmpty()
         Text("${s.hits} hits of ${s.scored} throws$accuracy", color = Color.White, fontSize = 18.sp)
         Text("Best streak ${s.bestStreak}, ${formatClock(durationSec)} long", color = Color.White, fontSize = 18.sp)
-        Text(savedRound?.let { "Log saved: $it" } ?: "Saving the log...", color = Color.LightGray, fontSize = 13.sp)
+        Text(savedRound ?: "Saving the log...", color = Color.LightGray, fontSize = 13.sp)
         Button(onClick = { game.dismissRound() }) { Text("Done") }
     }
 }

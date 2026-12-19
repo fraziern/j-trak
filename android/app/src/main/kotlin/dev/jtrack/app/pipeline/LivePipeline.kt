@@ -77,7 +77,7 @@ class LivePipeline(
     private val saver = Executors.newSingleThreadExecutor()
     private val savedRoundFlow = MutableStateFlow<String?>(null)
 
-    /** The file the last finished round's track log went to (under the app's files folder), or null. */
+    /** The summary's line about the last finished round's track log (saved under the app's files folder), or null. */
     val savedRound: StateFlow<String?> get() = savedRoundFlow
 
     private fun saveRoundLog(json: String) {
@@ -86,9 +86,15 @@ class LivePipeline(
             val dir = File(appContext.getExternalFilesDir(null), "rounds").also { it.mkdirs() }
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val file = File(dir, "round-$stamp.log.json")
-            file.writeText(json)
-            Log.i("jtrak", "ROUND LOG ${file.absolutePath}")
-            savedRoundFlow.value = "rounds/${file.name}"
+            savedRoundFlow.value =
+                try {
+                    file.writeText(json)
+                    Log.i("jtrak", "ROUND LOG ${file.absolutePath}")
+                    "Log saved: rounds/${file.name}"
+                } catch (e: java.io.IOException) {
+                    Log.w("jtrak", "round log not saved", e)
+                    "Log not saved: ${e.message}"
+                }
         }
     }
 

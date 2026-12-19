@@ -394,4 +394,15 @@ class TargetsTest {
         e.pointerDown(300.0, 200.0, tol, true)
         assertFalse(e.pointerUp())
     }
+
+    @Test
+    fun `a larger maximum radius is honored by the editor and the clamp`() {
+        val e = TargetEditor({ PatternBox(0.0, 0.0, 400.0, 300.0) }, null, maxRadiusFrac = 0.8)
+        e.setRadiusFrac(0.6)
+        assertEquals(0.6, e.radiusFrac, 0.0)
+        e.setRadiusFrac(5.0)
+        assertEquals(0.8, e.radiusFrac, 0.0)
+        assertEquals(0.6, clampRadiusFrac(0.6, 0.1, 0.8), 0.0)
+        assertEquals(MAX_RADIUS_FRAC, clampRadiusFrac(0.6, 0.1), 0.0)
+    }
 }
