@@ -451,7 +451,7 @@ Small changes to the clean UI (M6), collected here until someone picks them up.
   - *Start:* the countdown leaves no dots and judges nothing; then the dots are cleared and the round scores from zero, with the score, the popups and the zone, as before.
   - *Gone:* the Practice button and switch, the **P** key, the "Practice Mode" label, and dragging a target turning Practice on (a drag just moves the targets).
   - *Known cost:* with the zone off between rounds, a lamp far from the pattern can leave a stray dot or flash there; not in a round.
-  - Checked in headless Chrome on A1 (dots, Suggest targets, a round, back to no round). *Pending: the user's live check.*
+  - Checked in headless Chrome on A1 (dots, Suggest targets, a round, back to no round). Android live test passed (2026-12-19, user). *Pending: the web app's live check, in `android/LIVE-TESTS.md`.*
 
 ### M7 — 4–5 balls and plain balls (*requested 2026-12-07*)
 Full plan, decisions and steps: `docs/multi-ball-plan.md`. In short: any N-ball pattern, the player picks 3/4/5, LED balls each with a distinct color, plus a separate set of plain (unlit) balls in distinct colors. Ball colors now: red, green, blue, purple, white, light blue (`src/detect/ballClasses.json`).

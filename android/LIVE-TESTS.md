@@ -12,14 +12,14 @@ Each step in `android/SPEC.md` that needs a live test adds a section below when 
 
 Commits `54781e5` to `8e9e57b`. The right edge of the screen has an icon rail: pin (Practice), star (Suggest targets), pencil (Edit targets), circular arrow (Reset targets).
 
-1. **Start state.** Open the app and tap Skip tutorial. [ ] The pin is purple (Practice starts on). [ ] No target circles are drawn.
-2. **Practice marks.** Juggle for 20 to 30 seconds. [ ] A white dot fades in at the top of each throw. [ ] The score stays 0.
-3. **Suggest targets.** Tap the star. [ ] A message says how many throws it used. [ ] Two circles appear at your throw peaks, big enough to touch in the middle.
-4. **Edit.** Tap the pencil. [ ] It turns purple (same pencil icon). [ ] Drag one circle: it moves and its mirror follows. [ ] Drag from a circle's edge: it resizes. [ ] Drag on the video between or outside the circles: both circles move together.
-5. **Pinch.** Still editing, pinch with two fingers (start on a circle, then start on the background). [ ] Both circles grow and shrink smoothly, without jumping or moving. [ ] You can make them big enough to overlap by about half a diameter.
-6. **Done.** Tap the pencil again. [ ] It turns back to its normal color. [ ] Touching the screen no longer moves anything.
-7. **Scoring.** Tap the pin to turn Practice off and juggle. [ ] A hit flashes the whole circle blue with a score popup. [ ] A miss flashes it orange, with a cross at the peak. [ ] Both are easy to see from where you stand. [ ] The points in the side panel (inner screen) count up. [ ] Each ball in the air has a short tail in its own color that does not cover it.
-8. **Reset.** Tap the circular arrow. [ ] The circles go back to the top corners of the pattern area.
+1. **Start state.** Open the app and tap Skip tutorial. [x] The pin is purple (Practice starts on). [x] No target circles are drawn.
+2. **Practice marks.** Juggle for 20 to 30 seconds. [x] A white dot fades in at the top of each throw. [x] The score stays 0.
+3. **Suggest targets.** Tap the star. [x] A message says how many throws it used. [x] Two circles appear at your throw peaks, big enough to touch in the middle.
+4. **Edit.** Tap the pencil. [x] It turns purple (same pencil icon). [x] Drag one circle: it moves and its mirror follows. [x] Drag from a circle's edge: it resizes. [x] Drag on the video between or outside the circles: both circles move together.
+5. **Pinch.** Still editing, pinch with two fingers (start on a circle, then start on the background). [x] Both circles grow and shrink smoothly, without jumping or moving. [ ] Growing them stops, or pushes them apart, when the two circles touch: they never overlap.
+6. **Done.** Tap the pencil again. [x] It turns back to its normal color. [x] Touching the screen no longer moves anything.
+7. **Scoring.** Tap the pin to turn Practice off and juggle. [x] A hit flashes the whole circle blue with a score popup. [x] A miss flashes it orange, with a cross at the peak. [x] Both are easy to see from where you stand. [x] The points in the side panel (inner screen) count up. [x] Each ball in the air has a short tail in its own color that does not cover it.
+8. **Reset.** Tap the circular arrow. [x] The circles go back to the top corners of the pattern area.
 
 Also note: does the rail get in your way (should it be on the left)? Any icon you could not tell apart?
 
@@ -31,20 +31,20 @@ Also note: does the rail get in your way (should it be on the left)? Any icon yo
 
 The rail (right edge) now also has a play button (Start) and, under it, a chip with the round length (∞ = untimed, otherwise `m:ss`). Tap the chip to step through the lengths. Use a 1-minute round for this test.
 
-1. **No targets, no round.** With a fresh install (or after clearing the app's data) tap Start. [ ] A message tells you to use Practice and Suggest targets first. [ ] No countdown starts.
+1. **No targets, no round.** With a fresh install (or after clearing the app's data) tap Start. [x] A message tells you to use Practice and Suggest targets first. [x] No countdown starts.
 2. **Set up.** Practice, juggle, Suggest targets (as in the section above), then tap the pencil to finish editing if it is purple.
-3. **Length chip.** Tap the chip. [ ] It steps through ∞, 0:30, 1:00, 1:30, 2:00, 3:00 and back. Set it to 1:00.
-4. **Countdown.** Tap Start. [ ] A big 5, 4, 3, 2, 1 shows with a tick for each number. [ ] The rail shows only an X (Stop). [ ] Throws during the countdown are not scored.
-5. **Round.** [ ] Two rising notes, then the clock at the top right counts down from 1:00 and the points and hits go up. [ ] Each hit plays a tone (higher for a throw nearer the center). [ ] The last 3 seconds beep and two falling notes end it. [ ] The targets may move a little early on (auto-correct says "Targets adjusted").
-6. **Summary.** [ ] After about half a second a "Round over" card shows points, hits of throws, accuracy, best streak and the length. [ ] It says "Log saved: rounds/round-<time>.log.json". Tap Done: [ ] the rail comes back.
-7. **Stop early.** Start another round and tap X after 10 seconds. [ ] It ends with the falling notes and shows the summary.
-8. **Untimed.** Set the chip to ∞ and Start. [ ] The clock counts up (with an up arrow) and keeps going until you tap X.
-9. **Saved setup.** Close the app completely (swipe it away) and open it again. [ ] The circles are where you left them, the pin is not purple (Practice is off), and the chip shows your length. Tap Start: [ ] it counts down without Practice first.
+3. **Length chip.** Tap the chip. [x] It steps through ∞, 0:30, 1:00, 1:30, 2:00, 3:00 and back. Set it to 1:00.
+4. **Countdown.** Tap Start. [x] A big 5, 4, 3, 2, 1 shows with a tick for each number. [x] The rail shows only an X (Stop). [x] Throws during the countdown are not scored.
+5. **Round.** [x] Two rising notes, then the clock at the top right counts down from 1:00 and the points and hits go up. [x] Each hit plays a tone (higher for a throw nearer the center). [x] The last 3 seconds beep and two falling notes end it. [x] The targets may move a little early on (auto-correct says "Targets adjusted").
+6. **Summary.** [x] After about half a second a "Round over" card shows points, hits of throws, accuracy, best streak and the length. [x] It says "Log saved: rounds/round-<time>.log.json". Tap Done: [x] the rail comes back.
+7. **Stop early.** Start another round and tap X after 10 seconds. [x] It ends with the falling notes and shows the summary.
+8. **Untimed.** Set the chip to ∞ and Start. [x] The clock counts up (with an up arrow) and keeps going until you tap X.
+9. **Saved setup.** Close the app completely (swipe it away) and open it again. [x] The circles are where you left them, the pin is not purple (Practice is off), and the chip shows your length. Tap Start: [x] it counts down without Practice first.
 10. **Fold.** Start a 1-minute round, then fold and unfold the phone mid-round. [ ] The camera, the round clock and the score carry on (a brief flicker is fine).
 
 Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/` and scores it with `npm run eval:peaks`; that is the N5 "Done when" number.
 
-**Result:** passed
+**Result:** passed, skipped the fold test to do later.
 
 ---
 
@@ -52,14 +52,14 @@ Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/
 
 The rail now ends with a menu (three bars) button. Start is larger than the other buttons.
 
-1. **Immersive.** Open the app. [ ] No status or navigation bar. Swipe from the top edge: [ ] the bars show briefly and hide again.
-2. **Rail.** [ ] Start (play) is clearly the biggest button. [ ] You can hit each button with a thumb without touching its neighbor. [ ] Dragging a circle toward the screen edge does not trigger the Android back gesture.
-3. **Tracker details.** [ ] By default the top-left numbers (camera, fps, detect ms), the boxes and the rings on the balls are not shown. Open the menu, switch **Tracker details** on: [ ] they appear. Switch off: [ ] they go. If the phone gets hot and slow: [ ] a warning still shows with details off.
-4. **Sheet.** Tap the menu button. [ ] A bottom sheet opens with Round length, Balls, Text size, Countdown, Spoken cues, Double tap starts a round, Auto-correct targets, Trails behind the balls, Mirror the picture, Buzz on hit and miss, Tracker details. [ ] Every row is easy to hit. [ ] − and + step Round length (0:30, 1:00 ...); Balls (3, 4, 5).
-5. **Text size.** Step Text size to Huge, close the sheet, start a round. [ ] The countdown, clock and score are large enough to read from 2 m without covering the targets.
-6. **Mirror.** Switch Mirror off. [ ] The picture flips and the circles stay on the same balls' throws (the targets follow the picture).
-7. **Haptics.** With Buzz on, play a round. [ ] A short buzz on a hit, a double buzz on a miss. Switch it off: [ ] no buzz.
-8. **Saved.** Change Text size, Mirror and Balls, close the app completely and reopen. [ ] All kept.
+1. **Immersive.** Open the app. [x] No status or navigation bar. Swipe from the top edge: [x] the bars show briefly and hide again.
+2. **Rail.** [x] Start (play) is clearly the biggest button. [x] You can hit each button with a thumb without touching its neighbor. [x] Dragging a circle toward the screen edge does not trigger the Android back gesture.
+3. **Tracker details.** [x] By default the top-left numbers (camera, fps, detect ms), the boxes and the rings on the balls are not shown. Open the menu, switch **Tracker details** on: [x] they appear. Switch off: [x] they go. If the phone gets hot and slow: [ ] a warning still shows with details off.
+4. **Sheet.** Tap the menu button. [x] A bottom sheet opens with Round length, Balls, Text size, Countdown, Spoken cues, Double tap starts a round, Auto-correct targets, Trails behind the balls, Mirror the picture, Buzz on hit and miss, Tracker details. [x] Every row is easy to hit. [x] − and + step Round length (0:30, 1:00 ...); Balls (3, 4, 5).
+5. **Text size.** Step Text size to Huge, close the sheet, start a round. [x] The countdown, clock and score are large enough to read from 2 m without covering the targets.
+6. **Mirror.** Switch Mirror off. [x] The picture flips and the circles stay on the same balls' throws (the targets follow the picture).
+7. **Haptics.** With Buzz on, play a round. [x] A short buzz on a hit, a double buzz on a miss. Switch it off: [x] no buzz.
+8. **Saved.** Change Text size, Mirror and Balls, close the app completely and reopen. [x] All kept.
 
 **Result:** passed
 
@@ -76,18 +76,18 @@ The rail now ends with a menu (three bars) button. Start is larger than the othe
 
 Note anything that is cut off, too small, or on the wrong half.
 
-**Result:** starting folded, then unfolding, then folding again stops the round and it says the app lost the screen. This is acceptable though.
+**Result:** starting folded, then unfolding, then folding again stops the round and it says the app lost the screen. This is acceptable though. Skip this till later.
 
 ---
 
 ## N1 to N6 review fixes (built, not yet tested)
 
-1. **Which camera.** Tracker details on. Note the camera number on the HUD's first line (1 or 3) on the cover screen, then on the inner screen. [ ] On each screen the picture is from the camera that faces you. Fold or unfold with the app open: [ ] still the one that faces you. If not, write down which screen and which number.
-2. **Half turn.** Turn the phone from one landscape to the other. [ ] The picture is the right way up both times, on both screens.
+1. **Which camera.** Tracker details on. Note the camera number on the HUD's first line (1 or 3) on the cover screen, then on the inner screen. [x] On each screen the picture is from the camera that faces you. Fold or unfold with the app open: [x] still the one that faces you. If not, write down which screen and which number.
+2. **Half turn.** Turn the phone from one landscape to the other. [x] The picture is the right way up both times, on both screens.
 3. **Landscape on the inner screen.** Hold the open phone in portrait. [ ] The app stays in landscape.
-4. **Cover layout.** On the cover screen: [ ] no side panel; [ ] the rail is clear of the camera hole; [ ] points, hits and streak show at the top right during a round.
-5. **Leaving in a round.** Start a 1-minute round, go to the home screen after 10 seconds and come back. [ ] "Round over" shows with "Ended early: the app left the screen" and the log's name. Do the same during the countdown: [ ] no round starts, and a message says the start was canceled.
-6. **Camera taken.** Put the app and the Camera app side by side in split screen and tap the Camera app. [ ] The app says the camera was taken. Close the Camera app: [ ] within about half a minute the picture is back and the message is gone.
+4. **Cover layout.** On the cover screen: [x] no side panel; [x] the rail is clear of the camera hole; [x] points, hits and streak show at the top right during a round.
+5. **Leaving in a round.** Start a 1-minute round, go to the home screen after 10 seconds and come back. [x] "Round over" shows with "Ended early: the app left the screen" and the log's name. Do the same during the countdown: [x] no round starts, and a message says the start was canceled.
+6. **Camera taken.** Put the app and the Camera app side by side in split screen and tap the Camera app. [x] The app says the camera was taken. Close the Camera app: [x] within about half a minute the picture is back and the message is gone.
 7. **Trails off.** Turn off Trails behind the balls. [ ] The tails go. Reopen the app: [ ] still off.
 
 **Result:** with both the cover screen and the inner screen, the tracker details say "camera 1 front"
@@ -96,30 +96,30 @@ Note anything that is cut off, too small, or on the wrong half.
 
 ## N6 slice 3: setup wizard and gestures (built, not yet tested)
 
-Tap **Reset app** at the bottom of the settings menu and confirm, so there is no saved setup. [ ] It asks first, and the tutorial starts again at step 1.
+Tap **Reset app** at the bottom of the settings menu and confirm, so there is no saved setup. [x] It asks first, and the tutorial starts again at step 1.
 
-1. **Wizard.** Open the app. [ ] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 5" and "Prop up the phone" (and says it aloud; only step 5 tells you to step back). Tap **Ready**: [ ] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [ ] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [ ] After 4 throws it changes to "Now set the targets"; [ ] the ring moves to the star and a label says "Tap Suggest targets". [ ] From here on the card has no button of its own. Tap the star. [ ] Step 4, "Move or resize the targets", with the ring on the pencil and "Tap Edit targets". Tap the pencil: [ ] the label says "Tap again when done", and you can drag a circle to move it and drag its edge or pinch to resize, with the card not in the way. Tap the pencil again. [ ] Step 5, "Ready. Press start", with the ring on the Start button and "Tap Start". Tap it: [ ] the tutorial goes away and the countdown starts.
-2. **Countdown.** [ ] It counts 5, 4, 3, 2, 1 aloud with ticks, then a rising two-note sound and "Go". Round over: [ ] a falling two-note sound and "Time".
-3. **Settings.** In the menu, set Countdown to 3 s: [ ] the next countdown is 3 s. Turn Spoken cues off: [ ] silence apart from sounds.
-4. **Skip.** Bring the tutorial back with Reset app; tap **Skip tutorial**. [ ] The card goes away and the rail works as before.
-5. **Long press.** With targets set, hold one finger still on the picture for about a second. [ ] The targets go back to the default place and a message says so. [ ] Dragging a circle does not reset it. [ ] Holding during a round does nothing.
-6. **Double tap.** In the menu turn on Double tap starts a round. Double tap the picture. [ ] The countdown starts. With the switch off: [ ] a double tap does nothing, and a single tap never starts a round.
-7. **Saved.** Close and reopen. [ ] With saved targets the tutorial does not stay up (it may flash for a moment; note how it looks).
+1. **Wizard.** Open the app. [x] A translucent card at the bottom is tagged TUTORIAL, shows "Step 1 of 5" and "Prop up the phone" (and says it aloud; only step 5 tells you to step back). Tap **Ready**: [x] Practice turns on and the card says "Throw a few times" with "0 of 4 throws", counting up as you juggle. [x] A pulsing ring and the label "Practice mode is on" point at the Practice (pin) button, on the cover and the inner screen. [x] After 4 throws it changes to "Now set the targets"; [x] the ring moves to the star and a label says "Tap Suggest targets". [x] From here on the card has no button of its own. Tap the star. [x] Step 4, "Move or resize the targets", with the ring on the pencil and "Tap Edit targets". Tap the pencil: [x] the label says "Tap again when done", and you can drag a circle to move it and drag its edge or pinch to resize, with the card not in the way. Tap the pencil again. [x] Step 5, "Ready. Press start", with the ring on the Start button and "Tap Start". Tap it: [x] the tutorial goes away and the countdown starts.
+2. **Countdown.** [x] It counts 5, 4, 3, 2, 1 aloud with ticks, then a rising two-note sound and "Go". Round over: [x] a falling two-note sound and "Time".
+3. **Settings.** In the menu, set Countdown to 3 s: [x] the next countdown is 3 s. Turn Spoken cues off: [x] silence apart from sounds.
+4. **Skip.** Bring the tutorial back with Reset app; tap **Skip tutorial**. [x] The card goes away and the rail works as before.
+5. **Long press.** With targets set, hold one finger still on the picture for about a second. [x] The targets go back to the default place and a message says so. [x] Dragging a circle does not reset it. [x] Holding during a round does nothing.
+6. **Double tap.** In the menu turn on Double tap starts a round. Double tap the picture. [x] The countdown starts. With the switch off: [x] a double tap does nothing, and a single tap never starts a round.
+7. **Saved.** Close and reopen. [x] With saved targets the tutorial does not stay up (it may flash for a moment; note how it looks).
 
-**Result:** (write here)
+**Result:** passed
 
 ---
 
 ## N6 slice 4: audit (built, not yet tested)
 
-1. **Hit and miss colors.** Play a round. [ ] A hit flashes the target blue with a score; a miss flashes it orange with a cross at the peak. [ ] You can tell them apart at 2 m.
-2. **Touch targets.** Settings Developer options, "Show layout bounds" or, better, tap each control with a thumb. [ ] Nothing is hard to hit: rail, wizard buttons, sheet rows (tap anywhere on a switch row's line), Done on the summary.
-3. **TalkBack.** Turn it on (Settings, Accessibility). [ ] Each rail button reads its name (Start, Practice, Suggest targets, Edit targets, Reset targets, Settings), toggles say on or off. [ ] A switch row reads as "Mirror the picture, switch, on". [ ] Steppers read "Balls: less" and "Balls: more". [ ] A new status message is announced. Note anything unlabeled or in a strange order. Turn TalkBack off again.
+1. **Hit and miss colors.** Play a round. [ x] A hit flashes the target blue with a score; a miss flashes it orange with a cross at the peak. [x ] You can tell them apart at 2 m.
+2. **Touch targets.** Settings Developer options, "Show layout bounds" or, better, tap each control with a thumb. [ x] Nothing is hard to hit: rail, wizard buttons, sheet rows (tap anywhere on a switch row's line), Done on the summary.
+3. **TalkBack.** Turn it on (Settings, Accessibility). [ x] Each rail button reads its name (Start, Practice, Suggest targets, Edit targets, Reset targets, Settings), toggles say on or off. [ x] A switch row reads as "Mirror the picture, switch, on". [ x] Steppers read "Balls: less" and "Balls: more". [x ] A new status message is announced. Note anything unlabeled or in a strange order. Turn TalkBack off again.
 4. **Fold in practice.** Practice on and juggling; fold and unfold three times, also into tabletop. [ ] Marks keep coming, nothing restarts or crashes.
 5. **Fold in a round.** Start a 1-minute round and fold or unfold once mid-round. [ ] The round finishes, the summary shows and the log is saved. Repeat in tabletop.
 6. **Full run, no keyboard.** Propped on a table on the inner screen, then on the cover screen and in tabletop: [ ] wizard, setup and a whole round using only the on-screen controls.
 
-**Result:** (write here)
+**Result:** skip fold tests for now
 
 ---
 
