@@ -1,4 +1,4 @@
-# Deploying JTrack for Android
+# Deploying J-Trak for Android
 
 How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 

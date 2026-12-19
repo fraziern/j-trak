@@ -1,4 +1,4 @@
-# JTrack for Android — Product & Technical Spec
+# J-Trak for Android — Product & Technical Spec
 
 A native Android app that watches a person juggling LED balls through the phone's front camera, tracks every ball in real time at 60 fps, and lets the juggler set two symmetrical virtual **targets** at the top of the pattern and try to hit them with each throw's peak. It does what the web app does, with a UI made for touch, and it **lives beside the web app: the PWA is not replaced.**
 

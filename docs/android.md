@@ -39,6 +39,6 @@ Debug builds use the Android debug key that Gradle creates; nothing to set up. R
 
 ## Notes
 
-- The application ID (`dev.jtrack.app`) and name are placeholders (SPEC section 10).
+- The application ID (`dev.jtrack.app`, also the Kotlin package) is a placeholder and still has the old name; the app's display name is J-Trak. Both are open (SPEC section 10) (SPEC section 10).
 - The app declares no `INTERNET` permission, by design.
 - ESLint and Prettier do not touch the Kotlin sources; Prettier still checks this folder's Markdown.

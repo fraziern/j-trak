@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("JTrack (${CoreInfo.NAME})")
+                    Text("J-Trak (${CoreInfo.NAME})")
                 }
             }
         }

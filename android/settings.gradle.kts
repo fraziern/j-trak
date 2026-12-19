@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "jtrack-android"
+rootProject.name = "j-trak-android"
 
 include(":core", ":app")
