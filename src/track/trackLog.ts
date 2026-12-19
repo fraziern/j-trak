@@ -93,6 +93,26 @@ const round = (v: number, places = 0): number => {
   return Math.round(v * m) / m;
 };
 
+const roundSec = (tSec: number): number => round(tSec, 3);
+const roundTenth = (px: number): number => round(px, 1);
+
+/** A box as a log keeps it, `[x1, y1, x2, y2]` in whole pixels, and back. */
+const boxToLog = (b: PatternBox): number[] => [b.x1, b.y1, b.x2, b.y2].map((v) => round(v));
+const boxFromLog = ([x1 = 0, y1 = 0, x2 = 0, y2 = 0]: readonly number[]): PatternBox => ({
+  x1,
+  y1,
+  x2,
+  y2,
+});
+
+/** The circle a peak was scored against, and the peak's distance to its center. */
+export interface ScoredTarget {
+  xPx: number;
+  yPx: number;
+  radiusPx: number;
+  distPx: number;
+}
+
 export class TrackLog {
   private records: LogRecord[] = [];
   /** The zone last recorded, as JSON; undefined before the first. */
@@ -113,7 +133,7 @@ export class TrackLog {
   frame(tSec: number, tracks: readonly Track[]): void {
     this.add({
       k: 'f',
-      t: round(tSec, 3),
+      t: roundSec(tSec),
       tracks: tracks.map((t) => [
         t.id,
         round(t.xPx),
@@ -121,7 +141,7 @@ export class TrackLog {
         round(t.vxPxPerS),
         round(t.vyPxPerS),
         statusLetter[t.status],
-        round(t.coastSec, 3),
+        roundSec(t.coastSec),
       ]),
     });
   }
@@ -143,10 +163,10 @@ export class TrackLog {
   ): void {
     this.add({
       k: 'd',
-      now: round(nowSec, 3),
-      t: round(tSec, 3),
+      now: roundSec(nowSec),
+      t: roundSec(tSec),
       boxes: boxes.map((b) => {
-        const box = [round(b.x1), round(b.y1), round(b.x2), round(b.y2), round(b.score, 2)];
+        const box = [...boxToLog(b), round(b.score, 2)];
         // The box's LED color, when it has one: hue in degrees, saturation 0-1.
         return b.hueDeg === undefined || b.saturation === undefined
           ? box
@@ -167,12 +187,12 @@ export class TrackLog {
   ): void {
     this.add({
       k: 'b',
-      now: round(nowSec, 3),
-      t: round(tSec, 3),
+      now: roundSec(nowSec),
+      t: roundSec(tSec),
       id,
-      x: blob === null ? null : round(blob.xPx),
-      y: blob === null ? null : round(blob.yPx),
-      px: blob === null ? null : blob.pixels,
+      ...(blob === null
+        ? { x: null, y: null, px: null }
+        : { x: round(blob.xPx), y: round(blob.yPx), px: blob.pixels }),
     });
   }
 
@@ -187,64 +207,51 @@ export class TrackLog {
   }
 
   /** A peak and its outcome; `target` is the circle it was scored against, if it was. */
-  peak(
-    peak: Peak,
-    outcome: PeakOutcome,
-    target?: { xPx: number; yPx: number; radiusPx: number; distPx: number },
-  ): LogRecord {
+  peak(peak: Peak, outcome: PeakOutcome, target?: ScoredTarget): LogRecord {
     const record = this.peakRecord(peak, outcome, target);
     this.add(record);
     return record;
   }
 
   /** Rewrites a logged peak that was scored again (SPEC 5.9). */
-  rescorePeak(
-    record: LogRecord,
-    peak: Peak,
-    outcome: PeakOutcome,
-    target?: { xPx: number; yPx: number; radiusPx: number; distPx: number },
-  ): void {
+  rescorePeak(record: LogRecord, peak: Peak, outcome: PeakOutcome, target?: ScoredTarget): void {
     for (const key of ['tx', 'ty', 'r', 'd']) Reflect.deleteProperty(record, key);
     Object.assign(record, this.peakRecord(peak, outcome, target));
   }
 
-  private peakRecord(
-    peak: Peak,
-    outcome: PeakOutcome,
-    target?: { xPx: number; yPx: number; radiusPx: number; distPx: number },
-  ): LogRecord {
+  private peakRecord(peak: Peak, outcome: PeakOutcome, target?: ScoredTarget): LogRecord {
     return {
       k: 'p',
-      t: round(peak.tSec, 3),
-      det: round(peak.detectedSec, 3),
+      t: roundSec(peak.tSec),
+      det: roundSec(peak.detectedSec),
       id: peak.trackId,
       cls: peak.classId,
-      x: round(peak.xPx, 1),
-      y: round(peak.yPx, 1),
-      rms: round(peak.rmsPx, 1),
+      x: roundTenth(peak.xPx),
+      y: roundTenth(peak.yPx),
+      rms: roundTenth(peak.rmsPx),
       res: outcome,
       ...(target === undefined
         ? {}
         : {
-            tx: round(target.xPx, 1),
-            ty: round(target.yPx, 1),
-            r: round(target.radiusPx, 1),
-            d: round(target.distPx, 1),
+            tx: roundTenth(target.xPx),
+            ty: roundTenth(target.yPx),
+            r: roundTenth(target.radiusPx),
+            d: roundTenth(target.distPx),
           }),
     };
   }
 
   note(tSec: number, what: string): void {
-    this.add({ k: 'n', t: round(tSec, 3), what });
+    this.add({ k: 'n', t: roundSec(tSec), what });
   }
 
   /** The tracking zone in force; recorded only when it changes. */
   zone(tSec: number, zone: PatternBox | null): void {
-    const value = zone === null ? null : [zone.x1, zone.y1, zone.x2, zone.y2].map((v) => round(v));
+    const value = zone === null ? null : boxToLog(zone);
     const key = JSON.stringify(value);
     if (key === this.lastZone) return;
     this.lastZone = key;
-    this.add({ k: 'z', t: round(tSec, 3), zone: value });
+    this.add({ k: 'z', t: roundSec(tSec), zone: value });
   }
 
   /** Everything as a plain object, ready for `JSON.stringify`. */
@@ -287,14 +294,9 @@ export function applyZone<T extends { k: string }>(records: readonly T[]): T[] {
   return records.map((record) => {
     const r = record as T & ZonedRecord;
     if (r.k === 'z') {
-      const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = r.zone ?? [];
-      zone = r.zone ? { x1, y1, x2, y2 } : null;
+      zone = r.zone ? boxFromLog(r.zone) : null;
     } else if (zone !== null && r.k === 'd' && r.boxes !== undefined) {
-      const all = r.boxes.map((b, i) => ({
-        b,
-        i,
-        box: { x1: b[0] ?? 0, y1: b[1] ?? 0, x2: b[2] ?? 0, y2: b[3] ?? 0 },
-      }));
+      const all = r.boxes.map((b, i) => ({ b, i, box: boxFromLog(b) }));
       const kept = detectionsInZone(zone, all);
       return {
         ...r,

@@ -17,6 +17,7 @@
  * cannot make a double peak. A held ball, a dormant track or a stretch that is not one parabola
  * (a throw or catch in the window) never reports.
  */
+import { requireNumber, requireNumbers, withDefaults } from '../util/options';
 import type { Track, TrailPoint } from './trackManager';
 
 export interface Peak {
@@ -70,6 +71,19 @@ export interface PeakDetectorOptions {
    */
   maxSinceRisingSec?: number;
 }
+
+const defaultOptions: Required<PeakDetectorOptions> = {
+  windowsSec: [0.4, 0.3, 0.22, 0.16, 0.12],
+  minSamples: 6,
+  maxRmsPx: 4,
+  maxRmsBallFrac: 0.18,
+  risingMarginSec: 0.025,
+  rearmAfterSec: 0.15,
+  maxStaleSec: 0.25,
+  maxTrailAgeSec: 0.1,
+  minPeakGapSec: 0.3,
+  maxSinceRisingSec: 0.45,
+};
 
 /**
  * A late fit (an apex reported by the first clean fit after it, see `update`) needs at least this much
@@ -162,54 +176,33 @@ interface TrackState {
 
 /** Options for a frame of the given height: the pixel residual limit scales with it. */
 export function peakOptionsForFrame(heightPx: number): PeakDetectorOptions {
-  if (!(heightPx > 0)) throw new RangeError('heightPx must be positive');
+  requireNumber('heightPx', heightPx);
   // minSamples 4: a ball picked up in flight (the first throws of a pattern, a track just confirmed)
   // is fitted from its first few points; measured on the 4-ball clips (SPEC 7.3): 97.3% -> 100% of marks.
-  return { maxRmsPx: (4 * heightPx) / 720, minSamples: 4 };
+  return { maxRmsPx: (defaultOptions.maxRmsPx * heightPx) / 720, minSamples: 4 };
 }
 
 export class PeakDetector {
-  private readonly windowsSec: readonly number[];
-  private readonly minSamples: number;
-  private readonly maxRmsPx: number;
-  private readonly maxRmsBallFrac: number;
-  private readonly risingMarginSec: number;
-  private readonly rearmAfterSec: number;
-  private readonly maxStaleSec: number;
-  private readonly maxTrailAgeSec: number;
-  private readonly minPeakGapSec: number;
-  private readonly maxSinceRisingSec: number;
+  private readonly opt: Required<PeakDetectorOptions>;
   private lastNowSec = Number.NEGATIVE_INFINITY;
   private states = new Map<number, TrackState>();
 
   constructor(opts: PeakDetectorOptions = {}) {
-    this.windowsSec = opts.windowsSec ?? [0.4, 0.3, 0.22, 0.16, 0.12];
-    this.minSamples = opts.minSamples ?? 6;
-    this.maxRmsPx = opts.maxRmsPx ?? 4;
-    this.maxRmsBallFrac = opts.maxRmsBallFrac ?? 0.18;
-    this.risingMarginSec = opts.risingMarginSec ?? 0.025;
-    this.rearmAfterSec = opts.rearmAfterSec ?? 0.15;
-    this.maxStaleSec = opts.maxStaleSec ?? 0.25;
-    this.maxTrailAgeSec = opts.maxTrailAgeSec ?? 0.1;
-    this.minPeakGapSec = opts.minPeakGapSec ?? 0.3;
-    this.maxSinceRisingSec = opts.maxSinceRisingSec ?? 0.45;
-    if (this.windowsSec.length === 0 || this.windowsSec.some((w) => !(w > 0)))
+    this.opt = withDefaults(defaultOptions, opts);
+    if (this.opt.windowsSec.length === 0 || this.opt.windowsSec.some((w) => !(w > 0)))
       throw new RangeError('windowsSec must be a non-empty list of positive numbers');
-    for (const [name, value] of [
-      ['minSamples', this.minSamples],
-      ['maxRmsPx', this.maxRmsPx],
-      ['risingMarginSec', this.risingMarginSec],
-      ['rearmAfterSec', this.rearmAfterSec],
-      ['maxStaleSec', this.maxStaleSec],
-      ['maxTrailAgeSec', this.maxTrailAgeSec],
-      ['minPeakGapSec', this.minPeakGapSec],
-      ['maxSinceRisingSec', this.maxSinceRisingSec],
-    ] as const) {
-      if (!(value > 0) || !Number.isFinite(value)) throw new RangeError(`${name} must be positive`);
-    }
+    requireNumbers(this.opt, [
+      'minSamples',
+      'maxRmsPx',
+      'risingMarginSec',
+      'rearmAfterSec',
+      'maxStaleSec',
+      'maxTrailAgeSec',
+      'minPeakGapSec',
+      'maxSinceRisingSec',
+    ]);
     // Zero turns the ball-size scaling off.
-    if (!(this.maxRmsBallFrac >= 0) || !Number.isFinite(this.maxRmsBallFrac))
-      throw new RangeError('maxRmsBallFrac must be zero or positive');
+    requireNumber('maxRmsBallFrac', this.opt.maxRmsBallFrac, true);
   }
 
   /** Forget every track (a seek, a source switch). */
@@ -244,12 +237,14 @@ export class PeakDetector {
       };
       this.states.set(track.id, state);
       const newest = track.trail[track.trail.length - 1];
-      const stale = newest === undefined || tNowSec - newest.tSec > this.maxTrailAgeSec;
-      const scaledPx = this.maxRmsBallFrac * track.sizePx;
-      const limitPx = Number.isFinite(scaledPx) ? Math.max(this.maxRmsPx, scaledPx) : this.maxRmsPx;
+      const stale = newest === undefined || tNowSec - newest.tSec > this.opt.maxTrailAgeSec;
+      const scaledPx = this.opt.maxRmsBallFrac * track.sizePx;
+      const limitPx = Number.isFinite(scaledPx)
+        ? Math.max(this.opt.maxRmsPx, scaledPx)
+        : this.opt.maxRmsPx;
       const fit = stale ? null : this.bestFit(track.trail, tNowSec, gPxPerS2, limitPx);
       if (fit === null) {
-        if (tNowSec - state.lastFitSec > this.rearmAfterSec) {
+        if (tNowSec - state.lastFitSec > this.opt.rearmAfterSec) {
           if (state.armed) state.lostArmedSec = state.lastFitSec;
           state.armed = false;
           state.rearmOk = true;
@@ -257,7 +252,7 @@ export class PeakDetector {
         continue;
       }
       state.lastFitSec = tNowSec;
-      if (fit.tSec > tNowSec + this.risingMarginSec) {
+      if (fit.tSec > tNowSec + this.opt.risingMarginSec) {
         if (state.rearmOk) {
           state.armed = true;
           state.lostArmedSec = Number.NEGATIVE_INFINITY;
@@ -275,14 +270,14 @@ export class PeakDetector {
           fit.rmsPx <= LATE_FIT_RMS_FRAC * limitPx;
         // Not flying up lately: no throw to report, and nothing consumed, so the next throw can arm.
         // Measured at the apex, not at the report: how late the fit arrives is not the ball's doing.
-        const flying = fit.tSec - track.lastRisingSec <= this.maxSinceRisingSec;
+        const flying = fit.tSec - track.lastRisingSec <= this.opt.maxSinceRisingSec;
         if ((state.armed || lateFit) && flying) {
           state.armed = false;
           state.lostArmedSec = Number.NEGATIVE_INFINITY;
           state.rearmOk = false;
           if (
-            tNowSec - fit.tSec <= this.maxStaleSec &&
-            fit.tSec - state.lastPeakSec >= this.minPeakGapSec
+            tNowSec - fit.tSec <= this.opt.maxStaleSec &&
+            fit.tSec - state.lastPeakSec >= this.opt.minPeakGapSec
           ) {
             state.lastPeakSec = fit.tSec;
             peaks.push({
@@ -298,7 +293,7 @@ export class PeakDetector {
           }
         }
         // Clearly past the apex: the fall has been seen, so the next rise is a new throw.
-        if (fit.tSec < tNowSec - this.risingMarginSec) state.rearmOk = true;
+        if (fit.tSec < tNowSec - this.opt.risingMarginSec) state.rearmOk = true;
       }
     }
     for (const id of [...this.states.keys()]) if (!seen.has(id)) this.states.delete(id);
@@ -324,12 +319,12 @@ export class PeakDetector {
     // throw, a catch or a filter restart has a kink the parabola cannot follow, which shows as a
     // larger residual: take the longest window whose residual is close to the best one's.
     const fits: ApexFit[] = [];
-    for (const windowSec of this.windowsSec) {
+    for (const windowSec of this.opt.windowsSec) {
       let start = from;
       while (start < trail.length && (trail[start]?.tSec ?? 0) < tNowSec - windowSec) start++;
       const points = trail.slice(start);
-      if (points.length < this.minSamples) continue;
-      const fit = fitApex(points, gPxPerS2, this.minSamples);
+      if (points.length < this.opt.minSamples) continue;
+      const fit = fitApex(points, gPxPerS2, this.opt.minSamples);
       if (fit !== null && fit.rmsPx <= maxRmsPx) fits.push(fit);
     }
     if (fits.length === 0) return null;

@@ -10,6 +10,7 @@
  * the 4×4 covariance stays block diagonal. Each axis keeps a 2×2 covariance of (position,
  * velocity), which is exactly equivalent and cheap. `dtSec` may differ on every call.
  */
+import { requireNumber } from '../util/options';
 
 export interface GravityKalmanOptions {
   /** Gravity in px/s². Default 2400. */
@@ -44,15 +45,6 @@ interface Axis {
   pp: number;
   pv: number;
   vv: number;
-}
-
-function requireNumber(name: string, value: number, allowZero = false): number {
-  if (!Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
-    throw new RangeError(
-      `${name} must be ${allowZero ? 'non-negative' : 'positive'}: ${String(value)}`,
-    );
-  }
-  return value;
 }
 
 function predictAxis(a: Axis, dtSec: number, accel: number, q: number): Axis {
