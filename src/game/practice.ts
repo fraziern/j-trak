@@ -1,9 +1,9 @@
 /**
- * Setting the targets from practice throws on a live camera (SPEC 5.2). Pure: no DOM, no clock;
+ * Setting the targets from a few throws on a live camera (SPEC 5.2). Pure: no DOM, no clock;
  * the marks use media seconds (frame presentation time), the countdown the wall-clock
  * milliseconds the caller passes in (it is a person getting back in position, not physics).
  *
- * In practice mode each peak leaves a mark that fades out. The marks show where the apexes
+ * Between rounds each peak leaves a mark that fades out. The marks show where the apexes
  * cluster, and `suggestTarget` places the target there. A countdown then gives the player time to
  * get back into position before scoring starts.
  */
@@ -113,7 +113,7 @@ const quantile = (sorted: readonly number[], q: number): number =>
   sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))] ?? 0;
 
 /**
- * A pattern box implied by the practice throws, for when none was drawn (the setup flow no longer
+ * A pattern box implied by the throws, for when none was drawn (the setup flow no longer
  * starts with drawing one): centered on the middle of the throws, 1.5 times their spread wide
  * (10th to 90th percentile, so a stray apex does not stretch it), the median apex a tenth of its
  * height below the top. The box is only the targets' reference frame, so it stays hidden; the target
@@ -154,7 +154,7 @@ export interface SuggestedSetup {
 }
 
 /**
- * Where the box and target should be for these practice apexes. The targets are mirror images
+ * Where the box and target should be for these apexes. The targets are mirror images
  * about the box’s center line, so that line has to be the middle of the pattern: if the box is
  * drawn off to one side, one target would land between the left and right throws and its mirror
  * far outside them. The marks are split into a left and a right group (`splitInTwo`); the

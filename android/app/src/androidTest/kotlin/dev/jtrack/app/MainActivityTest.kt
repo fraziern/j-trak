@@ -82,12 +82,12 @@ class MainActivityTest {
     }
 
     @Test
-    fun theSecondTutorialStepPointsAtPractice() {
+    fun theSecondTutorialStepAsksForThrows() {
         launch()
         waitFor(hasText("Ready"))
         compose.onNodeWithText("Ready").performClick()
         waitFor(hasText("Step 2 of 5"))
-        waitFor(hasText("Practice mode is on"))
+        waitFor(hasText("0 of 4 throws"))
     }
 
     /** Editing makes default targets, so this needs no throws. */
@@ -115,7 +115,7 @@ class MainActivityTest {
     fun theWholeRailFitsOnTheScreen() {
         launch()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        for (name in listOf("Start", "Practice", "Suggest targets", "Edit targets", "Reset targets", "Settings")) {
+        for (name in listOf("Start", "Suggest targets", "Edit targets", "Reset targets", "Settings")) {
             val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
             assertTrue("$name is cut off: $button on $screen", button.top >= screen.top && button.bottom <= screen.bottom)
         }
@@ -225,6 +225,7 @@ class MainActivityTest {
     private companion object {
         const val LAYOUT_TRIES = 3
         const val LAYOUT_RETRY_MS = 500L
+
         /** Loading the model and opening the camera take a while on a CI emulator. */
         const val TIMEOUT_MS = 60_000L
         const val START_WAIT_MS = 5_000L

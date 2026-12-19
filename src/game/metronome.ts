@@ -82,7 +82,7 @@ const minMarksForSuggestion = 4;
 export const maxThrowsKept = 32;
 
 /**
- * The BPM that matches practice throws: the median interval between consecutive apexes is one
+ * The BPM that matches the throws between rounds: the median interval between consecutive apexes is one
  * beat. Halved while over the ball count's `throwRateCeilingBpm`; null with too few apexes.
  */
 export function bpmFromApexes(

@@ -82,7 +82,7 @@ data class Settings(
     val pattern: String = "",
     /** The color search refines each ball's position between detections; off (the default): only the detector. */
     val colorSearch: Boolean = false,
-    /** How long a practice dot stays, in seconds. */
+    /** How long the dot of a throw between rounds stays, in seconds. */
     val trailFadeSec: Double = DEFAULT_FADE_SEC,
     /** The targets are shifted to fit the throws early in each run. */
     val autoCorrect: Boolean = true,

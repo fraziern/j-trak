@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -170,7 +169,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
             }
         }
         val popup = fadeAlpha(a.ageSec, POPUP_SEC).toFloat()
-        if (e.hit && popup > 0f) {
+        if (e.hit && e.showScore && popup > 0f) {
             // The score rises by a target radius over its life.
             val rise = radius * (a.ageSec / POPUP_SEC).toFloat()
             drawContext.canvas.nativeCanvas.drawText(
@@ -261,8 +260,8 @@ fun LiveScreen(
     val editing = shown != null && shown.editMode != EditMode.OFF
     var edited by remember { mutableStateOf(false) } // Edit targets has been on during the tutorial
     if (wizardOn == true && editing) edited = true
-    // Targets nobody made here, with Practice off: the saved setup has loaded after the first frame, so no tutorial.
-    if (wizardOn == true && shown != null && shown.targets != null && !shown.practice && !propped && !edited) wizardOn = false
+    // The saved setup has loaded after the first frame, so no tutorial.
+    if (wizardOn == true && shown != null && shown.setupRestored && !propped && !edited) wizardOn = false
     val textScale =
         shown
             ?.options
@@ -281,7 +280,7 @@ fun LiveScreen(
     val tutorialStep =
         shown
             ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE }
-            ?.let { wizardStep(it.targets != null, propped && it.practice, it.practiceThrows, editing, edited) }
+            ?.let { wizardStep(it.targets != null, propped, it.marks.size, editing, edited) }
     // Where the button of each tutorial step is, in root pixels.
     val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
     val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }
@@ -309,7 +308,7 @@ fun LiveScreen(
                     Tutorial(
                         pipeline.game,
                         step,
-                        it.practiceThrows,
+                        it.marks.size,
                         textScale,
                         { propped = true },
                         { wizardOn = false },
@@ -389,20 +388,15 @@ private fun StepPointer(
 ) {
     val at = buttonAt[step] ?: return
     when (step) {
-        WizardStep.PROP -> Unit
-        WizardStep.THROW -> ButtonPointer(at, at.left, Icons.Default.Place, "Practice mode is on", below)
-        WizardStep.SUGGEST -> {
-            // Practice may be to its left, so the label goes clear of both.
-            val left = minOf(at.left, buttonAt[WizardStep.THROW]?.left ?: at.left)
-            ButtonPointer(at, left, Icons.Default.Star, "Tap Suggest targets", below)
-        }
+        WizardStep.PROP, WizardStep.THROW -> Unit
+        WizardStep.SUGGEST -> ButtonPointer(at, Icons.Default.Star, "Tap Suggest targets", below)
         WizardStep.ADJUST ->
-            ButtonPointer(at, at.left, Icons.Default.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below)
-        WizardStep.START -> ButtonPointer(at, at.left, Icons.Default.PlayArrow, "Tap Start", below)
+            ButtonPointer(at, Icons.Default.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below)
+        WizardStep.START -> ButtonPointer(at, Icons.Default.PlayArrow, "Tap Start", below)
     }
 }
 
-/** The stats shown beside or under the picture when it has a panel: the clock, score, hits and streak. */
+/** A round's clock, score, hits and streak, beside or under the picture when it has a panel; empty between rounds. */
 @Composable
 private fun StatsPanel(
     g: GameView,
@@ -412,11 +406,10 @@ private fun StatsPanel(
     val r = g.round
     val s = g.summary
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(GAP)) {
-        if (r.phase == RoundPhase.RUNNING || r.phase == RoundPhase.ENDING) {
+        if (r.phase == RoundPhase.IDLE || r.phase == RoundPhase.STARTING) return@Column
+        if (r.phase != RoundPhase.OVER) {
             val clock = formatClock(r.clockSec.toDouble())
             Text(if (r.timed) clock else "$clock \u2191", color = Color.White, fontSize = 36.sp * textScale, fontWeight = FontWeight.Bold)
-        } else {
-            Text(if (g.practice) "Practice" else "Ready", color = Color.White, fontSize = 24.sp * textScale)
         }
         Text("${s.totalScore} pts", color = Color.White, fontSize = 28.sp * textScale, fontWeight = FontWeight.Bold)
         Text("${s.hits}/${s.scored} hits", color = Color.White, fontSize = 18.sp * textScale)
@@ -577,8 +570,8 @@ private fun VideoCanvas(
 private enum class Rail { COLUMN, TWO_COLUMNS, ROW }
 
 /**
- * The controls as an icon rail on the right edge. Idle: start, the round length, practice, suggest targets, edit
- * targets, reset. During a round only Stop. [onPlaced] gets the place of the button a tutorial step points at.
+ * The controls as an icon rail on the right edge. Idle: start, the round length, suggest targets, edit targets,
+ * reset, settings. During a round only Stop. [onPlaced] gets the place of the button a tutorial step points at.
  */
 @Composable
 private fun Controls(
@@ -602,14 +595,9 @@ private fun Controls(
     val length: @Composable () -> Unit = {
         RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") { game.cycleDrill() }
     }
-    val practice: @Composable () -> Unit = {
-        Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.THROW, it.boundsInRoot()) }) {
-            RailButton(Icons.Default.Place, "Practice", selected = g.practice) { game.setPractice(!g.practice) }
-        }
-    }
     val suggest: @Composable () -> Unit = {
         Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.SUGGEST, it.boundsInRoot()) }) {
-            RailButton(Icons.Default.Star, "Suggest targets", enabled = g.practice) { game.suggestTargets() }
+            RailButton(Icons.Default.Star, "Suggest targets") { game.suggestTargets() }
         }
     }
     val edit: @Composable () -> Unit = {
@@ -624,7 +612,7 @@ private fun Controls(
     val settings: @Composable () -> Unit = { RailButton(Icons.Default.Menu, "Settings") { openMenu() } }
 
     val idle = g.round.phase == RoundPhase.IDLE
-    val singles = listOf(start) + if (idle) listOf(length, practice, suggest, edit, reset, settings) else emptyList()
+    val singles = listOf(start) + if (idle) listOf(length, suggest, edit, reset, settings) else emptyList()
     val gap = Arrangement.spacedBy(GAP)
     if (rail == Rail.ROW) {
         Row(
@@ -641,12 +629,14 @@ private fun Controls(
     ) {
         if (rail == Rail.TWO_COLUMNS && idle) {
             start()
-            for ((left, right) in listOf(practice to suggest, edit to reset, length to settings)) {
+            // What the tutorial points at is on the left, where its label has room.
+            for ((left, right) in listOf(suggest to length, edit to reset)) {
                 Row(horizontalArrangement = gap) {
                     left()
                     right()
                 }
             }
+            settings()
         } else {
             singles.forEach { it() }
         }
@@ -748,11 +738,10 @@ private fun RailButton(
     icon: ImageVector,
     description: String,
     selected: Boolean = false,
-    enabled: Boolean = true,
     size: Dp = TOUCH_MIN,
     onClick: () -> Unit,
 ) {
-    FilledIconToggleButton(checked = selected, onCheckedChange = { onClick() }, enabled = enabled, modifier = Modifier.size(size)) {
+    FilledIconToggleButton(checked = selected, onCheckedChange = { onClick() }, modifier = Modifier.size(size)) {
         Icon(icon, contentDescription = description)
     }
 }
@@ -825,8 +814,8 @@ private const val NS_PER_MS = 1_000_000L
 internal val GAP = 8.dp
 private val RAIL_MARGIN = 12.dp
 
-/** Start and the six other buttons in one column; a screen too short for it gets two columns. */
-private val RAIL_COLUMN_HEIGHT = START_SIZE + (TOUCH_MIN + GAP) * 6
+/** Start and the five other buttons in one column; a screen too short for it gets two columns. */
+private val RAIL_COLUMN_HEIGHT = START_SIZE + (TOUCH_MIN + GAP) * 5
 private val SIDE_PANEL_WIDTH = 300.dp
 internal val ROW_MIN = 56.dp
 

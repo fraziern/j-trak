@@ -34,6 +34,8 @@ class PracticeTest {
         marks.add(mark(1.0, 2.0, 0.0))
         assertEquals(emptyList<FadingMark>(), marks.active(40.0, 30.0))
         assertEquals(1, marks.active(40.0, 60.0).size)
+        assertEquals(emptyList<Xy>(), marks.positions(40.0, 30.0))
+        assertEquals(1, marks.positions(40.0, 60.0).size)
     }
 
     @Test

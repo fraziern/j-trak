@@ -120,7 +120,6 @@ class MainActivity : ComponentActivity() {
         if (clip != null) {
             val space =
                 intent.getStringExtra("cs")?.let { name -> YuvColorSpace.entries.firstOrNull { it.name.equals(name, true) } }
-            if (intent.getBooleanExtra("practice", false)) model.pipeline.game.setPractice(true)
             model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip), space ?: YuvColorSpace.BT601_FULL)
             return
         }

@@ -138,10 +138,21 @@ export class RoundScorer {
     return lastSec !== undefined && nowSec - lastSec >= dropSec;
   }
 
-  /** A peak that is not scored (practice, or the targets are off). */
+  /** A peak that is not judged (no targets, or they are off; the Start countdown; the dashboard is up). */
   skip(peak: Peak): void {
     this.peakCounts.off++;
     this.log.peak(peak, 'off');
+  }
+
+  /**
+   * Judges a throw between rounds: a hit or a miss to show and sound, which counts toward nothing (no
+   * points, streak, arc or tempo). Null for a low pass.
+   */
+  judge(peak: Peak, targets: TargetPair): HitResult | null {
+    const result = evaluatePeak(peak, targets);
+    this.peakCounts[outcomeOf(result)]++;
+    this.log.peak(peak, outcomeOf(result), loggedTarget(result));
+    return result;
   }
 
   /** Scores a peak; null for a low pass, which counts as neither a hit nor a miss. */

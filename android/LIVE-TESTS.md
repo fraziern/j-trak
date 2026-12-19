@@ -120,3 +120,19 @@ Tap **Reset app** at the bottom of the settings menu and confirm, so there is no
 6. **Full run, no keyboard.** Propped on a table on the inner screen, then on the cover screen and in tabletop: [ ] wizard, setup and a whole round using only the on-screen controls.
 
 **Result:** (write here)
+
+---
+
+## No Practice mode (built, not yet tested)
+
+The pin (Practice) button is gone. This replaces every Practice step in the sections above, and in "N6 slice 3" step 1 the ring on the pin button and its label.
+
+1. **Tutorial.** Tap Reset app in the settings menu, confirm, then tap **Ready**. [ ] The card says "Throw a few times" and counts your throws, with no ring on any button. [ ] After 4 throws the ring moves to the star.
+2. **Rail.** [ ] On the cover screen the buttons stand in one column and none is cut off.
+3. **Between rounds.** Set the targets with the star, skip or finish the tutorial, and juggle without pressing Start. [ ] Every throw leaves a white dot that fades. [ ] Hits flash blue with a tone and a buzz, misses flash orange with a cross. [ ] No number floats up from a hit. [ ] No points, hits or streak show, on the cover or the inner screen.
+4. **Suggest again.** Move a step to one side, wait until the old dots are gone (30 s), throw 4 or more and tap the star. [ ] The circles move to where you throw now.
+5. **Round.** Tap Start. [ ] The dots go when the countdown ends. [ ] In the round the score shows, and a hit floats its number up.
+6. **After the round.** Tap Done and juggle on. [ ] The dots and flashes are back, and the score is hidden.
+7. **Feel.** Are the tones and buzzes welcome while you warm up, or too much? Do lamps or other lit things leave stray dots?
+
+**Result:** (write here)

@@ -129,7 +129,8 @@ describe('FeedbackLog', () => {
 
   it('records a miss at the real peak position', () => {
     const log = new FeedbackLog();
-    const e = log.add(result({ hit: false, score: 0, dxPx: 60, dyPx: 5 }));
+    const e = log.add(result({ hit: false, score: 0, dxPx: 60, dyPx: 5 }), false, false);
+    expect(e.showScore).toBe(false); // a throw between rounds
     expect(e).toMatchObject({ hit: false, score: 0, peakXPx: 470, targetXPx: 410, targetYPx: 85 });
   });
 

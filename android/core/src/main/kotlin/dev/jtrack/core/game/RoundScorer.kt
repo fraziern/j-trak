@@ -166,10 +166,24 @@ class RoundScorer(
         return lastSec != null && nowSec - lastSec >= DROP_SEC
     }
 
-    /** A peak that is not scored (practice, or the targets are off). */
+    /** A peak that is not judged (no targets, the Start countdown, or the summary is up). */
     fun skip(peak: Peak) {
         peakCounts.off++
         log.peak(peak, PeakOutcome.OFF)
+    }
+
+    /**
+     * Judges a throw between rounds: a hit or a miss to show and sound, which counts toward nothing (no points, streak,
+     * arc or tempo). Null for a low pass.
+     */
+    fun judge(
+        peak: Peak,
+        targets: TargetPair,
+    ): HitResult? {
+        val result = evaluatePeak(peak, targets)
+        peakCounts.add(outcomeOf(result), 1)
+        log.peak(peak, outcomeOf(result), loggedTarget(result))
+        return result
     }
 
     /** Scores a peak; null for a low pass, which counts as neither a hit nor a miss. */

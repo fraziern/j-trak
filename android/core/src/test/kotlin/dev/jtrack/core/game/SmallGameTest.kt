@@ -46,24 +46,24 @@ class SmallGameTest {
     }
 
     @Test
-    fun theActiveZoneIsOffWhenSwitchedOffWithoutABoxAndInPractice() {
+    fun theActiveZoneIsOffWhenSwitchedOffWithoutABoxAndBetweenRounds() {
         val m = defaultZoneMargins
-        assertEquals(trackingZone(box), activeZone(m, box, false, null))
-        assertNull(activeZone(null, box, false, null))
-        assertNull(activeZone(m, null, false, null))
-        assertNull(activeZone(m, box, true, null))
+        assertEquals(trackingZone(box), activeZone(m, box, true, null))
+        assertNull(activeZone(null, box, true, null))
+        assertNull(activeZone(m, null, true, null))
+        assertNull(activeZone(m, box, false, null))
     }
 
     @Test
     fun theActiveZoneIsNotChangedByTargetsWellInsideIt() {
         val targets = TargetPair(Circle(120.0, 220.0, 20.0), Circle(280.0, 220.0, 20.0))
-        assertEquals(trackingZone(box), activeZone(defaultZoneMargins, box, false, targets))
+        assertEquals(trackingZone(box), activeZone(defaultZoneMargins, box, true, targets))
     }
 
     @Test
     fun theActiveZoneStretchesToTargetsDraggedAwayFromTheBox() {
         val targets = TargetPair(Circle(-100.0, 20.0, 20.0), Circle(500.0, 20.0, 20.0))
-        val zone = activeZone(defaultZoneMargins, box, false, targets)
+        val zone = activeZone(defaultZoneMargins, box, true, targets)
         assertEquals(trackingZone(box).copy(x1 = -160.0, x2 = 560.0, y1 = -40.0), zone)
     }
 

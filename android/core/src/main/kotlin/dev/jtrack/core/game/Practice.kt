@@ -8,11 +8,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Setting the targets from practice throws on a live camera. Port of `src/game/practice.ts`. Pure: no clock; the marks
+ * Setting the targets from a few throws on a live camera. Port of `src/game/practice.ts`. Pure: no clock; the marks
  * use media seconds (frame presentation time), the countdown the wall-clock milliseconds the caller passes in (it is a
  * person getting back in position, not physics).
  *
- * In practice mode each peak leaves a mark that fades out. The marks show where the apexes cluster, and
+ * Between rounds each peak leaves a mark that fades out. The marks show where the apexes cluster, and
  * [suggestSetup] places the target there. A countdown then gives the player time to get back into position before
  * scoring starts.
  */
@@ -73,8 +73,11 @@ class ApexMarks {
     /** The apex times of the marks kept, oldest first. */
     fun apexTimesSec(): List<Double> = marks.map { it.apexSec ?: it.tSec }
 
-    /** The marks' positions, oldest first (what [autoBox] and [suggestSetup] take). */
-    fun positions(): List<Xy> = marks.map { Xy(it.xPx, it.yPx) }
+    /** The positions of the marks still visible at [nowSec], oldest first (what [autoBox] and [suggestSetup] take). */
+    fun positions(
+        nowSec: Double,
+        fadeSec: Double,
+    ): List<Xy> = active(nowSec, fadeSec).map { Xy(it.xPx, it.yPx) }
 
     /** The marks still visible at [nowSec], with their opacity (a longer [fadeSec] brings older ones back). */
     fun active(
@@ -130,7 +133,7 @@ private fun quantile(
 ): Double = sorted[min(sorted.size - 1, max(0, jsRound(q * (sorted.size - 1))))]
 
 /**
- * A pattern box implied by the practice throws, for when none was drawn: centered on the middle of the throws, 1.5
+ * A pattern box implied by the throws, for when none was drawn: centered on the middle of the throws, 1.5
  * times their spread wide (10th to 90th percentile, so a stray apex does not stretch it), the median apex a tenth of
  * its height below the top. The box is only the targets' reference frame, so it stays hidden; the target radius is a
  * fraction of its width. Null with too few throws or no spread.
@@ -164,7 +167,7 @@ class SuggestedSetup(
 )
 
 /**
- * Where the box and target should be for these practice apexes. The targets are mirror images about the box's center
+ * Where the box and target should be for these apexes. The targets are mirror images about the box's center
  * line, so that line has to be the middle of the pattern: if the box is drawn off to one side, one target would land
  * between the left and right throws and its mirror far outside them. The marks are split into a left and a right group
  * (two-means); the middle of the pattern is halfway between the two groups' medians, and the box moves sideways to put

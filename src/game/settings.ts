@@ -68,7 +68,7 @@ export interface Settings {
   pattern: string;
   /** The color search refines each ball's position between detections (SPEC 2.5); off (the default), only the detector measures: on, it cost peaks on dim and washed-out clips (SPEC 3.9). */
   colorSearch: boolean;
-  /** How long a practice dot stays, in seconds (SPEC 5.2). */
+  /** How long the dot of a throw between rounds stays, in seconds (SPEC 5.2). */
   trailFadeSec: number;
   /** The targets are shifted to fit the throws early in each run (SPEC 5.9). */
   autoCorrect: boolean;

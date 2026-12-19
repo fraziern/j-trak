@@ -52,6 +52,18 @@ describe('RoundScorer', () => {
     expect(scorer.peakCounts).toEqual({ hit: 0, miss: 0, low: 0, off: 0 });
   });
 
+  it('judges a throw between rounds without counting it', () => {
+    const { scorer, logged } = start();
+    expect(scorer.judge(peakAt(400, 300), pair)).toMatchObject({ hit: true, score: 100 });
+    expect(scorer.judge(peakAt(500, 300), pair)?.hit).toBe(false);
+    expect(scorer.judge(peakAt(400, 500), pair)).toBeNull();
+    expect(scorer.summary).toMatchObject({ scored: 0, hits: 0, totalScore: 0, streak: 0 });
+    expect(scorer.throws).toEqual([]);
+    expect(scorer.arcs.counted()).toEqual([]);
+    expect(scorer.peakCounts).toEqual({ hit: 1, miss: 1, low: 1, off: 0 });
+    expect(logged().map((r) => 'res' in r && r.res)).toEqual(['hit', 'miss', 'low']);
+  });
+
   it('judges against the shrunken targets of a sniper round', () => {
     const { scorer } = start();
     expect(scorer.score(peakAt(440, 300), setupWith())?.result.hit).toBe(true);
