@@ -9,6 +9,8 @@ potential-bugs:
   ImplicitDefaultLocale:
     active: true
 style:
+  ReturnCount:
+    max: 8
   ForbiddenComment:
     active: true
   MagicNumber:
@@ -21,6 +23,15 @@ naming:
   MatchingDeclarationName:
     active: false
 complexity:
+  CyclomaticComplexMethod:
+    threshold: 40
+  NestedBlockDepth:
+    threshold: 6
+  TooManyFunctions:
+    thresholdInClasses: 40
+    thresholdInFiles: 40
+  LargeClass:
+    threshold: 800
   LongMethod:
     threshold: 90
   LongParameterList:
