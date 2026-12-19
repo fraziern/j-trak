@@ -127,7 +127,7 @@ export class HistoryDialog {
         return;
       }
       const day = new Date().toISOString().slice(0, 10);
-      downloadTextFile(`jtrack-history-${day}.json`, serializeExport(rounds), 'application/json');
+      downloadTextFile(`j-trak-history-${day}.json`, serializeExport(rounds), 'application/json');
     } catch {
       this.notify('The history could not be exported');
     }
@@ -137,7 +137,7 @@ export class HistoryDialog {
     try {
       const rounds = parseExport(await file.text());
       if (rounds.length === 0) {
-        this.notify('That file has no rounds JTrack can read');
+        this.notify('That file has no rounds J-Trak can read');
         return;
       }
       const { added, known } = await this.history.importRounds(rounds);

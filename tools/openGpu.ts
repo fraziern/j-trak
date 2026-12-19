@@ -59,7 +59,7 @@ export function chromeArgs(url: string, profileDir: string): string[] {
 async function appIsServed(url: string): Promise<boolean> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(1500) });
-    return res.ok && (await res.text()).includes('<title>JTrack</title>');
+    return res.ok && (await res.text()).includes('<title>J-Trak</title>');
   } catch {
     return false;
   }

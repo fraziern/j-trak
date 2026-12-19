@@ -1,6 +1,6 @@
 # User guide
 
-How each part of JTrack behaves. To get started, see the [README](../README.md).
+How each part of J-Trak behaves. To get started, see the [README](../README.md).
 
 Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate on 1080p60 clips.
 

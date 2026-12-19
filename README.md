@@ -1,4 +1,4 @@
-# JTrack
+# J-Trak
 
 A browser app that watches you juggle LED balls through a webcam, tracks every ball, and scores your throws against two virtual **targets** at the top of your pattern. Aim each throw's peak at a target, then use the **analysis dashboard** after each round to see how accurate and consistent you were, and what to work on.
 
@@ -52,8 +52,8 @@ These come from our own test clips, all filmed with one make of LED balls, on a 
 ## Installing
 
 ```bash
-git clone https://github.com/fraziern/jtrack.git
-cd jtrack
+git clone https://github.com/fraziern/j-trak.git
+cd j-trak
 npm install
 npm run build
 npm run preview    # serves the app at http://localhost:4173
