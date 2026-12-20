@@ -316,22 +316,21 @@ fun detailJson(d: RoundDetail): JsonObject =
         d.metronomeBpm?.let { put("metronomeBpm", jsonNumber(it)) }
     }
 
-/** The export file's text: every round with its detail, oldest first. */
-fun serializeExport(rounds: List<StoredRound>): String =
+/** The start of an export file, up to the first round (so a file can be written a round at a time). */
+fun exportHeader(): String = """{"version":$EXPORT_VERSION,"rounds":["""
+
+/** One round of an export file as text. */
+fun exportEntryText(round: StoredRound): String =
     buildJsonObject {
-        put("version", EXPORT_VERSION)
-        put(
-            "rounds",
-            JsonArray(
-                rounds.map {
-                    buildJsonObject {
-                        put("record", roundJson(it.record))
-                        put("detail", it.detail?.let { d -> detailJson(d) } ?: JsonNull)
-                    }
-                },
-            ),
-        )
+        put("record", roundJson(round.record))
+        put("detail", round.detail?.let { detailJson(it) } ?: JsonNull)
     }.toString()
+
+/** The export file's text: every round with its detail, oldest first. */
+fun serializeExport(rounds: List<StoredRound>): String {
+    val entries = rounds.joinToString(",") { exportEntryText(it) }
+    return exportHeader() + entries + "]}"
+}
 
 /** The rounds in an export file; unreadable text or another version gives none, a bad round is skipped. */
 fun parseExport(text: String): List<StoredRound> {
@@ -350,3 +349,17 @@ fun parseExport(text: String): List<StoredRound> {
         StoredRound(record, parseDetail(obj["detail"]))
     }
 }
+
+private fun parseText(text: String): JsonElement? = runCatching { Json.parseToJsonElement(text) }.getOrNull()
+
+/** A record as JSON text, for storage. */
+fun recordText(record: RoundRecord): String = roundJson(record).toString()
+
+/** A stored record's text, or null if it is not one. */
+fun parseRecordText(text: String): RoundRecord? = parseRound(parseText(text))
+
+/** A detail as JSON text, for storage. */
+fun detailText(detail: RoundDetail): String = detailJson(detail).toString()
+
+/** A stored detail's text, or null if it is not one the dashboard can draw. */
+fun parseDetailText(text: String): RoundDetail? = parseDetail(parseText(text))

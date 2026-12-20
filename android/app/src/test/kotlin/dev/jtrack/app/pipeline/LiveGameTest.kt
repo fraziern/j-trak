@@ -2,11 +2,14 @@ package dev.jtrack.app.pipeline
 
 import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.game.APP_ANDROID
+import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.SavedBox
 import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.defaultSettings
+import dev.jtrack.core.game.storedRound
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -178,6 +181,46 @@ class LiveGameTest {
         game.suggestTargets()
         assertNull(game.snapshot().targets)
         assertEquals("Need 4+ throws (0 so far)", game.snapshot().message)
+    }
+
+    @Test
+    fun aRoundThatScoredThrowsIsHandedToTheHistoryOnce() {
+        val finished = mutableListOf<FinishedRound>()
+        game.onRoundFinished = { finished += it }
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        juggle(8, 12)
+        game.stopRound()
+        game.interrupt("test") // the summary comes after a wall-clock grace; an interrupt closes it now
+        assertEquals(RoundPhase.OVER, phase())
+        val round = finished.single()
+        assertEquals(
+            game
+                .snapshot()
+                .round.over
+                ?.scored,
+            round.summary.scored,
+        )
+        assertEquals(round.summary.scored, round.throws.size)
+        assertNotNull(round.targets)
+        assertEquals(1280.0, round.frameWidthPx, 0.0)
+        assertTrue(round.footageSec > 0)
+        val stored = storedRound(round)
+        assertEquals(round.summary.totalScore, stored.record.points)
+        assertEquals(APP_ANDROID, stored.record.app)
+    }
+
+    @Test
+    fun aRoundWithNoScoredThrowsLeavesNothingForTheHistory() {
+        var finished = 0
+        game.onRoundFinished = { finished++ }
+        startRunning()
+        game.stopRound()
+        game.interrupt("test")
+        assertEquals(RoundPhase.OVER, phase())
+        assertEquals(0, finished)
     }
 
     @Test

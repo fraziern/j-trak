@@ -3,6 +3,12 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.ksp)
+}
+
+ksp {
+    // The schema is kept in git so a later change can be migrated and tested
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 android {
@@ -36,6 +42,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    sourceSets {
+        // The web app's own export file, for the history import test
+        getByName("androidTest").assets.srcDir("../golden")
     }
 
     testOptions {
@@ -128,6 +139,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.window)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

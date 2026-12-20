@@ -2,6 +2,7 @@ package dev.jtrack.app.pipeline
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
@@ -10,6 +11,10 @@ import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.FrameSlot
+import dev.jtrack.app.data.ImportResult
+import dev.jtrack.app.data.RoundDatabase
+import dev.jtrack.app.data.RoundRepository
+import dev.jtrack.app.data.stillUrl
 import dev.jtrack.app.detect.DetectionResult
 import dev.jtrack.app.detect.Detector
 import dev.jtrack.app.detect.OnnxDetector
@@ -20,10 +25,17 @@ import dev.jtrack.core.detect.uprightHeight
 import dev.jtrack.core.detect.uprightRotationDeg
 import dev.jtrack.core.detect.uprightWidth
 import dev.jtrack.core.detect.yuvToUprightArgb
+import dev.jtrack.core.game.FinishedRound
+import dev.jtrack.core.game.storedRound
 import dev.jtrack.core.util.Ema
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -78,9 +90,105 @@ class LivePipeline(
             it.speech = speech
             it.haptics = Haptics(appContext)
             it.onRoundLog = ::saveRoundLog
+            it.onRoundBegan = ::takeStill
+            it.onRoundFinished = ::saveRound
         }
 
+    val history = RoundRepository(RoundDatabase.get(appContext))
+
+    /** The still of the current round's first frame (a JPEG data URL); made on [saver], which saves the round after. */
+    @Volatile private var still: String? = null
+
+    /** Round start: copies the picture now, and makes the JPEG off the camera thread. */
+    private fun takeStill() {
+        val picture = viewFlow.value?.picture?.copy(Bitmap.Config.ARGB_8888, false)
+        still = null
+        saver.execute { still = picture?.let { stillUrl(it) } }
+    }
+
+    private fun saveRound(round: FinishedRound) {
+        val mirrored = viewFlow.value?.mirrored ?: round.mirrored
+        saver.execute {
+            val stored = storedRound(round.copy(stillUrl = still, mirrored = mirrored))
+            try {
+                runBlocking { history.save(stored) }
+            } catch (e: android.database.SQLException) {
+                Log.w("jtrak", "round not saved to the history", e)
+            }
+        }
+    }
+
     private val saver = Executors.newSingleThreadExecutor()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val historyNoteFlow = MutableStateFlow<String?>(null)
+
+    /** What the last history export or import did, for the settings sheet. */
+    val historyNote: StateFlow<String?> get() = historyNoteFlow
+
+    /** Writes the whole history (every round with its detail) to the file [uri] the player chose. */
+    fun exportHistory(uri: Uri) {
+        historyNoteFlow.value = "Exporting..."
+        ioScope.launch {
+            historyNoteFlow.value =
+                try {
+                    val out = appContext.contentResolver.openOutputStream(uri, "wt") ?: error("the file cannot be written")
+                    val n = out.bufferedWriter().use { history.export(it) }
+                    "Exported $n ${if (n == 1) "round" else "rounds"}"
+                } catch (e: java.io.IOException) {
+                    Log.w("jtrak", "history export failed", e)
+                    "Export failed: ${e.message}"
+                } catch (e: IllegalStateException) {
+                    "Export failed: ${e.message}"
+                }
+        }
+    }
+
+    /** Adds the rounds of the export file [uri] (from either app) that are not in the history yet. */
+    fun importHistory(uri: Uri) {
+        historyNoteFlow.value = "Importing..."
+        ioScope.launch {
+            historyNoteFlow.value =
+                try {
+                    val bytes = appContext.contentResolver.openInputStream(uri)?.use { readUpTo(it, MAX_IMPORT_BYTES + 1) }
+                    when {
+                        bytes == null -> "Import failed: the file cannot be read"
+                        bytes.size > MAX_IMPORT_BYTES -> "Import failed: the file is over ${MAX_IMPORT_BYTES / BYTES_PER_MB} MB"
+                        else -> importResultText(history.import(String(bytes, Charsets.UTF_8)))
+                    }
+                } catch (e: java.io.IOException) {
+                    Log.w("jtrak", "history import failed", e)
+                    "Import failed: ${e.message}"
+                } catch (e: android.database.SQLException) {
+                    "Import failed: ${e.message}"
+                }
+        }
+    }
+
+    /** At most [limit] bytes of [input] (one more than the limit means it was longer). */
+    private fun readUpTo(
+        input: java.io.InputStream,
+        limit: Int,
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(BUFFER_BYTES)
+        while (out.size() < limit) {
+            val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
+            if (n < 0) break
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private fun importResultText(r: ImportResult): String =
+        when {
+            r.added == 0 && r.alreadyHere == 0 -> "No rounds found in that file"
+            r.added == 0 -> "Nothing new: all ${r.alreadyHere} rounds are already here"
+            else ->
+                "Added ${r.added} ${if (r.added == 1) "round" else "rounds"}" +
+                    (if (r.alreadyHere > 0) ", ${r.alreadyHere} already here" else "") +
+                    (if (r.withoutDetail > 0) ", ${r.withoutDetail} without a dashboard" else "")
+        }
+
     private val savedRoundFlow = MutableStateFlow<String?>(null)
 
     /** The summary's line about the last finished round's track log (saved under the app's files folder), or null. */
@@ -482,6 +590,11 @@ class LivePipeline(
 
     companion object {
         private const val TAG = "jtrak"
+        private const val BYTES_PER_MB = 1024 * 1024
+        private const val BUFFER_BYTES = 64 * 1024
+
+        /** The biggest export file imported: it is read whole, as text, then parsed. */
+        private const val MAX_IMPORT_BYTES = 64 * BYTES_PER_MB
         private const val MODEL_SIZE_PX = 416
         private const val PREVIEW_WIDTH_PX = 640
         private const val PREVIEW_PAUSE_MS = 8L

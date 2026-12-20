@@ -1,0 +1,114 @@
+package dev.jtrack.app.data
+
+import androidx.room.withTransaction
+import dev.jtrack.core.game.MAX_RECORDS
+import dev.jtrack.core.game.RoundDetail
+import dev.jtrack.core.game.RoundRecord
+import dev.jtrack.core.game.StoredRound
+import dev.jtrack.core.game.detailText
+import dev.jtrack.core.game.exportEntryText
+import dev.jtrack.core.game.exportHeader
+import dev.jtrack.core.game.parseDetailText
+import dev.jtrack.core.game.parseExport
+import dev.jtrack.core.game.parseRecordText
+import dev.jtrack.core.game.recordText
+import java.io.Writer
+
+/** What an import did: rounds added, and how many of the file's were already here or unreadable. */
+data class ImportResult(
+    val added: Int,
+    val alreadyHere: Int,
+    val withoutDetail: Int,
+)
+
+/**
+ * The saved rounds: each round's record (always loaded) and detail (opened on demand), kept in [RoundDatabase]. The
+ * newest [MAX_RECORDS] are kept, the oldest are dropped with their details. Rounds are keyed by when they ended, like
+ * the web app's, so an import skips a round already here.
+ */
+class RoundRepository(
+    private val db: RoundDatabase,
+) {
+    private val dao = db.dao()
+
+    /** Saves a round with its detail. A round with the same end time is left as it is. */
+    suspend fun save(round: StoredRound) {
+        db.withTransaction { insert(round) }
+    }
+
+    private suspend fun insert(round: StoredRound): Boolean {
+        val key = round.record.endedAtMs
+        if (dao.insertRound(RoundRow(key, recordText(round.record))) == -1L) return false
+        round.detail?.let { dao.putDetail(DetailRow(key, detailText(it))) }
+        trim()
+        return true
+    }
+
+    /** Drops the oldest rounds past the limit. */
+    private suspend fun trim() {
+        val over = dao.count() - MAX_RECORDS
+        if (over <= 0) return
+        dao.endTimes().sorted().take(over).forEach {
+            dao.deleteRound(it)
+            dao.deleteDetail(it)
+        }
+    }
+
+    /** Every record, oldest first. A row that cannot be read is skipped. */
+    suspend fun records(): List<RoundRecord> = dao.rounds().mapNotNull { parseRecordText(it.recordJson) }
+
+    /** The detail of a round, or null if it has none (or it cannot be read). */
+    suspend fun detail(endedAtMs: Long): RoundDetail? = dao.detailJson(endedAtMs)?.let { parseDetailText(it) }
+
+    suspend fun delete(endedAtMs: Long) {
+        db.withTransaction {
+            dao.deleteRound(endedAtMs)
+            dao.deleteDetail(endedAtMs)
+        }
+    }
+
+    suspend fun clear() {
+        db.withTransaction {
+            dao.clearRounds()
+            dao.clearDetails()
+        }
+    }
+
+    /**
+     * Writes the export file to [out], one round at a time (every detail at once could be hundreds of MB). Returns the
+     * number of rounds written.
+     */
+    suspend fun export(out: Writer): Int {
+        val rows = dao.rounds()
+        out.write(exportHeader())
+        var written = 0
+        for (row in rows) {
+            val record = parseRecordText(row.recordJson) ?: continue
+            if (written > 0) out.write(",")
+            out.write(exportEntryText(StoredRound(record, detail(row.endedAtMs))))
+            written++
+        }
+        out.write("]}")
+        out.flush()
+        return written
+    }
+
+    /** Adds the rounds of an export file that are not here yet. */
+    suspend fun import(text: String): ImportResult {
+        val rounds = parseExport(text)
+        return db.withTransaction {
+            val have = dao.endTimes().toHashSet()
+            var added = 0
+            var withoutDetail = 0
+            for (round in rounds.sortedBy { it.record.endedAtMs }) {
+                if (round.record.endedAtMs in have) continue
+                if (insert(round)) {
+                    added++
+                    have += round.record.endedAtMs
+                    if (round.detail == null) withoutDetail++
+                }
+            }
+            ImportResult(added, rounds.size - added, withoutDetail)
+        }
+    }
+}

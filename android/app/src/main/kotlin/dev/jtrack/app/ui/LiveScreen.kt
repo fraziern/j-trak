@@ -1,5 +1,7 @@
 package dev.jtrack.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -374,7 +376,7 @@ fun LiveScreen(
             resetting = true
             sheetOpen = false
         }
-        shown?.let { if (sheetOpen) SettingsSheet(pipeline.game, it, resetApp) { sheetOpen = false } }
+        shown?.let { if (sheetOpen) SettingsSheet(pipeline, it, resetApp) { sheetOpen = false } }
     }
 }
 
@@ -823,13 +825,23 @@ internal val ROW_MIN = 56.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSheet(
-    game: LiveGame,
+    pipeline: LivePipeline,
     g: GameView,
     resetApp: () -> Unit,
     close: () -> Unit,
 ) {
+    val game = pipeline.game
     val o = g.options
     val idle = g.round.phase == RoundPhase.IDLE
+    val historyNote by pipeline.historyNote.collectAsState()
+    val exportFile =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            uri?.let { pipeline.exportHistory(it) }
+        }
+    val importFile =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { pipeline.importHistory(it) }
+        }
     var confirmReset by remember { mutableStateOf(false) }
     if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
     ModalBottomSheet(onDismissRequest = close) {
@@ -873,6 +885,16 @@ private fun SettingsSheet(
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
             SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
+            Text("Round history", fontWeight = FontWeight.Bold)
+            OutlinedButton(
+                onClick = { exportFile.launch("j-trak-history-${java.time.LocalDate.now()}.json") },
+                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+            ) { Text("Export history") }
+            OutlinedButton(
+                onClick = { importFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+            ) { Text("Import history") }
+            historyNote?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             OutlinedButton(
                 onClick = { confirmReset = true },
                 enabled = idle,

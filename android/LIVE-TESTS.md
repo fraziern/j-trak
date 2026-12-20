@@ -152,3 +152,19 @@ On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev
 7. **Stray dots.** The tracking zone is off between rounds. [ ] Lamps and other lit things leave no, or few, stray dots or flashes. Note what caused any. [ ] In a round there are none.
 
 **Result:** (write here)
+
+---
+
+## N7 slice 2: saved rounds, Export and Import (built, not yet tested)
+
+On the Fold. Needs a file manager that can show the Downloads folder (the system "Files" app is enough). The app has no history screen yet (slice 5), so this checks only what Export and Import say, and the files.
+
+1. **Save.** Play a 30 s round and tap Done. Play a second one but tap **Stop** at once, before any throw counts (a round with no scored throw is not kept).
+2. **Export.** Open the settings menu, tap **Export history**, save to Downloads. [ ] The picker opens, the sheet says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
+3. **Import the same file.** Tap **Import history** and pick that file. [ ] It says "Nothing new: all 1 rounds are already here".
+4. **Import from the PC.** On the PC play a round on the web app, open Round history, **Export**, copy the file to the phone (cable, or any file share). Tap **Import history** and pick it. [ ] The sheet says how many rounds it added. Export again. [ ] The new file holds the phone's rounds and the PC's.
+5. **Back to the web.** Copy the phone's export to the PC. In the web app, Round history, **Import…**. [ ] The phone's round is added; its totals match. Open it. (The dashboard opens, the throws are there. Known: the phone's coordinates and the picture are the phone's.)
+6. **A wrong file.** Import a photo or a text file. [ ] "No rounds found in that file", and nothing breaks.
+7. **Reset app** in the menu. [ ] Export history still exports the earlier rounds: the history is not part of the setup.
+
+**Result:** (write here)

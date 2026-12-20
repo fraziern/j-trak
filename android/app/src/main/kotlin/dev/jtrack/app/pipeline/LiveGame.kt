@@ -13,6 +13,7 @@ import dev.jtrack.core.game.DEFAULT_TRAIL_STYLE
 import dev.jtrack.core.game.DRILL_LENGTHS_SEC
 import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
+import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.HitResult
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.PatternBox
@@ -199,6 +200,12 @@ class LiveGame(
 
     /** Called with a finished round's track log (the web's JSON text), on the thread that ended it. */
     @Volatile var onRoundLog: ((String) -> Unit)? = null
+
+    /** Called when a round's scoring begins, so the app can take the still of its first frame. */
+    @Volatile var onRoundBegan: (() -> Unit)? = null
+
+    /** Called with a finished round that scored a throw, on the thread that ended it. */
+    @Volatile var onRoundFinished: ((FinishedRound) -> Unit)? = null
 
     /** Called when the box, targets or round length change, so the app can save them. */
     @Volatile var onSetupChanged: (() -> Unit)? = null
@@ -564,6 +571,7 @@ class LiveGame(
         sounds?.start()
         speak("Go")
         flow.begin(now, drillSec.toDouble())
+        onRoundBegan?.invoke()
         clockSec = if (drillSec > 0) drillSec else 0
         say("Scoring")
     }
@@ -580,6 +588,29 @@ class LiveGame(
         scorer.stopAutoCorrect()
         overSummary = scorer.summary
         onRoundLog?.invoke(tracking.savedLogJson(logMeta()))
+        finishedRound()?.let { onRoundFinished?.invoke(it) }
+    }
+
+    /** What the round that just closed leaves for the history (without its still); null if it scored nothing. */
+    private fun finishedRound(): FinishedRound? {
+        val summary = scorer.summary
+        if (summary.scored == 0) return null
+        return FinishedRound(
+            throws = scorer.throws,
+            mode = base.scoreMode,
+            mirrored = options.mirror,
+            targets = targetEditor.circles,
+            frameWidthPx = frameWidthPx,
+            frameHeightPx = frameHeightPx,
+            stillUrl = null,
+            arcs = scorer.arcs.counted(),
+            summary = summary,
+            endedAtMs = System.currentTimeMillis(),
+            durationSec = flow.durationSec,
+            plannedSec = flow.plannedSec,
+            footageSec = flow.footageSec,
+            ballsSeen = scorer.ballsSeen(options.ballCount),
+        )
     }
 
     private fun logMeta() = trackLogMeta("live round", frameWidthPx.toInt(), frameHeightPx.toInt())
