@@ -127,6 +127,13 @@ describe('parseHistory / serializeHistory', () => {
     expect(back[0]?.analysis).toBeUndefined();
   });
 
+  it('keeps which app played a round and ignores anything else', () => {
+    const list = [round({ app: 'android' }), round({ app: 'web' })];
+    expect(parseHistory(serializeHistory(list))).toEqual(list);
+    const text = JSON.stringify({ version: historyVersion, records: [{ ...round(), app: 'ios' }] });
+    expect(parseHistory(text)[0]).toEqual(round());
+  });
+
   it('keeps only the newest records', () => {
     const many = Array.from({ length: maxRecords + 5 }, (_, i) => round({ points: i }));
     const back = parseHistory(serializeHistory(many));

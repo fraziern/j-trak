@@ -10,3 +10,4 @@ CLAUDE.md
 .claude/
 android/**/build/
 android/.gradle/
+android/golden/history-export.json

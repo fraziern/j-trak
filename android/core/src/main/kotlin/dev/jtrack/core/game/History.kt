@@ -2,6 +2,7 @@ package dev.jtrack.core.game
 
 import dev.jtrack.core.util.asFinite
 import dev.jtrack.core.util.asNumber
+import dev.jtrack.core.util.asString
 import dev.jtrack.core.util.jsonNumber
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -136,7 +137,13 @@ data class RoundRecord(
     val balls: Int? = null,
     /** The Pattern setting when the round ended, or as edited since; none if empty. */
     val pattern: String? = null,
+    /** Which app played it ([APP_WEB] or [APP_ANDROID]); none means the web app, which never writes it. */
+    val app: String? = null,
 )
+
+/** Scores of the two apps are not comparable (SPEC section 2), so a record says where it was played. */
+const val APP_WEB = "web"
+const val APP_ANDROID = "android"
 
 /** What the player can change on a saved round. */
 data class RoundEdit(
@@ -155,9 +162,9 @@ fun editRound(
     return record.copy(balls = edit.balls, pattern = pattern.ifEmpty { null })
 }
 
-private fun JsonElement?.count(): Double? = asFinite()?.takeIf { it >= 0 }
+internal fun JsonElement?.count(): Double? = asFinite()?.takeIf { it >= 0 }
 
-private fun JsonElement?.wholeCount(): Int? = count()?.takeIf { it == floor(it) && it <= Int.MAX_VALUE }?.toInt()
+internal fun JsonElement?.wholeCount(): Int? = count()?.takeIf { it == floor(it) && it <= Int.MAX_VALUE }?.toInt()
 
 /** A number or null: the analysis' optional numbers. `undefined` (a missing key) is not allowed. */
 private fun JsonObject.maybe(key: String): Pair<Boolean, Double?> {
@@ -220,6 +227,8 @@ private fun parseMetronome(v: JsonElement?): MetronomeRecord? {
     return MetronomeRecord(bpm, onTempo, fast, slow)
 }
 
+private fun parseApp(v: JsonElement?): String? = v.asString()?.takeIf { it == APP_WEB || it == APP_ANDROID }
+
 /** One saved round, or null when it is not one. */
 @Suppress("ReturnCount")
 internal fun parseRound(v: JsonElement?): RoundRecord? {
@@ -247,6 +256,7 @@ internal fun parseRound(v: JsonElement?): RoundRecord? {
         analysis = parseAnalysis(o["analysis"]),
         balls = balls,
         pattern = pattern.ifEmpty { null },
+        app = parseApp(o["app"]),
     )
 }
 
@@ -284,7 +294,7 @@ private fun analysisJson(a: RoundAnalysis): JsonObject =
 
 private fun orNull(x: Double?): JsonElement = if (x == null) JsonNull else jsonNumber(x)
 
-private fun roundJson(r: RoundRecord): JsonObject =
+internal fun roundJson(r: RoundRecord): JsonObject =
     buildJsonObject {
         put("endedAtMs", r.endedAtMs)
         put("durationSec", jsonNumber(r.durationSec))
@@ -306,6 +316,7 @@ private fun roundJson(r: RoundRecord): JsonObject =
         }
         r.balls?.let { put("balls", it) }
         r.pattern?.let { put("pattern", it) }
+        r.app?.let { put("app", it) }
         r.analysis?.let { put("analysis", analysisJson(it)) }
     }
 

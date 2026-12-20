@@ -34,7 +34,7 @@ fun screenDirection(
         else -> ArcDirection.LTR
     }
 
-class Arc(
+data class Arc(
     /** The peak the arc belongs to, to score it again (auto-correct). */
     val peak: Peak,
     /** Which way it travels, launch to catch, in video space ([screenDirection] for the display). */

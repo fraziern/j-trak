@@ -80,6 +80,11 @@ export interface RoundRecord {
   balls?: number;
   /** The Pattern setting when the round ended, or as edited since (SPEC 8.4); none if empty. */
   pattern?: string;
+  /**
+   * Which app played the round (Android SPEC N7). Scores of the two apps are not comparable, so a record from the
+   * Android app says so; none means this app, which never writes it. It is kept so a history passes through here intact.
+   */
+  app?: 'web' | 'android';
 }
 
 /** What the player can change on a saved round (SPEC 8.4). */
@@ -160,6 +165,7 @@ export function parseRound(v: unknown): RoundRecord | null {
   if (pattern !== '') record.pattern = pattern;
   const analysis = parseAnalysis(v.analysis);
   if (analysis !== null) record.analysis = analysis;
+  if (v.app === 'web' || v.app === 'android') record.app = v.app;
   return record;
 }
 
