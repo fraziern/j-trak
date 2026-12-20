@@ -114,7 +114,7 @@ export function offsetCharts(
   }));
 }
 
-function tempoChart(data: SeriesData): Chart {
+export function tempoChart(data: SeriesData): Chart {
   const { series, averageBpm, minBpm, maxBpm } = data.tempo;
   const target = data.metronomeBpm;
   const lowBpm = Math.min(minBpm ?? Infinity, target === undefined ? Infinity : target);

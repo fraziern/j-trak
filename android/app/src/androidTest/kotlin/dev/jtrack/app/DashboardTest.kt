@@ -4,15 +4,21 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.Base64
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -150,6 +156,43 @@ class DashboardTest {
         assertTrue(closed)
     }
 
+    private fun openCharts() {
+        compose.onAllNodesWithTextCompat("Charts")[0].performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theChartsCardSplitsByDirectionOrSideAndZoomsTheTimeAxis() {
+        compose.setContent { RoundDashboard(shown(), null, 1f, {}) }
+        openCharts()
+        compose.onNodeWithText("Height (+ above target)").assertExists()
+        compose.onNodeWithText("Sideways (+ right, \u2212 left)").assertExists()
+        compose.onNodeWithText("Tempo (BPM)").assertExists()
+        compose.onNodeWithText("Side").performClick()
+        compose.onNodeWithText("Left circle").assertExists()
+        compose.onNodeWithText("Right circle").assertExists()
+        // Zoom with the buttons: Reset is on only while zoomed
+        compose.onNodeWithContentDescription("Show the whole round").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Zoom in on the time axis").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Show the whole round").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Show the whole round").assertIsNotEnabled()
+        // A pinch on a chart zooms every chart
+        compose.onNodeWithContentDescription("Left circle over the round").performTouchInput {
+            pinch(
+                Offset(width * 0.45f, centerY),
+                Offset(width * 0.3f, centerY),
+                Offset(width * 0.55f, centerY),
+                Offset(width * 0.7f, centerY),
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Show the whole round").assertIsEnabled()
+        // A tap on a mark says what it is
+        compose.onNodeWithContentDescription("Show the whole round").performClick()
+        compose.onNodeWithContentDescription("Left circle over the round").performTouchInput { click(Offset(width * 0.5f, centerY)) }
+        compose.waitForIdle()
+    }
+
     @Test
     fun theTrailsSwitchIsOffForARoundWithNoArcs() {
         compose.setContent { RoundDashboard(shown(withArcs = false), null, 1f, {}) }
@@ -176,6 +219,12 @@ class DashboardTest {
         compose.onAllNodesWithTextCompat("Numbers")[0].performClick()
         compose.waitForIdle()
         save("dashboard-numbers", compose.onRoot().captureToImage().asAndroidBitmap())
+        openCharts()
+        save("dashboard-charts", compose.onRoot().captureToImage().asAndroidBitmap())
+        compose.onNodeWithContentDescription("Zoom in on the time axis").performClick()
+        compose.onNodeWithContentDescription("Zoom in on the time axis").performClick()
+        compose.waitForIdle()
+        save("dashboard-charts-zoomed", compose.onRoot().captureToImage().asAndroidBitmap())
     }
 
     private fun save(

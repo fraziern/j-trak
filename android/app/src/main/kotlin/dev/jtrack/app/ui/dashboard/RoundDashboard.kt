@@ -52,13 +52,13 @@ import kotlinx.coroutines.launch
 private val TOUCH_MIN_DP = 48.dp
 private val PANEL = Color(0xF0101014)
 private val MUTED = Color(0xFFB8B8C4)
-private const val PAGES = 2
+private const val PAGES = 3
 private const val LEGEND_STOPS = 5
 private const val MIN_TEXT = 0.9f
 
 /**
  * The round dashboard (Android SPEC N7): swipeable cards, one for the peaks or trails on the still, one for the
- * numbers. [onClose] closes it. The time-series charts come with slice 4.
+ * numbers. [onClose] closes it. The charts card (slice 4) has the time series.
  */
 @Composable
 fun RoundDashboard(
@@ -83,7 +83,7 @@ fun RoundDashboard(
                 )
                 interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
             }
-            for ((i, label) in listOf("Picture", "Numbers").withIndex()) {
+            for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
                 TextButton(
                     onClick = { scope.launch { pager.animateScrollToPage(i) } },
                     modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
@@ -103,8 +103,10 @@ fun RoundDashboard(
                 Text("This round has no detail to show.", color = MUTED, modifier = Modifier.padding(16.dp))
             } else if (page == 0) {
                 PeaksCard(detail, textScale)
-            } else {
+            } else if (page == 1) {
                 NumbersCard(shown, detail, textScale)
+            } else {
+                ChartsCard(detail, textScale)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
@@ -186,6 +188,14 @@ private fun Legend(
             Text("right to left", color = MUTED, fontSize = 12.sp * textScale)
         }
     }
+}
+
+@Composable
+private fun ChartsCard(
+    detail: RoundDetail,
+    textScale: Float,
+) {
+    SeriesCharts(detail, textScale, Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
 }
 
 @Composable

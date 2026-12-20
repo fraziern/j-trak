@@ -1,6 +1,7 @@
 /**
  * Writes `android/golden/dashboard-metrics.json`: the dashboard's numbers as the web app's own code renders them
- * (`renderMetrics`, read back from the DOM) for three made-up rounds. The Kotlin tests build the same blocks from the
+ * (`renderMetrics`, read back from the DOM) and its time-series charts (`offsetCharts`, `tempoChart`) for three
+ * made-up rounds. The Kotlin tests build the same blocks from the
  * same input and compare every cell (Android SPEC N7 slice 3). Run: `npx vite-node tools/exportDashboardGolden.ts`.
  */
 import { writeFileSync } from 'node:fs';
@@ -9,7 +10,9 @@ import type { RoundRecord } from '../src/game/history';
 import type { RoundThrow } from '../src/game/roundLog';
 import { previousRounds, tempoOf } from '../src/game/roundMetrics';
 import type { ScoreMode, SideSummary, StatsSummary } from '../src/game/stats';
+import { dropPeriods } from '../src/game/drop';
 import { renderMetrics } from '../src/ui/dashboard/metricsView';
+import { offsetCharts, tempoChart } from '../src/ui/dashboard/seriesView';
 import { screenSide } from '../src/ui/statsPanel';
 
 const window = new Window();
@@ -183,8 +186,25 @@ const out = cases.map((c) => {
     tempo: tempoOf(c.throws),
     ...(c.metronomeBpm === undefined ? {} : { metronomeBpm: c.metronomeBpm }),
   });
+  const sides = [screenSide('left', c.mirrored), screenSide('right', c.mirrored)] as const;
+  const seriesData = {
+    throws: c.throws,
+    endSec,
+    tempo: tempoOf(c.throws),
+    sides,
+    ...(c.metronomeBpm === undefined ? {} : { metronomeBpm: c.metronomeBpm }),
+  };
+  const drops = dropPeriods(
+    c.throws.map((t) => t.tSec),
+    endSec,
+  );
   return {
     name: c.name,
+    charts: {
+      direction: offsetCharts(seriesData, drops, 'direction'),
+      side: offsetCharts(seriesData, drops, 'side'),
+      tempo: tempoChart(seriesData),
+    },
     input: {
       throws: c.throws,
       endSec: c.endSec,

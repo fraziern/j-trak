@@ -186,3 +186,20 @@ On the Fold, cover screen first, then the inner screen. Play three rounds of 30 
 9. **Against the web.** Export the history, import it on the PC (web, Round history, Import…), open the round there. [ ] The web dashboard's numbers equal the phone's. (The picture differs: the web draws the phone's coordinates.)
 
 **Result:** (write here)
+
+---
+
+## N7 slice 4: the time-series charts (built, not yet tested)
+
+On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall, wait 3 s, go on). Open the dashboard's **Charts** tab (swipe left twice, or tap it).
+
+1. **Direction.** [ ] Two charts, Height and Sideways, each with a purple line for the left circle and a gold one for the right, and a Tempo chart (green) under them with the time axis. [ ] Your drops are shaded red-brown. [ ] The lines break at a drop instead of running across it. [ ] Height: your throws going high of the target are above 0.
+2. **Side.** Tap **Side**. [ ] A chart for each circle, with height (blue) and sideways (orange) lines.
+3. **Pinch.** Put two fingers on one chart and spread them. [ ] All charts zoom together, the time axis follows (finer ticks), and nothing flickers. Pinch back. [ ] It stops at the whole round.
+4. **Move.** While zoomed, drag one finger along a chart. [ ] All charts move together and stop at the ends of the round. Unzoomed, drag a finger along a chart. [ ] The page turns (to the picture), the charts do not move.
+5. **Reset.** Double tap a chart. [ ] The whole round is back. Zoom with **Zoom +** twice, then **Zoom −** and **Reset**. [ ] Each does what it says; **Zoom −** and **Reset** are grayed out when the whole round shows.
+6. **Tap a mark.** Tap a dot. [ ] The line under the charts says its time, hit or miss and its offset ("0.4 low, 0.3 right"), or the BPM on the tempo chart. [ ] A throw far off the target is a hollow mark at the edge of the chart.
+7. **Mirror.** [ ] "right" in the sideways chart means to the right of the circle on the screen, as you saw it in the live picture.
+8. **Text size and inner screen.** Huge text on the inner screen. [ ] Labels do not overlap; the buttons are easy to hit.
+
+**Result:** (write here)
