@@ -12,9 +12,9 @@ export const apiPrefix = '/__labeler/api/';
 const maxJsonBytes = 20 * 1024 * 1024;
 const maxImageBytes = 20 * 1024 * 1024;
 
-/** Clip file names we serve: no paths; MP4/MOV, whose frame index the labeler reads. */
+/** Clip file names we serve: no paths, spaces allowed (recorders write them); MP4/MOV, whose frame index the labeler reads. */
 export function isClipName(name: string): boolean {
-  return /^[\w][\w.-]*\.(mp4|mov|m4v)$/i.test(name) && !name.includes('..');
+  return /^\w[\w. -]*\.(mp4|mov|m4v)$/i.test(name) && !name.includes('..');
 }
 
 /** Where a clip lives: `train/` and `test/` under fixtures-private/ (test clips never train), or loose in it. */

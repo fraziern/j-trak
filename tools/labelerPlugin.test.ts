@@ -15,11 +15,13 @@ describe('labelerPlugin request checks', () => {
   it('accepts plain clip names only', () => {
     expect(isClipName('20261130_A1_lights-on_01.mp4')).toBe(true);
     expect(isClipName('clip.MOV')).toBe(true);
+    expect(isClipName('2026-12-20 13-36-11.mp4')).toBe(true);
     for (const bad of [
       '../secret.mp4',
       'a/b.mp4',
       'a\\b.mp4',
       '.hidden.mp4',
+      ' leading.mp4',
       'x.txt',
       'a..mp4',
       'clip.webm',
@@ -37,6 +39,7 @@ describe('labelerPlugin request checks', () => {
       key: '0001234568',
     });
     expect(parseRoute('peaks/a.mp4')).toEqual({ kind: 'peaks', clip: 'a.mp4' });
+    expect(parseRoute('peaks/a%20b.mp4')).toEqual({ kind: 'peaks', clip: 'a b.mp4' });
     expect(parseRoute('peaks/..%2Fa.mp4')).toBeNull();
     expect(parseRoute('peaks/a.mp4/extra')).toBeNull();
     expect(parseRoute('peaks/a.txt')).toBeNull();
@@ -89,6 +92,7 @@ describe('clip folders', () => {
 
   it('flatClipName takes /fixtures-private/<clip> only', () => {
     expect(flatClipName('/fixtures-private/a%2Db.mp4')).toBe('a-b.mp4');
+    expect(flatClipName('/fixtures-private/a%20b.mp4')).toBe('a b.mp4');
     expect(flatClipName('/fixtures-private/test/a.mp4')).toBeNull();
     expect(flatClipName('/fixtures-private/models/ball-416.onnx')).toBeNull();
     expect(flatClipName('/fixtures-private/..%2Fa.mp4')).toBeNull();

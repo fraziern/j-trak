@@ -8,7 +8,7 @@ the juggler. Its audio hears the app's round tones, which gives the clock offset
 
 Marks are placed in /peaks.html on the second camera's video (put it in fixtures-private/ with a name without
 spaces, e.g. fixtures-private/20261220_android-room1_secondcam_01.mp4). Positions in the marks are meaningless here (another camera), so
-matching is by time only. After the tones fix the offset to about 0.1 s, it is refined (+-0.25 s) to the
+matching is by time only. After the tones fix the offset to about 0.1 s, it is refined (+-0.12 s) to the
 value that minimizes the median time difference of the matched pairs, and printed.
 
   python tools/scoreLiveRound.py <round-log.json> <second-cam.mp4> [marks.json] [--offset SEC]
@@ -209,9 +209,10 @@ def main() -> None:
 
     marks = [m - offset for m in marks_v]  # in log time
     found = [p["t"] for p in peaks]
-    # Refine: the offset within +-0.25 s that minimizes the median |dt| of the matched pairs.
+    # Refine: the offset within +-0.12 s that minimizes the median |dt| of the matched pairs. Less than half the time
+    # between throws (about 0.3 s): a wider search can slip to the neighboring throw and match every mark to it.
     best_shift, best_med = 0.0, 1e9
-    for shift in np.arange(-0.25, 0.2501, 0.005):
+    for shift in np.arange(-0.12, 0.1201, 0.005):
         pairs = match([m + shift for m in marks], found, MATCH_GATE_SEC)
         if len(pairs) >= 0.5 * len(marks):
             med = float(np.median([abs(m - p) for m, p in pairs]))
