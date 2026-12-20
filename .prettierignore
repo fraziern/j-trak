@@ -12,3 +12,4 @@ android/**/build/
 android/.gradle/
 android/golden/history-export.json
 android/app/schemas/
+android/golden/dashboard-metrics.json
