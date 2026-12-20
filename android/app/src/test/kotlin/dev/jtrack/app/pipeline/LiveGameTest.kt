@@ -367,8 +367,9 @@ class LiveGameTest {
     fun theModeAndPatternAreSavedAndOnlyChangeBetweenRounds() {
         game.setRoundMode(RoundMode.SNIPER)
         assertEquals(RoundMode.SNIPER, game.settings().roundMode)
-        game.applySettings(defaultSettings.copy(roundMode = RoundMode.BEAT, pattern = "a"))
-        assertEquals(RoundMode.BASIC, game.options().roundMode) // no metronome yet
+        game.applySettings(defaultSettings.copy(roundMode = RoundMode.BEAT, pattern = "a", bpm = 150.0))
+        assertEquals(RoundMode.BEAT, game.options().roundMode)
+        assertEquals(150.0, game.settings().bpm, 0.0)
         game.setRoundMode(RoundMode.SNIPER)
         game.applySettings(defaultSettings.copy(roundMode = RoundMode.SNIPER, pattern = "a"))
         assertEquals("a", game.settings().pattern)
@@ -384,6 +385,98 @@ class LiveGameTest {
         game.applySettings(defaultSettings.copy(drillSec = 0))
         game.setRoundMode(RoundMode.SNIPER)
         assertEquals("Sniper needs a timed round: pick a Round length", game.snapshot().message)
+    }
+
+    private class FakeMetronome : GameMetronome {
+        var started = 0
+        var stopped = 0
+        var tempo = 0.0
+        override var onTempo = false
+        override var tailEnabled = true
+        override var running = false
+
+        override fun start(bpm: Double) {
+            started++
+            tempo = bpm
+            running = true
+        }
+
+        override fun stop() {
+            stopped++
+            running = false
+            onTempo = false
+        }
+
+        override fun setBpm(bpm: Double) {
+            tempo = bpm
+        }
+
+        override fun pulse(): Double = if (running) 0.5 else 0.0
+    }
+
+    private fun beatRound(metronome: FakeMetronome) {
+        game.metronome = metronome
+        game.setPattern("")
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(roundMode = RoundMode.BEAT, bpm = 150.0, prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        frameAt(8.0)
+    }
+
+    @Test
+    fun beatModeTicksFromTheStartOfTheRoundToItsEnd() {
+        val m = FakeMetronome()
+        beatRound(m)
+        frameAt(8.1)
+        assertEquals(RoundPhase.RUNNING, phase())
+        assertEquals(1, m.started)
+        assertEquals(150.0, m.tempo, 0.0)
+        assertEquals(0.5, game.snapshot().beatPulse, 0.0)
+        game.stopRound()
+        assertFalse(m.running)
+        assertEquals(0.0, game.snapshot().beatPulse, 0.0)
+    }
+
+    @Test
+    fun theTicksAreTheSoundSoAHitMakesNoTone() {
+        val m = FakeMetronome()
+        countHitTones()
+        beatRound(m)
+        frameAt(8.1)
+        val before = hitTones
+        juggle(9, 14)
+        assertTrue(game.snapshot().summary.scored > 0)
+        assertEquals(before, hitTones)
+        game.stopRound()
+    }
+
+    @Test
+    fun theRoundRemembersItsTempoAndOtherModesDoNotTick() {
+        var finished: FinishedRound? = null
+        game.onRoundFinished = { finished = it }
+        val m = FakeMetronome()
+        beatRound(m)
+        frameAt(8.1)
+        juggle(9, 14)
+        game.interrupt("test") // closes the round now (the wall clock is not moving in a unit test)
+        assertEquals(150.0, finished!!.bpm, 0.0)
+        game.dismissRound()
+        game.changeOptions { it.copy(roundMode = RoundMode.BASIC) }
+        game.startRound()
+        frameAt(31.0)
+        assertEquals(1, m.started)
+    }
+
+    @Test
+    fun matchMyThrowsSetsTheTempoFromTheThrowsOrSaysWhy() {
+        game.matchThrows()
+        assertEquals("Throw a few more (4 or more) to match your tempo", game.snapshot().message)
+        juggle(0, 8)
+        game.matchThrows()
+        val bpm = game.options().bpm
+        assertEquals(60.0, bpm, 12.0) // one throw a second
+        assertEquals("Tempo set to ${bpm.toInt()} BPM from your throws", game.snapshot().message)
     }
 
     private companion object {

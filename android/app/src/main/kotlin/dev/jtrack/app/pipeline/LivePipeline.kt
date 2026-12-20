@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
+import dev.jtrack.app.audio.BeatMetronome
 import dev.jtrack.app.audio.Haptics
 import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
@@ -108,6 +109,7 @@ class LivePipeline(
     val game =
         LiveGame().also {
             it.sounds = Tones()
+            it.metronome = BeatMetronome()
             it.speech = speech
             it.haptics = Haptics(appContext)
             it.onRoundLog = ::saveRoundLog

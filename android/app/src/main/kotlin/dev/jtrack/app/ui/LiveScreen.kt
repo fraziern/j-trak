@@ -114,6 +114,8 @@ import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MISS_MARKER_SEC
 import dev.jtrack.core.game.POPUP_SEC
+import dev.jtrack.core.game.RIPPLE_GROWTH
+import dev.jtrack.core.game.RIPPLE_SEC
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.StatsSummary
@@ -136,7 +138,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     fun mx(x: Double): Float = if (mirrored) left + drawW - (x * scale).toFloat() else left + (x * scale).toFloat()
 
     fun my(y: Double): Float = top + (y * scale).toFloat()
-    for (t in g.trails) drawTrail(t, ::mx, ::my)
+    for (t in g.trails) drawTrail(t, g.beatPulse.toFloat(), ::mx, ::my)
     g.targets?.let { t ->
         for (c in listOf(t.left, t.right)) {
             drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
@@ -161,6 +163,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
             val fill = if (e.hit) HIT_COLOR else MISS_COLOR
             drawCircle(fill.copy(alpha = flash * FLASH_FILL_ALPHA), radius, center)
             drawCircle(Color.White.copy(alpha = flash), radius, center, style = Stroke(width = 4f))
+        }
+        val rippleLeft = fadeAlpha(a.ageSec, RIPPLE_SEC).toFloat()
+        if (g.options.metronomeRipple && e.onTempo && rippleLeft > 0f) {
+            // A ring grows out of a hit made on tempo.
+            val grown = radius * (1 + (RIPPLE_GROWTH - 1) * (a.ageSec / RIPPLE_SEC)).toFloat()
+            drawCircle(RIPPLE_COLOR.copy(alpha = rippleLeft * RIPPLE_ALPHA), grown, center, style = Stroke(width = RIPPLE_STROKE_PX))
         }
         val dot = fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat()
         if (dot > 0f) {
@@ -196,6 +204,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
 /** A ball's tail: its own color (white before it is known), from clear at the end to nearly solid behind the ball. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTrail(
     t: BallTrail,
+    pulse: Float,
     mx: (Double) -> Float,
     my: (Double) -> Float,
 ) {
@@ -203,7 +212,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTrail(
     val path = Path()
     outline.forEachIndexed { i, p -> if (i == 0) path.moveTo(mx(p.xPx), my(p.yPx)) else path.lineTo(mx(p.xPx), my(p.yPx)) }
     path.close()
-    val color = t.hueDeg?.let { Color.hsl(it.toFloat().coerceIn(0f, 360f), 1f, TRAIL_LIGHTNESS) } ?: Color.White
+    val color =
+        t.hueDeg?.let { Color.hsl(it.toFloat().coerceIn(0f, 360f), 1f, TRAIL_LIGHTNESS + TRAIL_PULSE_LIGHTER * pulse) } ?: Color.White
 
     fun fade(headAlpha: Float) =
         Brush.linearGradient(
@@ -217,6 +227,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTrail(
 }
 
 private const val TRAIL_LIGHTNESS = 0.58f
+
+/** The metronome's tick lightens a trail by this much at its peak (the web's 34 of 100). */
+private const val TRAIL_PULSE_LIGHTER = 0.34f
+private const val RIPPLE_STROKE_PX = 5f
+private const val RIPPLE_ALPHA = 0.8f
+private val RIPPLE_COLOR = Color(0xFF88CCFF)
 private const val TRAIL_ALPHA = 0.9f
 private const val TRAIL_GLOW_ALPHA = 0.3f
 
@@ -849,6 +865,9 @@ private const val NS_PER_MS = 1_000_000L
 internal val GAP = 8.dp
 private val RAIL_MARGIN = 12.dp
 
+/** The tempo stepper's step, in BPM. */
+private const val BPM_STEP = 5.0
+
 /** Start and the five other buttons in one column; a screen too short for it gets two columns. */
 private val RAIL_COLUMN_HEIGHT = START_SIZE + (TOUCH_MIN + GAP) * 5
 private val SIDE_PANEL_WIDTH = 300.dp
@@ -884,6 +903,24 @@ private fun SettingsSheet(
                 { BALL_COUNTS.getOrNull(i + 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
             )
             ModeRow(o.roundMode, idle) { game.setRoundMode(it) }
+            if (o.roundMode == RoundMode.BEAT) {
+                val bpm = o.bpm.toInt()
+                Stepper(
+                    "Tempo",
+                    "$bpm BPM",
+                    true,
+                    { game.setBpm(o.bpm - BPM_STEP) },
+                    { game.setBpm(o.bpm + BPM_STEP) },
+                )
+                OutlinedButton(
+                    onClick = { game.matchThrows() },
+                    enabled = idle,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+                ) { Text("Match my throws") }
+                SwitchRow("Pulse with the beat", o.metronomePulse) { game.changeOptions { c -> c.copy(metronomePulse = it) } }
+                SwitchRow("Ripple on a hit on tempo", o.metronomeRipple) { game.changeOptions { c -> c.copy(metronomeRipple = it) } }
+                SwitchRow("Tail on the ticks on tempo", o.metronomeTail) { game.changeOptions { c -> c.copy(metronomeTail = it) } }
+            }
             PatternRow(o.pattern, idle) { game.setPattern(it) }
             val sizes = TextSize.entries
             val t = sizes.indexOf(o.prefs.textSize)
@@ -969,7 +1006,7 @@ private fun Stepper(
     }
 }
 
-/** Basic or Sniper (Beat comes with the metronome). */
+/** Basic, Beat or Sniper. */
 @Composable
 private fun ModeRow(
     mode: RoundMode,
@@ -978,7 +1015,7 @@ private fun ModeRow(
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
         Text("Mode", Modifier.weight(1f), fontSize = 18.sp)
-        for (m in listOf(RoundMode.BASIC, RoundMode.SNIPER)) {
+        for (m in RoundMode.entries) {
             FilterChip(
                 selected = mode == m,
                 onClick = { pick(m) },
