@@ -128,6 +128,24 @@ class TrackLogWriter(
         add('e', eventJson(e))
     }
 
+    /**
+     * A throw the peak detector did not report, and why. Written as an `e` record of kind `peakRejected`, which the
+     * web tools ignore (they pick `e` records by kind).
+     */
+    fun peakRejected(r: PeakRejection) {
+        val fields = StringBuilder()
+        fields.append(""","apexSec":${r.apexSec?.let { sec(it) } ?: "null"}""")
+        r.ageSec?.let { fields.append(""","ageSec":${sec(it)}""") }
+        r.rmsPx?.let { fields.append(""","rmsPx":${num(it, 1)}""") }
+        r.limitPx?.let { fields.append(""","limitPx":${num(it, 1)}""") }
+        r.stale?.let { fields.append(""","stale":$it""") }
+        r.pointsSinceGap?.let { fields.append(""","pointsSinceGap":$it""") }
+        add(
+            'e',
+            """{"k":"e","kind":"peakRejected","reason":"${r.reason.json}","nowSec":${sec(r.nowSec)},"id":${r.trackId}$fields}""",
+        )
+    }
+
     /** A peak and its outcome; [target] is the circle it was scored against, if it was. */
     fun peak(
         peak: Peak,

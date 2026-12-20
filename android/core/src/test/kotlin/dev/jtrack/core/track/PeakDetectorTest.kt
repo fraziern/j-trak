@@ -564,3 +564,99 @@ class PeakDetectorCascadeTest {
         assertTrue(p95 < 0.1)
     }
 }
+
+class PeakRejectionTest {
+    private fun run(
+        from: Int,
+        to: Int,
+        lastRisingSec: Double = Double.POSITIVE_INFINITY,
+        absentFrom: Int = Int.MAX_VALUE,
+        frozenFrom: Int = Int.MAX_VALUE,
+    ): Pair<List<Peak>, List<PeakRejection>> {
+        val rejections = mutableListOf<PeakRejection>()
+        val detector = PeakDetector(onRejected = { rejections.add(it) })
+        val trail = mutableListOf<TrailPoint>()
+        val peaks = mutableListOf<Peak>()
+        for (i in from until to) {
+            val t = i / FPS
+            if (i < frozenFrom) trail.add(pt(t, flight(t), i == from))
+            val tracks = if (i >= absentFrom) emptyList() else listOf(track(1, trail.toList(), lastRisingSec = lastRisingSec))
+            peaks.addAll(detector.update(t, tracks, G))
+        }
+        return Pair(peaks, rejections)
+    }
+
+    @Test
+    fun `a clean throw has no rejection`() {
+        val (peaks, rejections) = run(0, 60)
+        assertEquals(1, peaks.size)
+        assertTrue(rejections.isEmpty())
+    }
+
+    @Test
+    fun `a ball first seen falling is rejected once as never seen rising`() {
+        val (peaks, rejections) = run(36, 76) // starts at 0.6 s, past the 0.42 s apex
+        assertTrue(peaks.isEmpty())
+        assertEquals(1, rejections.size)
+        assertEquals(PeakRejectReason.NEVER_SEEN_RISING, rejections[0].reason)
+        assertEquals(0.42, rejections[0].apexSec!!, 0.01)
+    }
+
+    @Test
+    fun `an apex of a ball not flying up lately is rejected once as not flying`() {
+        val (peaks, rejections) = run(0, 60, lastRisingSec = -10.0)
+        assertTrue(peaks.isEmpty())
+        assertEquals(listOf(PeakRejectReason.NOT_FLYING), rejections.map { it.reason })
+        assertTrue(rejections[0].ageSec!! > 10)
+    }
+
+    @Test
+    fun `a track that ends while rising is rejected as track ended`() {
+        val (peaks, rejections) = run(0, 40, absentFrom = 18) // gone at 0.3 s, apex 0.42 s
+        assertTrue(peaks.isEmpty())
+        assertEquals(listOf(PeakRejectReason.TRACK_ENDED), rejections.map { it.reason })
+        assertEquals(1, rejections[0].trackId)
+    }
+
+    @Test
+    fun `a rising track whose trail goes stale is rejected as fits lost`() {
+        val (_, rejections) = run(0, 40, frozenFrom = 18) // no new points from 0.3 s on
+        val lost = rejections.filter { it.reason == PeakRejectReason.FITS_LOST }
+        assertEquals(1, lost.size)
+        assertEquals(true, lost[0].stale)
+    }
+
+    @Test
+    fun `a rising track whose fit is too noisy is rejected once as no clean fit with its residual`() {
+        val rejections = mutableListOf<PeakRejection>()
+        val detector = PeakDetector(onRejected = { rejections.add(it) })
+        val rand = seededRandom(3)
+        val trail = mutableListOf<TrailPoint>()
+        for (i in 0 until 40) {
+            val t = i / FPS
+            val p = flight(t)
+            trail.add(TrailPoint(t, p.first + 30 * (rand() - 0.5), p.second + 30 * (rand() - 0.5), i == 0))
+            detector.update(t, listOf(track(1, trail.toList())), G)
+        }
+        val noFit = rejections.filter { it.reason == PeakRejectReason.NO_CLEAN_FIT }
+        assertEquals(1, noFit.size)
+        assertTrue(noFit[0].rmsPx!! > noFit[0].limitPx!!)
+        assertTrue(noFit[0].pointsSinceGap!! >= 6)
+    }
+
+    @Test
+    fun `a rising track whose trail keeps restarting is rejected as no clean fit with few points`() {
+        val rejections = mutableListOf<PeakRejection>()
+        val detector = PeakDetector(onRejected = { rejections.add(it) })
+        val trail = mutableListOf<TrailPoint>()
+        for (i in 0 until 40) {
+            val t = i / FPS
+            trail.add(pt(t, flight(t), gap = i % 3 == 0)) // a gap every third frame
+            detector.update(t, listOf(track(1, trail.toList())), G)
+        }
+        val noFit = rejections.filter { it.reason == PeakRejectReason.NO_CLEAN_FIT }
+        assertEquals(1, noFit.size)
+        assertEquals(null, noFit[0].rmsPx)
+        assertTrue(noFit[0].pointsSinceGap!! <= 3)
+    }
+}

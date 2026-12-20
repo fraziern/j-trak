@@ -36,18 +36,23 @@ class ReplayLogTest {
             val log = Json.parseToJsonElement(File(path).readText()).jsonObject
             val meta = log.getValue("meta").jsonObject
             val heightPx = meta.getValue("heightPx").jsonPrimitive.double
-            val peaks = replay(heightPx, applyZone(log.getValue("records").jsonArray))
+            val rejected = mutableListOf<PeakRejection>()
+            val peaks = replay(heightPx, applyZone(log.getValue("records").jsonArray), rejected)
             val out = File(outPath)
-            (if (out.isDirectory) File(out, File(path).name) else out).writeText(peaksJson(peaks))
+            val peaksFile = if (out.isDirectory) File(out, File(path).name) else out
+            peaksFile.writeText(peaksJson(peaks))
+            // Why throws were not reported, as the app writes them into its log (`peakRejected` event records).
+            File(peaksFile.path.removeSuffix(".json") + ".rejections.json").writeText(rejectionsJson(rejected))
         }
     }
 
     private fun replay(
         heightPx: Double,
         records: List<JsonObject>,
+        rejected: MutableList<PeakRejection> = mutableListOf(),
     ): List<Peak> {
         val mgr = TrackManager(trackerOptionsForFrame(heightPx))
-        val detector = PeakDetector(peakOptionsForFrame(heightPx))
+        val detector = PeakDetector(peakOptionsForFrame(heightPx)) { rejected.add(it) }
         val found = mutableListOf<Peak>()
         // The live tracks (id, x, y) of the latest frame record: where a blob's live track was.
         var liveTracks: List<List<Double>> = emptyList()
@@ -156,6 +161,13 @@ class ReplayLogTest {
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
     private fun JsonObject.num(key: String): Double = getValue(key).jsonPrimitive.double
+
+    private fun rejectionsJson(list: List<PeakRejection>): String =
+        list.joinToString(",", "[", "]") {
+            """{"reason":"${it.reason.json}","nowSec":${it.nowSec},"id":${it.trackId},"apexSec":${it.apexSec},""" +
+                """"ageSec":${it.ageSec},"rmsPx":${it.rmsPx},"limitPx":${it.limitPx},"stale":${it.stale},""" +
+                """"pointsSinceGap":${it.pointsSinceGap}}"""
+        }
 
     private fun peaksJson(peaks: List<Peak>): String =
         peaks.joinToString(",", "[", "]") {

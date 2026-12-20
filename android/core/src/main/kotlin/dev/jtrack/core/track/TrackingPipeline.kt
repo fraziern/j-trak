@@ -32,7 +32,7 @@ class TrackingPipeline(
 
     private var expected = expectedBalls
     private var manager = newTracker(TrackManagerOptions(expectedBalls = expectedBalls))
-    private var peaks = PeakDetector()
+    private var peaks = PeakDetector(onRejected = { log.peakRejected(it) })
     private var ringErrorMeter = LiveErrorMeter(RING_FAR_PX_AT_ZERO)
     private var heightPx = 0.0
 
@@ -159,7 +159,7 @@ class TrackingPipeline(
                 RING_FAR_FRACTION * newHeightPx,
                 LiveErrorOptions(maxPairPx = RING_PAIR_FRACTION * newHeightPx),
             )
-        peaks = PeakDetector(peakOptionsForFrame(newHeightPx))
+        peaks = PeakDetector(peakOptionsForFrame(newHeightPx)) { log.peakRejected(it) }
         manager = newTracker(frameOptions(newHeightPx).copy(firstId = manager.nextTrackId))
     }
 

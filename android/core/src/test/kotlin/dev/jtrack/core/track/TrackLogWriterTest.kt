@@ -35,6 +35,21 @@ class TrackLogWriterTest {
     }
 
     @Test
+    fun writesAPeakRejectionAsAnEventRecordTheWebToolsIgnore() {
+        val w = TrackLogWriter()
+        w.peakRejected(PeakRejection(PeakRejectReason.TOO_LATE, 7, 12.34567, apexSec = 12.0, ageSec = 0.34567))
+        w.peakRejected(PeakRejection(PeakRejectReason.FITS_LOST, 8, 13.0, rmsPx = 6.04, limitPx = 4.0, stale = false))
+        val json = w.toJson(meta)
+        assertEquals(
+            """"records":[{"k":"e","kind":"peakRejected","reason":"tooLate","nowSec":12.346,"id":7,""" +
+                """"apexSec":12,"ageSec":0.346},""" +
+                """{"k":"e","kind":"peakRejected","reason":"fitsLost","nowSec":13,"id":8,"apexSec":null,""" +
+                """"rmsPx":6,"limitPx":4,"stale":false}]}""",
+            json.substring(json.indexOf("\"records\"")),
+        )
+    }
+
+    @Test
     fun printsNumbersLikeJavaScript() {
         val w = TrackLogWriter()
         // -0.0004 rounds to "-0" in a C format, JSON.stringify prints 0; 0.5 box edges round half up
