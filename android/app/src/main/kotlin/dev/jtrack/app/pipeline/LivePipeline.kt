@@ -144,7 +144,10 @@ class LivePipeline(
                         .filter { it.app == APP_ANDROID && it.endedAtMs < stored.record.endedAtMs }
                 shownRoundFlow.value = ShownRound(stored, earlier)
                 runBlocking { history.save(stored) }
-            } catch (e: android.database.SQLException) {
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                // Whatever went wrong, the camera thread's next round must still work.
                 Log.w("jtrak", "round not saved to the history", e)
             }
         }
@@ -169,7 +172,10 @@ class LivePipeline(
                 } catch (e: java.io.IOException) {
                     Log.w("jtrak", "history export failed", e)
                     "Export failed: ${e.message}"
-                } catch (e: IllegalStateException) {
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
+                    Log.w("jtrak", "history export failed", e)
                     "Export failed: ${e.message}"
                 }
         }
@@ -190,8 +196,13 @@ class LivePipeline(
                 } catch (e: java.io.IOException) {
                     Log.w("jtrak", "history import failed", e)
                     "Import failed: ${e.message}"
-                } catch (e: android.database.SQLException) {
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
+                    Log.w("jtrak", "history import failed", e)
                     "Import failed: ${e.message}"
+                } catch (_: OutOfMemoryError) {
+                    "Import failed: the file is too big for this phone's memory"
                 }
         }
     }

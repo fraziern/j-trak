@@ -42,3 +42,5 @@ All coordinates are unmirrored video pixels; `mirrored` says how the round was s
 `npx vite-node tools/exportHistoryGolden.ts` writes `android/golden/history-export.json` with the web app's own
 `serializeExport`. `RoundDetailTest` (Kotlin) reads it and checks that it imports with every field and writes back as the
 same JSON. A file the Android app writes can be imported on the web by choosing it in **Import…**.
+
+A history that passes through a web build older than the `app` field loses it: those rounds come back marked as web rounds.

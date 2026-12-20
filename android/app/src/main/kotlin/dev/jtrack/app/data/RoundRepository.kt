@@ -35,14 +35,16 @@ class RoundRepository(
 
     /** Saves a round with its detail. A round with the same end time is left as it is. */
     suspend fun save(round: StoredRound) {
-        db.withTransaction { insert(round) }
+        db.withTransaction {
+            insert(round)
+            trim()
+        }
     }
 
     private suspend fun insert(round: StoredRound): Boolean {
         val key = round.record.endedAtMs
         if (dao.insertRound(RoundRow(key, recordText(round.record))) == -1L) return false
         round.detail?.let { dao.putDetail(DetailRow(key, detailText(it))) }
-        trim()
         return true
     }
 
@@ -114,17 +116,19 @@ class RoundRepository(
         val rounds = parseExport(text)
         return db.withTransaction {
             val have = dao.endTimes().toHashSet()
-            var added = 0
-            var withoutDetail = 0
+            val inserted = mutableListOf<StoredRound>()
             for (round in rounds.sortedBy { it.record.endedAtMs }) {
                 if (round.record.endedAtMs in have) continue
                 if (insert(round)) {
-                    added++
+                    inserted += round
                     have += round.record.endedAtMs
-                    if (round.detail == null) withoutDetail++
                 }
             }
-            ImportResult(added, rounds.size - added, withoutDetail)
+            trim() // once, after the whole file
+            // Rounds older than the newest MAX_RECORDS are gone again: they were not added.
+            val kept = dao.endTimes().toHashSet()
+            val added = inserted.filter { it.record.endedAtMs in kept }
+            ImportResult(added.size, rounds.size - added.size, added.count { it.detail == null })
         }
     }
 }

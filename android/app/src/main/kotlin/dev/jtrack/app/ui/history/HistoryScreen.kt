@@ -121,7 +121,10 @@ fun HistoryScreen(
     var detailed by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var reloads by remember { mutableIntStateOf(0) }
     var storage by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf<Int?>(null) }
+    var openNote by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reloads, note) {
+        picked = null // an index into the rounds shown, which a reload may change
         val records = repo.records()
         all = records
         detailed = repo.withDetail()
@@ -131,7 +134,6 @@ fun HistoryScreen(
     var filter by remember { mutableStateOf(HistoryFilter()) }
     var showAll by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Long?>(null) }
-    var picked by remember { mutableStateOf<Int?>(null) }
     var opened by remember { mutableStateOf<ShownRound?>(null) }
     var deleting by remember { mutableStateOf<RoundRecord?>(null) }
     var clearing by remember { mutableStateOf(false) }
@@ -187,6 +189,7 @@ fun HistoryScreen(
                                 selected = app == id,
                                 onClick = {
                                     appChoice = id
+                                    picked = null
                                     filter = HistoryFilter()
                                     showAll = false
                                     editing = null
@@ -259,7 +262,12 @@ fun HistoryScreen(
                         canOpen = r.endedAtMs in detailed,
                         editing = editing == r.endedAtMs,
                         patterns = patternsOf(ofApp),
-                        onOpen = { scope.launch { opened = repo.shownRoundOf(r) } },
+                        onOpen = {
+                            scope.launch {
+                                opened = repo.shownRoundOf(r)
+                                openNote = if (opened == null) "That round's dashboard cannot be read." else null
+                            }
+                        },
                         onEdit = { editing = r.endedAtMs },
                         onCancelEdit = { editing = null },
                         onSave = { change ->
@@ -305,6 +313,7 @@ fun HistoryScreen(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH_MIN),
                     ) { Text("Delete all rounds") }
+                    openNote?.let { Text(it, color = Color.Yellow, fontSize = 14.sp * textScale) }
                     note?.let {
                         Text(
                             it,
