@@ -73,7 +73,7 @@ DUMP_PEAKS=<peaks-ts.json> npx vite-node tools/replayPeaks.ts -- fixtures-privat
 npx vite-node tools/scorePeakList.ts -- fixtures-private/logs/<log>.json <peaks-kt.json> <peaks-ts.json>
 ```
 
-`scorePeakList` prints the `eval:peaks` score of the Kotlin peaks and, with the second list, how many peaks agree and the largest time and position differences (both 0 when the port is exact). Without `JTRACK_REPLAY_LOG` the replay test is skipped. It reads the logs with kotlinx-serialization-json.
+The replay also writes `<peaks file>.rejections.json`: why throws were not reported (below). `scorePeakList` prints the `eval:peaks` score of the Kotlin peaks and, with the second list, how many peaks agree and the largest time and position differences (both 0 when the port is exact). Without `JTRACK_REPLAY_LOG` the replay test is skipped. It reads the logs with kotlinx-serialization-json.
 
 ### Run a clip through the detector (dev)
 
@@ -89,6 +89,31 @@ npm run eval:detections -- fixtures-private/logs/android-<clip>.json
 ```
 
 The phone must be awake and unlocked (a sleeping phone stops the activity). `--es cs` picks the YUV-to-RGB matrix (`BT601_FULL` is the default; HD clips score better with `BT709_LIMITED`). The G3 numbers are in [android/SPEC.md](../android/SPEC.md).
+
+### Why a throw gave no peak (dev)
+
+The Android track log (live rounds and clip runs) has an `e` record of kind `peakRejected` for each throw the peak detector saw but did not report, once per throw. The web tools ignore them (they pick `e` records by `kind`); the web app does not write them. `reason` is one of:
+
+- `neverSeenRising`: the apex passed with a clean fit, but the track was never seen rising (it started or restarted during the throw, or its rise had no clean fit). Also logged once for a ball first seen falling, which is not a miss.
+- `notRearmed`: seen rising, but the previous throw's fall had not been seen, so it could not arm.
+- `notFlying`: armed, but the ball was last seen rising more than 0.45 s before the apex (`ageSec`): a carry or low pass.
+- `tooLate` / `tooSoon`: the apex was found more than 0.25 s late, or less than 0.3 s after the track's last peak (`ageSec`).
+- `noCleanFit`: seen rising lately but no clean fit for 0.15 s and not armed. `pointsSinceGap` is the trail the fit can use (a restart that jumped cuts it), `rmsPx` against `limitPx` the best window's residual (null when no window had enough points), `stale` true when the track went unseen for over 0.2 s so its trail stopped growing.
+- `fitsLost`: seen rising, then no clean fit for 0.15 s; `stale` is true when the track had no recent detections, else `rmsPx` is the best window's residual against `limitPx`.
+- `trackEnded`: seen rising, then the track ended or went inactive before its apex.
+
+A throw with no record at all had no apex fit and was never armed (the track was not active or never fitted). To get the records for a round already logged, replay it as above and read the `.rejections.json` file; the replay matches the live log's peak count to within one (181 against 180 on the room 1 round).
+
+### Score a live round against a second camera (dev)
+
+A live round has no clip, so its peak recall needs ground truth from elsewhere. Recording the phone's own camera would load the phone, so a second camera (another phone or a webcam, with sound) films the juggler instead.
+
+1. Prop the second camera so it sees the whole throw height, with its microphone near the app's speaker. Start recording, then start a round in the app, and keep the second camera running until the end tones. A 1-minute round is a good length.
+2. Pull the round log: `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/ fixtures-private/logs/` (set `ANDROID_SERIAL` if more than one device is connected).
+3. Put the second camera's video directly in `fixtures-private/` (the labeler lists only that folder, `train/` and `test/`, and the name must have no spaces: `20261220_android-room1_secondcam_01.mp4`), run `npm run dev`, open `/peaks.html`, choose that video and mark every apex (click each ball's center at its highest frame). Marks go to `fixtures-private/peaks/<name>.json`. Positions do not matter here (another camera), only the time of each apex.
+4. `<python> tools/scoreLiveRound.py fixtures-private/logs/phone-rounds/<round>.log.json fixtures-private/<name>.mp4`. It finds the start tone (660 then 990 Hz) and end tone (880 then 440 Hz) in the video's audio, aligns the clocks, refines the offset to the marks, and prints recall, extra peaks, timing, and each missed mark attributed to the detector, tracker or peak detector. If the video's audio is silent (a muted microphone), it aligns by the marks and the app's peaks instead and prints how much better the best offset is than the next one (less independent, and slightly flattering to recall); `--offset SEC` (video time minus log time) overrides both. When the log has `peakRejected` records, each missed mark is also shown under the reason the peak detector logged near it.
+
+Matching is by time only (0.15 s), so it says nothing about peak position. Check a few misses on the video before trusting the number.
 
 ## Notes
 
