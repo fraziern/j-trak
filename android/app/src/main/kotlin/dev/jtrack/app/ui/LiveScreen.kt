@@ -597,6 +597,7 @@ private fun VideoCanvas(
         val g = v.game
         val trackerAids = g?.options?.hudVisible ?: true
         if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW, trackerAids)
+        if (g != null) drawPopups(g.popups)
         for (d in if (trackerAids) v.detections else emptyList()) {
             val xa = mapX(d.box.x1)
             val xb = mapX(d.box.x2)
@@ -945,6 +946,8 @@ private fun SettingsSheet(
                 game.changeOptions { c -> c.copy(prefs = c.prefs.copy(doubleTapStart = it)) }
             }
             SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
+            SwitchRow("Arcade popups and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
+            SwitchRow("Sound on a miss", o.missSound) { game.changeOptions { c -> c.copy(missSound = it) } }
             SwitchRow("Trails behind the balls", o.trails) { game.changeOptions { c -> c.copy(trails = it) } }
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }

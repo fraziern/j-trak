@@ -3,8 +3,10 @@ package dev.jtrack.app.pipeline
 import dev.jtrack.app.settings.AppPrefs
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.ActiveFeedback
+import dev.jtrack.core.game.ActivePopup
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
+import dev.jtrack.core.game.ArcadeKind
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.DEFAULT_BALL_COUNT
@@ -20,6 +22,7 @@ import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
 import dev.jtrack.core.game.Place
+import dev.jtrack.core.game.PopupQueue
 import dev.jtrack.core.game.RoundFlow
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
@@ -104,6 +107,12 @@ interface GameSounds {
 
     /** The round begins: a rising pair of notes, unlike the countdown's ticks and the end. */
     fun start()
+
+    /** An arcade popup appears: the sound pack's sound for its kind. */
+    fun popup(kind: ArcadeKind)
+
+    /** A missed throw: the sound pack's miss sound. */
+    fun miss()
 }
 
 /** Short buzzes for the player's hands (a phone propped 2 m away is felt, not seen, when held). */
@@ -139,6 +148,10 @@ data class GameOptions(
     val metronomeTail: Boolean = true,
     /** The pattern saved with each round, such as "531"; empty for none. */
     val pattern: String = "",
+    /** Big arcade messages for milestones, with the sound pack's sounds as they appear. */
+    val arcadePopups: Boolean = true,
+    /** A sound for each missed throw. */
+    val missSound: Boolean = false,
     val prefs: AppPrefs = AppPrefs(),
 )
 
@@ -177,6 +190,8 @@ class GameView(
     val setupRestored: Boolean,
     /** 0..1: how strongly the picture pulses with the metronome now. */
     val beatPulse: Double = 0.0,
+    /** The arcade popups on the stage now. */
+    val popups: List<ActivePopup> = emptyList(),
 )
 
 /**
@@ -191,6 +206,7 @@ class LiveGame(
     private val lock = Any()
     private val tracking = TrackingPipeline(expectedBalls) { null }
     private val scorer = RoundScorer(tracking.log).also { it.begin(false) }
+    private val popupQueue = PopupQueue()
     private val feedback = FeedbackLog()
     private val boxEditor = PatternBoxEditor()
     private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)
@@ -325,6 +341,7 @@ class LiveGame(
             // After a drop or a pause the throw rate is no longer on tempo, and the tail should stop.
             if (metronome?.onTempo == true && scorer.tempoLost(t)) metronome?.onTempo = false
             tickRound(nowMs())
+            popupQueue.advance(t)?.let { sounds?.popup(it.kind) } // its sound plays as it appears
             for (peak in tracking.frame(t, frameHeightPx)) onPeak(peak)
             autoCorrectTargets(t)
         }
@@ -347,6 +364,7 @@ class LiveGame(
             if (inRound) {
                 val scored = scoreInRound(peak, targets) ?: return
                 tempo = scored.tempo
+                if (options.arcadePopups) scored.popups.forEach(popupQueue::show)
                 scored.result
             } else {
                 scorer.judge(peak, targets) ?: return
@@ -355,6 +373,7 @@ class LiveGame(
         if (ticking) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
         feedback.add(result, onTempo = result.hit && tempo == TempoClass.ON_TEMPO, showScore = inRound)
         if (result.hit && !ticking) sounds?.hit(result.score) // the ticks are the sound
+        if (!result.hit && options.missSound) sounds?.miss()
         if (options.prefs.haptics) {
             if (result.hit) {
                 haptics?.hit()
@@ -571,6 +590,7 @@ class LiveGame(
 
     private fun cancelRound() {
         stopMetronome()
+        popupQueue.clear()
         flow.cancel()
         overSummary = null
         interruption = null
@@ -640,6 +660,7 @@ class LiveGame(
         scorer.reset()
         scorer.resetPeakCounts()
         scorer.begin(options.autoCorrect)
+        popupQueue.clear()
         tracking.log.clear() // the round's log starts here
         sounds?.start()
         speak("Go")
@@ -740,6 +761,8 @@ class LiveGame(
                 metronomeRipple = options.metronomeRipple,
                 metronomeTail = options.metronomeTail,
                 pattern = options.pattern,
+                arcadePopups = options.arcadePopups,
+                missSound = options.missSound,
             )
         }
 
@@ -871,6 +894,8 @@ class LiveGame(
                     metronomeRipple = saved.metronomeRipple,
                     metronomeTail = saved.metronomeTail,
                     pattern = saved.pattern,
+                    arcadePopups = saved.arcadePopups,
+                    missSound = saved.missSound,
                     prefs = prefs,
                 ),
             )
@@ -939,6 +964,7 @@ class LiveGame(
                 options = options,
                 setupRestored = setupRestored,
                 beatPulse = if (options.metronomePulse) metronome?.pulse() ?: 0.0 else 0.0,
+                popups = popupQueue.active(frameSec),
             )
         }
 

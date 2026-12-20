@@ -1,5 +1,6 @@
 package dev.jtrack.app.audio
 
+import android.content.res.AssetManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -7,6 +8,9 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import dev.jtrack.app.pipeline.GameSounds
+import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.WavSound
+import dev.jtrack.core.game.parseWav
 import dev.jtrack.core.game.toneFrequencyHz
 import kotlin.math.PI
 import kotlin.math.min
@@ -17,7 +21,9 @@ import kotlin.math.sin
  * (440 Hz at the edge to 880 Hz at the center), the Start countdown ticks, the last seconds beep
  * and the end of a round is a long beep. Each is played from a one-shot [AudioTrack].
  */
-class Tones : GameSounds {
+class Tones(
+    assets: AssetManager? = null,
+) : GameSounds {
     private val main = Handler(Looper.getMainLooper())
 
     // Rendered once, so playing one on the camera thread costs nothing.
@@ -29,6 +35,22 @@ class Tones : GameSounds {
     // The start of a round rises (two notes up) and its end falls, so they are told apart without looking.
     private val startTone = sine(START_LOW_HZ, START_NOTE_SEC, BEEP_VOLUME) + sine(START_HIGH_HZ, START_NOTE_SEC * 2, BEEP_VOLUME)
     private val endTone = sine(END_HIGH_HZ, END_NOTE_SEC, BEEP_VOLUME) + sine(END_LOW_HZ, END_NOTE_SEC * 2, BEEP_VOLUME)
+
+    // The sound pack (the web's public/sounds), decoded once; a missing or unreadable file is a silent popup.
+    private val pack: Map<String, WavSound> =
+        listOf("tosses", "streak", "groove", "misses")
+            .mapNotNull { name ->
+                val bytes = assets?.let { readAsset(it, "sounds/$name.wav") } ?: return@mapNotNull null
+                parseWav(bytes)?.let { name to it }
+            }.toMap()
+
+    override fun popup(kind: ArcadeKind) = packSound(kind.name.lowercase())
+
+    override fun miss() = packSound("misses")
+
+    private fun packSound(name: String) {
+        pack[name]?.let { play(it.samples, it.sampleRate) }
+    }
 
     override fun hit(score: Int) = play(hits[score.coerceIn(0, MAX_SCORE)])
 
@@ -55,12 +77,15 @@ class Tones : GameSounds {
     }
 
     /** Plays one tone; a sound that cannot be played (no audio output, too many tracks) is dropped, never fatal. */
-    private fun play(samples: ShortArray) {
+    private fun play(
+        samples: ShortArray,
+        sampleRate: Int = SAMPLE_RATE,
+    ) {
         try {
-            val track = newTrack(samples)
+            val track = newTrack(samples, sampleRate)
             track.write(samples, 0, samples.size)
             track.play()
-            main.postDelayed({ track.release() }, (samples.size * MS_PER_SEC / SAMPLE_RATE).toLong() + RELEASE_SLACK_MS)
+            main.postDelayed({ track.release() }, (samples.size * MS_PER_SEC / sampleRate).toLong() + RELEASE_SLACK_MS)
         } catch (e: IllegalStateException) {
             Log.w(TAG, "tone not played", e)
         } catch (e: UnsupportedOperationException) {
@@ -68,7 +93,10 @@ class Tones : GameSounds {
         }
     }
 
-    private fun newTrack(samples: ShortArray): AudioTrack =
+    private fun newTrack(
+        samples: ShortArray,
+        sampleRate: Int,
+    ): AudioTrack =
         AudioTrack
             .Builder()
             .setAudioAttributes(
@@ -81,12 +109,23 @@ class Tones : GameSounds {
                 AudioFormat
                     .Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
+                    .setSampleRate(sampleRate)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build(),
             ).setBufferSizeInBytes(samples.size * 2)
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
+
+    private fun readAsset(
+        assets: AssetManager,
+        path: String,
+    ): ByteArray? =
+        try {
+            assets.open(path).use { it.readBytes() }
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "sound $path not loaded", e)
+            null
+        }
 
     private companion object {
         const val TAG = "jtrak"

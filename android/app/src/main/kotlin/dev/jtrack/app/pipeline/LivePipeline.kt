@@ -108,7 +108,7 @@ class LivePipeline(
     private val speech = Speech(appContext)
     val game =
         LiveGame().also {
-            it.sounds = Tones()
+            it.sounds = Tones(appContext.assets)
             it.metronome = BeatMetronome()
             it.speech = speech
             it.haptics = Haptics(appContext)

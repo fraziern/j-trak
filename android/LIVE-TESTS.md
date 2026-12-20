@@ -242,6 +242,20 @@ On the Fold, in the settings menu (the menu button on the rail).
 
 ---
 
+## N8 slice 3: Arcade popups and sounds (built, not yet tested)
+
+On the Fold, speaker. Menu button first: **Arcade popups and sounds** is on, **Sound on a miss** off.
+
+1. **Tosses.** Run a 1-minute round with a steady 3-ball cascade. [ ] At the 10th throw a blue "10 TOSSES!" pops up at the bottom, rises and fades in about 2 seconds, with its sound, and again at 25 and 50.
+2. **Streaks.** Hit 50 in a row if you can (or turn the targets up large). [ ] A pink "50 IN A ROW! +100" and its sound; the points go up by 100.
+3. **Groove.** Play a Beat round on tempo. [ ] A green "IN THE GROOVE! +100" after 10 throws on tempo.
+4. **Readable.** [ ] The text is big enough to read from 2 m and does not hide the circles for long; two popups at once come one after the other, not on top of each other.
+5. **Off.** Turn **Arcade popups and sounds** off and play. [ ] No popups and no pack sounds, but the score still gets the bonus.
+6. **Misses.** Turn **Sound on a miss** on. [ ] A thud on each missed throw (also between rounds), none on hits; off again, none.
+7. **Loudness.** [ ] The pack sounds are not much louder or quieter than the hit tones and ticks. Write down if they are.
+
+**Result:** (write here)
+
 ## N8 slice 2: Beat mode (built, not yet tested)
 
 On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, then **Mode**.

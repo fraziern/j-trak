@@ -3,6 +3,7 @@ package dev.jtrack.app.pipeline
 import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.APP_ANDROID
+import dev.jtrack.core.game.ArcadeKind
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundMode
@@ -56,8 +57,19 @@ class LiveGameTest {
                 override fun end() = Unit
 
                 override fun start() = Unit
+
+                override fun popup(kind: ArcadeKind) {
+                    popupSounds.add(kind)
+                }
+
+                override fun miss() {
+                    missSounds++
+                }
             }
     }
+
+    private val popupSounds = mutableListOf<ArcadeKind>()
+    private var missSounds = 0
 
     /** One ball thrown from hand to hand, once a second, with its peaks at x 440 and 840 (y 200), seen in every frame. */
     private fun juggle(
@@ -436,6 +448,52 @@ class LiveGameTest {
         game.stopRound()
         assertFalse(m.running)
         assertEquals(0.0, game.snapshot().beatPulse, 0.0)
+    }
+
+    private fun tenThrowsRound() {
+        countHitTones()
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        frameAt(8.0)
+        for (sec in 9 until 30) {
+            juggle(sec, sec + 1)
+            if (popupSounds.isNotEmpty() || game.snapshot().popups.isNotEmpty()) break
+        }
+    }
+
+    @Test
+    fun theTenthThrowPopsUpTossesWithItsSound() {
+        tenThrowsRound()
+        assertEquals(listOf(ArcadeKind.TOSSES), popupSounds)
+        val shown = game.snapshot().popups
+        assertEquals("10 TOSSES!", shown.single().popup.text)
+        game.interrupt("test")
+    }
+
+    @Test
+    fun withPopupsOffThereAreNoPopupsAndNoSound() {
+        game.changeOptions { it.copy(arcadePopups = false) }
+        tenThrowsRound()
+        assertTrue(popupSounds.isEmpty())
+        assertTrue(game.snapshot().popups.isEmpty())
+        game.interrupt("test")
+    }
+
+    @Test
+    fun aMissSoundIsOnlyPlayedWhenAsked() {
+        countHitTones()
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS) // the default targets, away from where the throws land
+        game.setEditMode(EditMode.OFF)
+        juggle(0, 6)
+        val judged = game.snapshot().feedback.count { !it.entry.hit }
+        assertTrue(judged > 0)
+        assertEquals(0, missSounds)
+        game.changeOptions { it.copy(missSound = true) }
+        juggle(6, 12)
+        assertTrue(missSounds > 0)
     }
 
     @Test
