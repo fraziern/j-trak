@@ -115,7 +115,7 @@ class MainActivityTest {
     fun theWholeRailFitsOnTheScreen() {
         launch()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        for (name in listOf("Start", "Suggest targets", "Edit targets", "Reset targets", "Settings")) {
+        for (name in listOf("Start", "Suggest targets", "Edit targets", "Settings")) {
             val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
             assertTrue("$name is cut off: $button on $screen", button.top >= screen.top && button.bottom <= screen.bottom)
         }

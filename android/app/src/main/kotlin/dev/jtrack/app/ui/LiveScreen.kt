@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -654,11 +653,10 @@ private fun Controls(
             }
         }
     }
-    val reset: @Composable () -> Unit = { RailButton(Icons.Default.Refresh, "Reset targets") { game.resetTargets() } }
     val settings: @Composable () -> Unit = { RailButton(Icons.Default.Menu, "Settings") { openMenu() } }
 
     val idle = g.round.phase == RoundPhase.IDLE
-    val singles = listOf(start) + if (idle) listOf(length, suggest, edit, reset, settings) else emptyList()
+    val singles = listOf(start) + if (idle) listOf(length, suggest, edit, settings) else emptyList()
     val gap = Arrangement.spacedBy(GAP)
     if (rail == Rail.ROW) {
         Row(
@@ -676,12 +674,11 @@ private fun Controls(
         if (rail == Rail.TWO_COLUMNS && idle) {
             start()
             // What the tutorial points at is on the left, where its label has room.
-            for ((left, right) in listOf(suggest to length, edit to reset)) {
-                Row(horizontalArrangement = gap) {
-                    left()
-                    right()
-                }
+            Row(horizontalArrangement = gap) {
+                suggest()
+                length()
             }
+            edit()
             settings()
         } else {
             singles.forEach { it() }
@@ -959,6 +956,14 @@ private fun SettingsSheet(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
             ) { Text("Round history") }
+            OutlinedButton(
+                onClick = {
+                    close()
+                    game.resetTargets()
+                },
+                enabled = idle,
+                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+            ) { Text("Reset targets") }
             OutlinedButton(
                 onClick = { confirmReset = true },
                 enabled = idle,
