@@ -66,6 +66,18 @@ android/               # native Android app (Kotlin): its own SPEC.md and DEPLOY
 - **When a review is done and you're about to go idle, restate the next steps in full**, not a one-line summary: what the user should do next, in order, with the exact files and paths (e.g. `fixtures-private/<clip>.mp4`), URLs (e.g. `http://localhost:5173/labeler.html`), commands, menu choices and what to look for or report back. Also say what you'll do once they've done it. The review back-and-forth pushes earlier instructions out of view, so don't rely on them.
 - When a SPEC.md open question blocks work, ask rather than guess; if you must pick, choose the SPEC default and note it in SPEC.md.
 
+## Working in parallel
+
+Several agents work on this repo at the same time, each in its own git worktree, and they will merge and push.
+
+- **One task, one branch, one worktree.** Run `git worktree list` first. Never edit, stash, reset or switch branches in a worktree that is not yours.
+- **Stage files by name**, never `git add -A` or `git commit -a`. Leave changes you did not make alone.
+- **Merge or push only when the user asks.** Before either: `git fetch`, merge the target branch into yours, rerun the tests, then merge. One agent merges at a time; if the target moved meanwhile, start again from `git fetch`.
+- **Never force-push, and never rebase a branch that is pushed or that another worktree uses.** If a push is rejected, fetch and integrate.
+- **On a conflict, keep what both sides meant**; ask the user when they contradict. `android/SPEC.md`, `docs/android.md`, `android/LIVE-TESTS.md` and `LiveScreen.kt` change often, so keep edits there small.
+- **Devices and ports are shared.** Name the emulator with `ANDROID_SERIAL`, do not run instrumented tests while another agent is using it, and expect port 5173 to be taken.
+- Gitignored files are not in a new worktree: copy `CLAUDE.local.md` and `android/local.properties`, and run `npm install`.
+
 ## Conventions
 
 - TypeScript `strict`; no `any` in `track/` or `game/`.
