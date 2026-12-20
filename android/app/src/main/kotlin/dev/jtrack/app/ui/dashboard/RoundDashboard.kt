@@ -58,7 +58,8 @@ private const val MIN_TEXT = 0.9f
 
 /**
  * The round dashboard (Android SPEC N7): swipeable cards, one for the peaks or trails on the still, one for the
- * numbers. [onClose] closes it. The charts card (slice 4) has the time series.
+ * numbers, one for the time series. [onClose] closes it. [title] is "Round over" after a round, or the date of a past
+ * round opened from the history.
  */
 @Composable
 fun RoundDashboard(
@@ -67,6 +68,7 @@ fun RoundDashboard(
     textScale: Float,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "Round over",
 ) {
     val detail = shown.round.detail
     val pager = rememberPagerState { PAGES }
@@ -75,7 +77,7 @@ fun RoundDashboard(
     Column(modifier.background(PANEL).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Round over", color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
+                Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
                 Text(
                     "${record.points} points · ${record.hits}/${record.throws} hits",
                     color = MUTED,

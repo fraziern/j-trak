@@ -3,9 +3,11 @@ package dev.jtrack.app.data
 import androidx.room.withTransaction
 import dev.jtrack.core.game.MAX_RECORDS
 import dev.jtrack.core.game.RoundDetail
+import dev.jtrack.core.game.RoundEdit
 import dev.jtrack.core.game.RoundRecord
 import dev.jtrack.core.game.StoredRound
 import dev.jtrack.core.game.detailText
+import dev.jtrack.core.game.editRound
 import dev.jtrack.core.game.exportEntryText
 import dev.jtrack.core.game.exportHeader
 import dev.jtrack.core.game.parseDetailText
@@ -59,6 +61,20 @@ class RoundRepository(
 
     /** The detail of a round, or null if it has none (or it cannot be read). */
     suspend fun detail(endedAtMs: Long): RoundDetail? = dao.detailJson(endedAtMs)?.let { parseDetailText(it) }
+
+    /** When the rounds that have a detail ended (an imported round may have none, and then it cannot be opened). */
+    suspend fun withDetail(): Set<Long> = dao.detailEndTimes().toHashSet()
+
+    /** Changes a saved round's ball count and pattern (the rest of it stays); false if the round is gone. */
+    suspend fun edit(
+        endedAtMs: Long,
+        change: RoundEdit,
+    ): Boolean =
+        db.withTransaction {
+            val record = dao.recordJson(endedAtMs)?.let { parseRecordText(it) } ?: return@withTransaction false
+            dao.updateRecord(endedAtMs, recordText(editRound(record, change)))
+            true
+        }
 
     suspend fun delete(endedAtMs: Long) {
         db.withTransaction {

@@ -157,15 +157,15 @@ On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev
 
 ## N7 slice 2: saved rounds, Export and Import (built, not yet tested)
 
-On the Fold. Needs a file manager that can show the Downloads folder (the system "Files" app is enough). The app has no history screen yet (slice 5), so this checks only what Export and Import say, and the files.
+On the Fold. Needs a file manager that can show the Downloads folder (the system "Files" app is enough). This checks what Export and Import say, and the files; the history screen itself is slice 5, below.
 
 1. **Save.** Play a 30 s round and tap Done. Play a second one but tap **Stop** at once, before any throw counts (a round with no scored throw is not kept).
-2. **Export.** Open the settings menu, tap **Export history**, save to Downloads. [ ] The picker opens, the sheet says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
-3. **Import the same file.** Tap **Import history** and pick that file. [ ] It says "Nothing new: all 1 rounds are already here".
-4. **Import from the PC.** On the PC play a round on the web app, open Round history, **Export**, copy the file to the phone (cable, or any file share). Tap **Import history** and pick it. [ ] The sheet says how many rounds it added. Export again. [ ] The new file holds the phone's rounds and the PC's.
+2. **Export.** Open the settings menu, tap **Round history**, then **Export history** (at the bottom), save to Downloads. [ ] The picker opens, the screen says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
+3. **Import the same file.** In the history, tap **Import history** and pick that file. [ ] It says "Nothing new: all 1 rounds are already here".
+4. **Import from the PC.** On the PC play a round on the web app, open Round history, **Export**, copy the file to the phone (cable, or any file share). Tap **Import history** and pick it. [ ] The screen says how many rounds it added. Export again. [ ] The new file holds the phone's rounds and the PC's.
 5. **Back to the web.** Copy the phone's export to the PC. In the web app, Round history, **Import…**. [ ] The phone's round is added; its totals match. Open it. (The dashboard opens, the throws are there. Known: the phone's coordinates and the picture are the phone's.)
 6. **A wrong file.** Import a photo or a text file. [ ] "No rounds found in that file", and nothing breaks.
-7. **Reset app** in the menu. [ ] Export history still exports the earlier rounds: the history is not part of the setup.
+7. **Reset app** in the settings menu. [ ] Export history still exports the earlier rounds: the history is not part of the setup.
 
 **Result:** (write here)
 
@@ -201,5 +201,24 @@ On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall,
 6. **Tap a mark.** Tap a dot. [ ] The line under the charts says its time, hit or miss and its offset ("0.4 low, 0.3 right"), or the BPM on the tempo chart. [ ] A throw far off the target is a hollow mark at the edge of the chart.
 7. **Mirror.** [ ] "right" in the sideways chart means to the right of the circle on the screen, as you saw it in the live picture.
 8. **Text size and inner screen.** Huge text on the inner screen. [ ] Labels do not overlap; the buttons are easy to hit.
+
+**Result:** (write here)
+
+---
+
+## N7 slice 5: the history screen (built, not yet tested)
+
+On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it from the settings menu, **Round history**.
+
+1. **Totals.** [ ] The tiles say rounds, best points, average points, accuracy, last 5 rounds (with the trend), longest run and lowest drops per minute. [ ] The round count is the rounds you played on the phone. If you imported web rounds, a **Played in** switch shows **This app** and **The web app**: [ ] tapping each changes every number, and the two are never added together.
+2. **Filters.** Tap a length (**0:30**), a ball count, a pattern. [ ] Tiles, charts and rounds all follow. A ball count with no round is grayed out. Tap **All** to clear.
+3. **Charts.** [ ] There are 12 charts (Points, Accuracy, Spread of peaks, ... Spread change), oldest round at the left. [ ] Each shows its latest value and range under it. Tap a point: [ ] that round is marked in every chart, and the chart says its date and value. Tap it again: [ ] the mark goes.
+4. **Rounds.** [ ] The newest rounds are listed first, with date, length, balls, pattern, points, hits and the other numbers. [ ] With more than 30 rounds, **Show all** and **Show the newest 30 only** work.
+5. **Open.** Tap **Open** on an older round. [ ] Its dashboard opens with the round's date at the top (Picture, Numbers, Charts all work) and **Done** returns to the history. A round imported without a dashboard has no **Open**.
+6. **Edit.** Tap **Edit** on a round, tap another ball count, change the pattern (type 531). [ ] The count follows a siteswap you type once; a count you tap afterwards stays. **Save**. [ ] The card and the filters show the new values. **Cancel** leaves it as it was.
+7. **Delete.** [ ] **Delete** asks first; **Keep it** does nothing; **Delete** removes the round and the totals update.
+8. **Delete all rounds.** Export first. [ ] **Delete all rounds** asks, then the screen says "No rounds yet". Import the file you exported. [ ] Everything is back.
+9. **Storage.** [ ] The line at the bottom gives the rounds and MB. 
+10. **Inner screen, Huge text.** [ ] Nothing is cut off; every button is easy to hit.
 
 **Result:** (write here)

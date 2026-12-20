@@ -42,6 +42,9 @@ interface RoundDao {
     @Query("SELECT endedAtMs FROM rounds")
     suspend fun endTimes(): List<Long>
 
+    @Query("SELECT endedAtMs FROM details")
+    suspend fun detailEndTimes(): List<Long>
+
     @Query("SELECT COUNT(*) FROM rounds")
     suspend fun count(): Int
 
@@ -76,6 +79,12 @@ abstract class RoundDatabase : RoomDatabase() {
 
     companion object {
         @Volatile private var instance: RoundDatabase? = null
+
+        /** The bytes the database takes on this device (its file and the write-ahead log beside it). */
+        fun sizeBytes(context: Context): Long {
+            val file = context.applicationContext.getDatabasePath("rounds.db")
+            return listOf(file, java.io.File(file.path + "-wal")).sumOf { if (it.exists()) it.length() else 0L }
+        }
 
         fun get(context: Context): RoundDatabase =
             instance ?: synchronized(this) {

@@ -26,6 +26,7 @@ import dev.jtrack.core.detect.uprightRotationDeg
 import dev.jtrack.core.detect.uprightWidth
 import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.game.APP_ANDROID
+import dev.jtrack.core.game.APP_WEB
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.RoundRecord
 import dev.jtrack.core.game.StoredRound
@@ -63,6 +64,17 @@ class ShownRound(
     val round: StoredRound,
     val earlier: List<RoundRecord>,
 )
+
+/**
+ * A saved round opened from the history: its detail, with this app's rounds before it for the comparison (a web round
+ * is compared with web rounds). Null if it has no detail.
+ */
+suspend fun RoundRepository.shownRoundOf(record: RoundRecord): ShownRound? {
+    val detail = detail(record.endedAtMs) ?: return null
+    val app = record.app ?: APP_WEB
+    val earlier = records().filter { (it.app ?: APP_WEB) == app && it.endedAtMs < record.endedAtMs }
+    return ShownRound(StoredRound(record, detail), earlier)
+}
 
 /** What the live screen draws: the latest upright picture and the latest detections (upright source pixels). */
 class LiveView(

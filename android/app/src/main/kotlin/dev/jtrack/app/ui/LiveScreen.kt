@@ -1,7 +1,5 @@
 package dev.jtrack.app.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -102,6 +100,7 @@ import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.settings.COUNTDOWN_CHOICES_S
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.app.ui.dashboard.RoundDashboard
+import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
@@ -255,6 +254,8 @@ fun LiveScreen(
     val savedRound by pipeline.savedRound.collectAsState()
     val shownRound by pipeline.shownRound.collectAsState()
     var sheetOpen by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
+    val historyNote by pipeline.historyNote.collectAsState()
     val shown = view?.game
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
@@ -379,7 +380,22 @@ fun LiveScreen(
             resetting = true
             sheetOpen = false
         }
-        shown?.let { if (sheetOpen) SettingsSheet(pipeline, it, resetApp) { sheetOpen = false } }
+        shown?.let {
+            if (sheetOpen) {
+                SettingsSheet(pipeline, it, resetApp, { historyOpen = true }) { sheetOpen = false }
+            }
+        }
+        if (historyOpen) {
+            HistoryScreen(
+                pipeline.history,
+                historyNote,
+                textScale,
+                pipeline::exportHistory,
+                pipeline::importHistory,
+                { historyOpen = false },
+                Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -837,20 +853,12 @@ private fun SettingsSheet(
     pipeline: LivePipeline,
     g: GameView,
     resetApp: () -> Unit,
+    openHistory: () -> Unit,
     close: () -> Unit,
 ) {
     val game = pipeline.game
     val o = g.options
     val idle = g.round.phase == RoundPhase.IDLE
-    val historyNote by pipeline.historyNote.collectAsState()
-    val exportFile =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            uri?.let { pipeline.exportHistory(it) }
-        }
-    val importFile =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let { pipeline.importHistory(it) }
-        }
     var confirmReset by remember { mutableStateOf(false) }
     if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
     ModalBottomSheet(onDismissRequest = close) {
@@ -894,16 +902,13 @@ private fun SettingsSheet(
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
             SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
-            Text("Round history", fontWeight = FontWeight.Bold)
             OutlinedButton(
-                onClick = { exportFile.launch("j-trak-history-${java.time.LocalDate.now()}.json") },
+                onClick = {
+                    close()
+                    openHistory()
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-            ) { Text("Export history") }
-            OutlinedButton(
-                onClick = { importFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-            ) { Text("Import history") }
-            historyNote?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            ) { Text("Round history") }
             OutlinedButton(
                 onClick = { confirmReset = true },
                 enabled = idle,

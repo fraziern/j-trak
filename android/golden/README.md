@@ -8,3 +8,4 @@ Also here (made by the web app's own code, read by the Kotlin tests of N7):
 
 - `history-export.json`: a history export file (`tools/exportHistoryGolden.ts`).
 - `dashboard-metrics.json`: the round dashboard's numbers for three made-up rounds (`tools/exportDashboardGolden.ts`).
+- `history-view.json` and `history-records.json`: the history screen for 40 made-up rounds as the web app renders it, and the rounds alone (`tools/exportHistoryViewGolden.ts`).
