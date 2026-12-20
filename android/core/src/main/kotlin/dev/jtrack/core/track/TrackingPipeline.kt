@@ -33,6 +33,7 @@ class TrackingPipeline(
     private var expected = expectedBalls
     private var manager = newTracker(TrackManagerOptions(expectedBalls = expectedBalls))
     private var peaks = PeakDetector(onRejected = { log.peakRejected(it) })
+    private var boxPeaks = BoxPeakFinder(onAdded = { log.peakFromBoxes(it) }, onTooLow = { log.peakTooLow(it) })
     private var ringErrorMeter = LiveErrorMeter(RING_FAR_PX_AT_ZERO)
     private var heightPx = 0.0
 
@@ -66,7 +67,8 @@ class TrackingPipeline(
         log.frame(tSec, tracks)
         val rings = tracks.filter { it.status == TrackStatus.ACTIVE }.map { RingPosition(it.xPx, it.yPx) }
         ringErrorMeter.record(tSec, rings)
-        return peaks.update(tSec, tracks, manager.gravityPxPerS2)
+        val g = manager.gravityPxPerS2
+        return boxPeaks.update(tSec, peaks.update(tSec, tracks, g), tracks, g)
     }
 
     /** The detector's balls in the frame at [tSec], which may be a few frames ago. */
@@ -77,6 +79,7 @@ class TrackingPipeline(
         val balls = detectionsInZone(zoneNow(), detections)
         zoneDroppedBoxes += detections.size - balls.size
         manager.ingest(tSec, balls)
+        boxPeaks.detections(tSec, balls)
         log.detections(frameSec, tSec, detections)
         ringErrorMeter.compare(
             tSec,
@@ -145,6 +148,7 @@ class TrackingPipeline(
     private fun forget() {
         manager.reset()
         peaks.reset()
+        boxPeaks.reset()
         ringErrorMeter.reset()
     }
 
@@ -160,6 +164,12 @@ class TrackingPipeline(
                 LiveErrorOptions(maxPairPx = RING_PAIR_FRACTION * newHeightPx),
             )
         peaks = PeakDetector(peakOptionsForFrame(newHeightPx)) { log.peakRejected(it) }
+        boxPeaks =
+            BoxPeakFinder(
+                boxPeakOptionsForFrame(newHeightPx),
+                onAdded = { log.peakFromBoxes(it) },
+                onTooLow = { log.peakTooLow(it) },
+            )
         manager = newTracker(frameOptions(newHeightPx).copy(firstId = manager.nextTrackId))
     }
 

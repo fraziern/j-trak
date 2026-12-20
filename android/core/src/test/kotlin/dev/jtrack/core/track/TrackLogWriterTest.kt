@@ -4,6 +4,7 @@ import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.ColorSample
 import dev.jtrack.core.detect.Detection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackLogWriterTest {
@@ -56,5 +57,22 @@ class TrackLogWriterTest {
         w.detections(-0.0004, 0.0, listOf(Detection(Box(0.5, 1.5, -0.5, 2.5), 0.5, 1)))
         val json = w.toJson(meta)
         assertEquals(true, json.contains(""""now":0,"t":0,"boxes":[[1,2,0,3,0.5]]"""))
+    }
+
+    @Test
+    fun writesAPeakTheBoxesGaveAsAnEventRecord() {
+        val log = TrackLogWriter()
+        log.peakFromBoxes(Peak(3, 2, 1.2345, 600.0, 320.0, 1.35, 1.5, 4))
+        assertTrue(
+            log
+                .toJson(TrackLogMeta("x", 640, 480, "test", "ball-416", 416, "android-cpu"))
+                .contains("""{"k":"e","kind":"peakFromBoxes","nowSec":1.35,"id":3,"apexSec":1.235,"classId":2,"boxes":4}"""),
+        )
+        log.peakTooLow(Peak(5, 4, 2.5, 610.25, 455.5, 2.6, 2.0, 9))
+        assertTrue(
+            log
+                .toJson(TrackLogMeta("x", 640, 480, "test", "ball-416", 416, "android-cpu"))
+                .contains("""{"k":"e","kind":"peakTooLow","nowSec":2.6,"id":5,"apexSec":2.5,"classId":4,"x":610.3,"y":455.5}"""),
+        )
     }
 }

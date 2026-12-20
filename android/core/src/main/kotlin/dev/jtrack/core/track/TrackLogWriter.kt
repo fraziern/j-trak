@@ -146,6 +146,24 @@ class TrackLogWriter(
         )
     }
 
+    /** A peak that the trail missed and the detector's boxes gave ([BoxPeakFinder]); its `p` record follows. */
+    fun peakFromBoxes(p: Peak) {
+        add(
+            'e',
+            """{"k":"e","kind":"peakFromBoxes","nowSec":${sec(p.detectedSec)},"id":${p.trackId},""" +
+                """"apexSec":${sec(p.tSec)},"classId":${p.classId},"boxes":${p.samples}}""",
+        )
+    }
+
+    /** A trail peak the app dropped for being too low to be a throw's apex (`BoxPeakFinder`). */
+    fun peakTooLow(p: Peak) {
+        add(
+            'e',
+            """{"k":"e","kind":"peakTooLow","nowSec":${sec(p.detectedSec)},"id":${p.trackId},""" +
+                """"apexSec":${sec(p.tSec)},"classId":${p.classId},"x":${num(p.xPx, 1)},"y":${num(p.yPx, 1)}}""",
+        )
+    }
+
     /** A peak and its outcome; [target] is the circle it was scored against, if it was. */
     fun peak(
         peak: Peak,

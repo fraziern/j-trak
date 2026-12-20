@@ -24,7 +24,8 @@ import java.io.File
  * writes the peaks it finds, for `tools/scorePeakList.ts` to score and to compare with the TypeScript run. Runs only
  * when `JTRACK_REPLAY_LOG` names a log (the logs are private, in `fixtures-private/logs/`; several are separated by
  * `|`); `JTRACK_REPLAY_OUT` names the peak list to write, or with several logs a directory that gets one file per log
- * (same name). See `docs/android.md`.
+ * (same name). `JTRACK_REPLAY_BOX_PEAKS=1` adds the app's [BoxPeakFinder], which the web app does not have (off by
+ * default, so the peaks can be compared with the TypeScript run). See `docs/android.md`.
  */
 class ReplayLogTest {
     @Test
@@ -53,6 +54,8 @@ class ReplayLogTest {
     ): List<Peak> {
         val mgr = TrackManager(trackerOptionsForFrame(heightPx))
         val detector = PeakDetector(peakOptionsForFrame(heightPx)) { rejected.add(it) }
+        val boxPeaks =
+            if (System.getenv("JTRACK_REPLAY_BOX_PEAKS") == "1") BoxPeakFinder(boxPeakOptionsForFrame(heightPx)) else null
         val found = mutableListOf<Peak>()
         // The live tracks (id, x, y) of the latest frame record: where a blob's live track was.
         var liveTracks: List<List<Double>> = emptyList()
@@ -65,9 +68,16 @@ class ReplayLogTest {
                             tr.jsonArray.take(3).map { it.jsonPrimitive.double }
                         }
                     mgr.advance(t)
-                    found.addAll(detector.update(t, mgr.tracks, mgr.gravityPxPerS2))
+                    val tracks = mgr.tracks
+                    val g = mgr.gravityPxPerS2
+                    val trailPeaks = detector.update(t, tracks, g)
+                    found.addAll(boxPeaks?.update(t, trailPeaks, tracks, g) ?: trailPeaks)
                 }
-                "d" -> mgr.ingest(r.num("t"), detectionsOf(r))
+                "d" -> {
+                    val balls = detectionsOf(r)
+                    mgr.ingest(r.num("t"), balls)
+                    boxPeaks?.detections(r.num("t"), balls)
+                }
                 "b" -> applyLiveBlob(mgr, r, liveTracks, heightPx)
             }
         }
