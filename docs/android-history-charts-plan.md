@@ -1,6 +1,6 @@
 # Android history: four charts, a practice calendar and a chart picker
 
-_Status: planned 2026-12-20, not built._
+_Status: built 2026-12-20 and checked on an emulator; the live test on the Fold is still to do ([LIVE-TESTS.md](../android/LIVE-TESTS.md), N7 slice 5)._
 
 ## Context
 

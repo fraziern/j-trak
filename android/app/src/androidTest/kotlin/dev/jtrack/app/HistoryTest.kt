@@ -2,14 +2,21 @@ package dev.jtrack.app
 
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -17,17 +24,22 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
 import dev.jtrack.app.pipeline.shownRoundOf
+import dev.jtrack.app.settings.TextSize
+import dev.jtrack.app.ui.history.CHARTS_SHEET
 import dev.jtrack.app.ui.history.HISTORY_LIST
 import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.game.APP_ANDROID
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.StoredRound
 import dev.jtrack.core.game.parseExport
 import dev.jtrack.core.game.parseHistory
@@ -35,10 +47,12 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /**
  * The history screen on a device, over a real (in-memory) database holding the web app's golden rounds: 40 rounds
@@ -79,9 +93,22 @@ class HistoryTest {
     @After
     fun close() = db.close()
 
-    private fun show(onExport: (android.net.Uri) -> Unit = {}) {
+    private fun show(textScale: Float = 1f) {
         compose.setContent {
-            HistoryScreen(repo, null, 1f, onExport, {}, {}, Modifier.fillMaxSize())
+            var charts by remember { mutableStateOf(DEFAULT_HISTORY_CHARTS) }
+            HistoryScreen(
+                repo,
+                null,
+                textScale,
+                {},
+                {},
+                {},
+                Modifier.fillMaxSize(),
+                charts = charts,
+                onChart = { id, on -> charts = if (on) charts + id else charts - id },
+                // The golden rounds were played on 2023-11-14 to 16.
+                today = LocalDate.of(2023, 11, 20),
+            )
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("rounds").fetchSemanticsNodes().isNotEmpty() }
     }
@@ -106,6 +133,34 @@ class HistoryTest {
         compose.onNodeWithText("Show all 41 rounds").performClick()
         reveal("Show the newest 30 only")
         compose.onNodeWithText("Show the newest 30 only").assertIsDisplayed()
+    }
+
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(CHARTS_SHEET)))
+
+    @Test
+    fun showsFourChartsAndTheOthersWhenSwitchedOn() {
+        show()
+        for (id in DEFAULT_HISTORY_CHARTS) reveal(id.title)
+        assertTrue(runCatching { reveal("Tempo") }.isFailure)
+        compose.onNodeWithText("Charts").performClick()
+        inSheet("Tempo").performScrollTo().performClick()
+        inSheet("Accuracy").performScrollTo().performClick()
+        inSheet("Tempo").assertIsOn()
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(CHARTS_SHEET).fetchSemanticsNodes().isEmpty() }
+        reveal("Tempo")
+        assertTrue(runCatching { reveal("Accuracy") }.isFailure)
+    }
+
+    @Test
+    fun theCalendarStaysWhenNoRoundMatchesTheFilters() {
+        show()
+        // The golden rounds of two minutes were all a 531.
+        compose.onNodeWithText("2:00").performClick()
+        compose.onNodeWithText("441").performClick()
+        reveal("No rounds match.")
+        reveal("Practice calendar")
+        compose.onNodeWithText("3 of the last 30 days", substring = true).assertExists()
     }
 
     @Test
@@ -158,20 +213,39 @@ class HistoryTest {
 
     /** Not a check: writes pictures of the screen to the app's files folder, to look at (see android/LIVE-TESTS.md). */
     @Test
-    fun savesScreenshots() {
-        show()
+    fun savesScreenshots() = saveScreenshots("", 1f)
+
+    @Test
+    fun savesScreenshotsWithHugeText() = saveScreenshots("huge-", TextSize.HUGE.scale)
+
+    private fun saveScreenshots(
+        prefix: String,
+        textScale: Float,
+    ) {
+        show(textScale)
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return
 
         fun shot(name: String) {
             val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
             java.io
-                .File(dir, "$name.png")
+                .File(dir, "$prefix$name.png")
                 .outputStream()
                 .use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
         shot("history-top")
         reveal("Spread of peaks")
         shot("history-charts")
+        reveal("Practice calendar")
+        shot("history-calendar")
+        compose.onNodeWithText("Charts").performClick()
+        inSheet("Tempo").assertExists()
+        Thread.sleep(1_000) // the sheet slides and fades in
+        // The sheet is a window of its own, so this is a picture of the whole screen.
+        val panel = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        java.io.File(dir, "${prefix}history-panel.png").outputStream().use {
+            panel.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        Espresso.pressBack()
         reveal("Edit")
         shot("history-rounds")
         compose.onAllNodesWithText("Edit").onFirst().performClick()

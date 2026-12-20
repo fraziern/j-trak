@@ -1,5 +1,8 @@
 package dev.jtrack.app.settings
 
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
+import dev.jtrack.core.game.HistoryChartId
+
 /** The text sizes of the round clock, score and countdown: readable at 2 m. */
 enum class TextSize(
     val label: String,
@@ -21,6 +24,8 @@ data class AppPrefs(
     val spoken: Boolean = true,
     /** A deliberate double tap on the picture starts a round (a single tap never does). */
     val doubleTapStart: Boolean = false,
+    /** The charts the history shows; may be empty. */
+    val historyCharts: Set<HistoryChartId> = DEFAULT_HISTORY_CHARTS,
 )
 
 /** The countdown lengths on offer, in seconds. */

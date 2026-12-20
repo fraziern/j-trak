@@ -23,11 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -37,50 +39,53 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jtrack.core.game.CHART_PAD_PX
-import dev.jtrack.core.game.HistoryChart
 import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MAX_SITESWAP_BALLS
 import dev.jtrack.core.game.RoundEdit
 import dev.jtrack.core.game.RoundRecord
+import dev.jtrack.core.game.TrendChart
 import dev.jtrack.core.game.linePoints
 import dev.jtrack.core.game.siteswapBalls
-import dev.jtrack.core.util.jsToFixed
 import kotlin.math.roundToInt
 
 private val CARD = Color(0xFF1C1C24)
 private val MUTED = Color(0xFFB8B8C4)
-private val FIRST = Color(0xFF64B5F6)
-private val SECOND = Color(0xFFFFB74D)
-private val ZERO = Color(0x66FFFFFF)
+private val TREND = Color(0xFF64B5F6)
+private val ROUND = Color(0x8064B5F6)
 private val MARK = Color(0x99FFFFFF)
 private val CHART_HEIGHT = 80.dp
 private val TOUCH_MIN = 48.dp
 private const val DOT_RADIUS_DP = 3f
+private const val TREND_WIDTH_DP = 2.5f
 
 /**
- * One chart of the history: a value per round, oldest to newest, rounds spread evenly (a round's place is its order).
- * A tap picks the nearest round, marked in every chart and in the list; [picked] is that round's index.
+ * One chart of the history: a faint dot per round, oldest to newest, rounds spread evenly (a round's place is its
+ * order), and a bold line for the average of the last rounds up to each. A tap picks the nearest round, marked in every
+ * chart and in the list; [picked] is that round's index.
  */
 @Composable
-fun LineChartCard(
-    chart: HistoryChart,
+fun TrendChartCard(
+    chart: TrendChart,
     records: List<RoundRecord>,
     picked: Int?,
     onPick: (Int?) -> Unit,
     textScale: Float,
 ) {
-    val spec = chart.spec
     Column(
         Modifier.fillMaxWidth().background(CARD, MaterialTheme.shapes.medium).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(spec.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp * textScale)
+        Text(chart.id.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp * textScale)
         val scale = chart.scale
         if (scale == null) {
             Text("No rounds with this yet.", color = MUTED, fontSize = 13.sp * textScale)
             return@Column
         }
-        val description = "${spec.title}, oldest round to newest. ${spec.hint}"
+        Text(chart.hint, color = MUTED, fontSize = 12.sp * textScale)
+        val description = "${chart.id.title}, oldest round to newest, ${chart.legend}. ${chart.hint}"
+        // The gesture outlives a recomposition, so it reads the pick and the callback of now.
+        val pickedNow by rememberUpdatedState(picked)
+        val pick by rememberUpdatedState(onPick)
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -92,62 +97,34 @@ fun LineChartCard(
                         val n = records.size
                         val inner = (size.width - 2 * pad).coerceAtLeast(1f)
                         val index = if (n <= 1) 0 else ((at.x - pad) / inner * (n - 1)).roundToInt().coerceIn(0, n - 1)
-                        onPick(if (index == picked) null else index)
+                        pick(if (index == pickedNow) null else index)
                     }
                 },
         ) {
             val w = size.width.toDouble()
             val h = size.height.toDouble()
-            val dot = DOT_RADIUS_DP * density
-            if (chart.showsZeroLine) {
-                val y = linePoints(listOf(0.0), scale, w, h, CHART_PAD_PX).first()?.second?.toFloat() ?: 0f
-                drawLine(ZERO, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-            }
             if (picked != null) {
                 val x = linePoints(List(records.size) { 0.0 }, scale, w, h, CHART_PAD_PX).getOrNull(picked)?.first?.toFloat()
                 if (x != null) drawLine(MARK, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
             }
-            for (line in chart.lines) {
-                val color = if (line.second) SECOND else FIRST
-                val points = linePoints(line.values, scale, w, h, CHART_PAD_PX)
-                // A run of rounds with values is one line; a round without one breaks it.
-                var path = Path()
-                var count = 0
-
-                fun flush() {
-                    if (count > 1) drawPath(path, color, style = Stroke(width = 2f * density))
-                    path = Path()
-                    count = 0
-                }
-                for (p in points) {
-                    if (p == null) {
-                        flush()
-                        continue
-                    }
-                    val at = Offset(p.first.toFloat(), p.second.toFloat())
-                    if (count == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
-                    count++
-                    drawCircle(color, dot, at)
-                }
-                flush()
+            for (p in linePoints(chart.values, scale, w, h, CHART_PAD_PX)) {
+                if (p != null) drawCircle(ROUND, DOT_RADIUS_DP * density, Offset(p.first.toFloat(), p.second.toFloat()))
             }
+            // The average is over the rounds that have a value, so the line passes over those that have none.
+            val line = Path()
+            linePoints(chart.trend, scale, w, h, CHART_PAD_PX).filterNotNull().forEachIndexed { i, p ->
+                if (i == 0) line.moveTo(p.first.toFloat(), p.second.toFloat()) else line.lineTo(p.first.toFloat(), p.second.toFloat())
+            }
+            drawPath(line, TREND, style = Stroke(width = TREND_WIDTH_DP * density, join = StrokeJoin.Round))
         }
         picked?.let { index ->
             val round = records.getOrNull(index)
             if (round != null) {
-                val values =
-                    chart.lines.joinToString(" · ") { l ->
-                        "${l.label} ${l.values.getOrNull(index)?.let { jsToFixed(it, spec.digits) + spec.unit } ?: "–"}"
-                    }
+                val values = "${chart.text(chart.values.getOrNull(index))} · average ${chart.text(chart.trend.getOrNull(index))}"
                 Text("${roundDate(round)}: $values", color = Color.White, fontSize = 13.sp * textScale, fontFamily = FontFamily.Monospace)
             }
         }
-        Text(
-            chart.keys.joinToString(" · ") + "  (${chart.range})",
-            color = MUTED,
-            fontSize = 12.sp * textScale,
-            fontFamily = FontFamily.Monospace,
-        )
+        Text("● each round  ━ ${chart.legend}", color = MUTED, fontSize = 12.sp * textScale, fontFamily = FontFamily.Monospace)
     }
 }
 

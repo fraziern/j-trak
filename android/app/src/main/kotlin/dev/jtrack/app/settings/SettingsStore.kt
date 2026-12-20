@@ -5,8 +5,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.jtrack.app.pipeline.TOUCH_MAX_RADIUS_FRAC
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
+import dev.jtrack.core.game.HistoryChartId
 import dev.jtrack.core.game.Settings
 import dev.jtrack.core.game.parseSettings
 import dev.jtrack.core.game.serializeSettings
@@ -20,6 +23,11 @@ private val HAPTICS_KEY = booleanPreferencesKey("haptics")
 private val COUNTDOWN_KEY = intPreferencesKey("countdownSec")
 private val SPOKEN_KEY = booleanPreferencesKey("spoken")
 private val DOUBLE_TAP_KEY = booleanPreferencesKey("doubleTapStart")
+private val HISTORY_CHARTS_KEY = stringSetPreferencesKey("historyCharts")
+
+/** The saved charts: the default ones when none were ever saved; a name this version does not know is left out. */
+internal fun historyChartsOf(names: Set<String>?): Set<HistoryChartId> =
+    if (names == null) DEFAULT_HISTORY_CHARTS else HistoryChartId.entries.filter { it.name in names }.toSet()
 
 /**
  * The saved setup, kept in a DataStore as the web app's settings JSON text (core `parseSettings` and
@@ -44,6 +52,7 @@ class SettingsStore(
             countdownSec = p[COUNTDOWN_KEY]?.takeIf { it in COUNTDOWN_CHOICES_S } ?: DEFAULT_COUNTDOWN_S,
             spoken = p[SPOKEN_KEY] ?: true,
             doubleTapStart = p[DOUBLE_TAP_KEY] ?: false,
+            historyCharts = historyChartsOf(p[HISTORY_CHARTS_KEY]),
         )
     }
 
@@ -54,6 +63,7 @@ class SettingsStore(
             it[COUNTDOWN_KEY] = prefs.countdownSec
             it[SPOKEN_KEY] = prefs.spoken
             it[DOUBLE_TAP_KEY] = prefs.doubleTapStart
+            it[HISTORY_CHARTS_KEY] = prefs.historyCharts.map { c -> c.name }.toSet()
         }
     }
 
