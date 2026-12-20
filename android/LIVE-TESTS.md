@@ -218,7 +218,7 @@ On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s)
 6. **Edit.** Tap **Edit** on a round, tap another ball count, change the pattern (type 531). [ ] The count follows a siteswap you type once; a count you tap afterwards stays. **Save**. [ ] The card and the filters show the new values. **Cancel** leaves it as it was.
 7. **Delete.** [ ] **Delete** asks first; **Keep it** does nothing; **Delete** removes the round and the totals update.
 8. **Delete all rounds.** Export first. [ ] **Delete all rounds** asks, then the screen says "No rounds yet". Import the file you exported. [ ] Everything is back.
-9. **Storage.** [ ] The line at the bottom gives the rounds and MB. 
+9. **Storage.** [ ] The line at the bottom gives the rounds and MB.
 10. **Inner screen, Huge text.** [ ] Nothing is cut off; every button is easy to hit.
 
 **Result:** (write here)
