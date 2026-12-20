@@ -3,7 +3,6 @@ package dev.jtrack.core.game
 import dev.jtrack.core.track.Peak
 import dev.jtrack.core.util.asBoolean
 import dev.jtrack.core.util.asFinite
-import dev.jtrack.core.util.asNumber
 import dev.jtrack.core.util.asString
 import dev.jtrack.core.util.jsonNumber
 import kotlinx.serialization.json.Json
@@ -333,22 +332,7 @@ fun serializeExport(rounds: List<StoredRound>): String {
 }
 
 /** The rounds in an export file; unreadable text or another version gives none, a bad round is skipped. */
-fun parseExport(text: String): List<StoredRound> {
-    val raw =
-        try {
-            Json.parseToJsonElement(text)
-        } catch (_: IllegalArgumentException) {
-            return emptyList()
-        }
-    val o = raw as? JsonObject ?: return emptyList()
-    if (o["version"].asNumber() != EXPORT_VERSION.toDouble()) return emptyList()
-    val items = o["rounds"] as? JsonArray ?: return emptyList()
-    return items.mapNotNull { item ->
-        val obj = item as? JsonObject ?: return@mapNotNull null
-        val record = parseRound(obj["record"]) ?: return@mapNotNull null
-        StoredRound(record, parseDetail(obj["detail"]))
-    }
-}
+fun parseExport(text: String): List<StoredRound> = exportRounds(java.io.StringReader(text)).toList()
 
 private fun parseText(text: String): JsonElement? = runCatching { Json.parseToJsonElement(text) }.getOrNull()
 

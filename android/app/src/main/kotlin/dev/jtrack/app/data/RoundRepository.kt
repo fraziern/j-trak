@@ -10,10 +10,12 @@ import dev.jtrack.core.game.detailText
 import dev.jtrack.core.game.editRound
 import dev.jtrack.core.game.exportEntryText
 import dev.jtrack.core.game.exportHeader
+import dev.jtrack.core.game.exportRounds
 import dev.jtrack.core.game.parseDetailText
-import dev.jtrack.core.game.parseExport
 import dev.jtrack.core.game.parseRecordText
 import dev.jtrack.core.game.recordText
+import java.io.Reader
+import java.io.StringReader
 import java.io.Writer
 
 /** What an import did: rounds added, and how many of the file's were already here or unreadable. */
@@ -111,24 +113,29 @@ class RoundRepository(
         return written
     }
 
-    /** Adds the rounds of an export file that are not here yet. */
-    suspend fun import(text: String): ImportResult {
-        val rounds = parseExport(text)
-        return db.withTransaction {
+    /**
+     * Adds the rounds of an export file that are not here yet, reading [input] one round at a time (a file can be far
+     * bigger than the memory). All or nothing: a read error leaves the history as it was.
+     */
+    suspend fun import(input: Reader): ImportResult =
+        db.withTransaction {
             val have = dao.endTimes().toHashSet()
-            val inserted = mutableListOf<StoredRound>()
-            for (round in rounds.sortedBy { it.record.endedAtMs }) {
-                if (round.record.endedAtMs in have) continue
-                if (insert(round)) {
-                    inserted += round
-                    have += round.record.endedAtMs
+            val inserted = HashMap<Long, Boolean>() // end time -> has a detail
+            var read = 0
+            for (round in exportRounds(input)) {
+                read++
+                val key = round.record.endedAtMs
+                if (key !in have && insert(round)) {
+                    have += key
+                    inserted[key] = round.detail != null
                 }
             }
             trim() // once, after the whole file
             // Rounds older than the newest MAX_RECORDS are gone again: they were not added.
             val kept = dao.endTimes().toHashSet()
-            val added = inserted.filter { it.record.endedAtMs in kept }
-            ImportResult(added.size, rounds.size - added.size, added.count { it.detail == null })
+            val added = inserted.filterKeys { it in kept }
+            ImportResult(added.size, read - added.size, added.values.count { !it })
         }
-    }
+
+    suspend fun import(text: String): ImportResult = import(StringReader(text))
 }

@@ -187,11 +187,11 @@ class LivePipeline(
         ioScope.launch {
             historyNoteFlow.value =
                 try {
-                    val bytes = appContext.contentResolver.openInputStream(uri)?.use { readUpTo(it, MAX_IMPORT_BYTES + 1) }
-                    when {
-                        bytes == null -> "Import failed: the file cannot be read"
-                        bytes.size > MAX_IMPORT_BYTES -> "Import failed: the file is over ${MAX_IMPORT_BYTES / BYTES_PER_MB} MB"
-                        else -> importResultText(history.import(String(bytes, Charsets.UTF_8)))
+                    val input = appContext.contentResolver.openInputStream(uri)
+                    if (input == null) {
+                        "Import failed: the file cannot be read"
+                    } else {
+                        importResultText(input.bufferedReader(Charsets.UTF_8).use { history.import(it) })
                     }
                 } catch (e: java.io.IOException) {
                     Log.w("jtrak", "history import failed", e)
@@ -205,21 +205,6 @@ class LivePipeline(
                     "Import failed: the file is too big for this phone's memory"
                 }
         }
-    }
-
-    /** At most [limit] bytes of [input] (one more than the limit means it was longer). */
-    private fun readUpTo(
-        input: java.io.InputStream,
-        limit: Int,
-    ): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(BUFFER_BYTES)
-        while (out.size() < limit) {
-            val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
-            if (n < 0) break
-            out.write(buffer, 0, n)
-        }
-        return out.toByteArray()
     }
 
     private fun importResultText(r: ImportResult): String =
@@ -633,11 +618,7 @@ class LivePipeline(
 
     companion object {
         private const val TAG = "jtrak"
-        private const val BYTES_PER_MB = 1024 * 1024
-        private const val BUFFER_BYTES = 64 * 1024
 
-        /** The biggest export file imported: it is read whole, as text, then parsed. */
-        private const val MAX_IMPORT_BYTES = 64 * BYTES_PER_MB
         private const val MODEL_SIZE_PX = 416
         private const val PREVIEW_WIDTH_PX = 640
         private const val PREVIEW_PAUSE_MS = 8L
