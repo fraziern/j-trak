@@ -66,3 +66,29 @@ private fun jsHypotOf(
     }
     return sqrt(sum) * peak
 }
+
+/**
+ * JavaScript's `x.toFixed(digits)`: the exact value of the double, rounded half up (away from zero), so ties and values
+ * like 1.005 come out as the web app writes them (Java's `%.2f` rounds the shortest decimal text instead).
+ */
+fun jsToFixed(
+    x: Double,
+    digits: Int,
+): String {
+    if (!x.isFinite()) {
+        return if (x.isNaN()) {
+            "NaN"
+        } else if (x > 0) {
+            "Infinity"
+        } else {
+            "-Infinity"
+        }
+    }
+    val text =
+        java.math
+            .BigDecimal(abs(x))
+            .setScale(digits, java.math.RoundingMode.HALF_UP)
+            .toPlainString()
+    // JavaScript keeps the sign of a negative value that rounds to zero: (-0.001).toFixed(2) is "-0.00".
+    return if (x < 0) "-$text" else text
+}

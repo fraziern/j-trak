@@ -168,3 +168,21 @@ On the Fold. Needs a file manager that can show the Downloads folder (the system
 7. **Reset app** in the menu. [ ] Export history still exports the earlier rounds: the history is not part of the setup.
 
 **Result:** (write here)
+
+---
+
+## N7 slice 3: the round dashboard (built, not yet tested)
+
+On the Fold, cover screen first, then the inner screen. Play three rounds of 30 s or longer so the comparison has something to compare with.
+
+1. **After a round.** [ ] The dashboard replaces the old summary a moment after the round ends. The header says the points and hits, and has **Picture**, **Numbers** and **Done**.
+2. **Peaks.** [ ] The picture is the frame from the start of the round, dimmed, cropped to your throws and the two circles. Dots go from pale yellow (early) to deep purple (late). [ ] The circles and the guide line between them are where you set them. [ ] **The sides are right:** the dot cluster over the circle you threw to is where you threw (the picture is mirrored like the live one). Tap a dot: [ ] it says the time, left or right, hit or miss and the offset ("0.4 high, 0.2 left").
+3. **Trails.** Tap **Trails**. [ ] Every counted throw is a path: cyan for left to right on screen, orange for right to left. They match how you threw. Tap a path: [ ] it says its time and direction.
+4. **Swipe.** Swipe left on the picture, or tap **Numbers**. [ ] Blocks: Accuracy and score, Tempo, Consistency, Change over time. Scroll down to see all. [ ] The score, hits, accuracy and drops agree with what the screen showed during the round.
+5. **Earlier rounds.** After the second and third round: [ ] "Change over time" compares with the earlier rounds of the same length ("Against the average of 2 earlier rounds").
+6. **Done.** Tap **Done**. [ ] The live screen is back, with no score showing.
+7. **Interrupted.** Start a round and switch to another app, then come back. [ ] The dashboard (or the old summary, if you threw nothing) says "Ended early".
+8. **Inner screen and text size.** Unfold, and set the text size to Huge in the settings. [ ] Nothing is cut off; every button is easy to hit.
+9. **Against the web.** Export the history, import it on the PC (web, Round history, Import…), open the round there. [ ] The web dashboard's numbers equal the phone's. (The picture differs: the web draws the phone's coordinates.)
+
+**Result:** (write here)

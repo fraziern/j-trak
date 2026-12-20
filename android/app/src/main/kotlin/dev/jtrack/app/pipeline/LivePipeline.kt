@@ -25,7 +25,10 @@ import dev.jtrack.core.detect.uprightHeight
 import dev.jtrack.core.detect.uprightRotationDeg
 import dev.jtrack.core.detect.uprightWidth
 import dev.jtrack.core.detect.yuvToUprightArgb
+import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.FinishedRound
+import dev.jtrack.core.game.RoundRecord
+import dev.jtrack.core.game.StoredRound
 import dev.jtrack.core.game.storedRound
 import dev.jtrack.core.util.Ema
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +56,12 @@ data class HudState(
     val thermal: String = "-",
     val warning: String? = null,
     val error: String? = null,
+)
+
+/** The round that just ended, as saved, and the rounds of this app before it (for the dashboard's comparison). */
+class ShownRound(
+    val round: StoredRound,
+    val earlier: List<RoundRecord>,
 )
 
 /** What the live screen draws: the latest upright picture and the latest detections (upright source pixels). */
@@ -99,10 +108,16 @@ class LivePipeline(
     /** The still of the current round's first frame (a JPEG data URL); made on [saver], which saves the round after. */
     @Volatile private var still: String? = null
 
+    private val shownRoundFlow = MutableStateFlow<ShownRound?>(null)
+
+    /** The finished round the dashboard shows, once it is made (a moment after its summary); null from the next start. */
+    val shownRound: StateFlow<ShownRound?> get() = shownRoundFlow
+
     /** Round start: copies the picture now, and makes the JPEG off the camera thread. */
     private fun takeStill() {
         val picture = viewFlow.value?.picture?.copy(Bitmap.Config.ARGB_8888, false)
         still = null
+        shownRoundFlow.value = null
         saver.execute { still = picture?.let { stillUrl(it) } }
     }
 
@@ -111,6 +126,11 @@ class LivePipeline(
         saver.execute {
             val stored = storedRound(round.copy(stillUrl = still, mirrored = mirrored))
             try {
+                // Compared with this app's earlier rounds only: the two apps' scores are not comparable.
+                val earlier =
+                    runBlocking { history.records() }
+                        .filter { it.app == APP_ANDROID && it.endedAtMs < stored.record.endedAtMs }
+                shownRoundFlow.value = ShownRound(stored, earlier)
                 runBlocking { history.save(stored) }
             } catch (e: android.database.SQLException) {
                 Log.w("jtrak", "round not saved to the history", e)

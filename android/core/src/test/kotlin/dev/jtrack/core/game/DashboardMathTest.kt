@@ -1,0 +1,103 @@
+package dev.jtrack.core.game
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Translated from `src/ui/dashboard/chartMath.test.ts` and the `changeText` test of `views.test.ts`. */
+class DashboardMathTest {
+    private fun lightness(c: Rgb) = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+
+    @Test
+    fun timeColorGetsDarkerAllTheWayThroughTheRoundAndClamps() {
+        val levels = (0..20).map { lightness(timeColor(it / 20.0)) }
+        for (i in 1 until levels.size) assertTrue(levels[i] < levels[i - 1])
+        assertEquals(timeColor(0.0), timeColor(-1.0))
+        assertEquals(timeColor(1.0), timeColor(2.0))
+        assertEquals(Rgb(255, 243, 176), timeColor(0.0))
+        assertEquals(Rgb(59, 15, 112), timeColor(1.0))
+    }
+
+    @Test
+    fun cropIsTheWholeFrameWithNothingToShow() {
+        assertEquals(CropRect(0.0, 0.0, 1280.0, 720.0), cropRect(emptyList(), null, 1280.0, 720.0))
+    }
+
+    @Test
+    fun cropShowsAtLeast35PercentOfTheWidthWithTheFrameShape() {
+        assertEquals(CropRect(416.0, 174.0, 448.0, 252.0), cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0))
+    }
+
+    @Test
+    fun cropStaysInsideTheFrameAndHoldsTheTargets() {
+        val targets = TargetPair(Circle(100.0, 100.0, 50.0), Circle(900.0, 100.0, 50.0))
+        val r = cropRect(listOf(Pt(20.0, 10.0)), targets, 1280.0, 720.0)
+        assertEquals(0.0, r.xPx, 0.0)
+        assertEquals(0.0, r.yPx, 0.0)
+        assertTrue(r.xPx + r.widthPx >= 950)
+        assertTrue(r.widthPx <= 1280)
+        assertEquals(1280.0 / 720.0, r.widthPx / r.heightPx, 1e-9)
+    }
+
+    @Test
+    fun displayCropFlipsAboutTheFrameWhenMirrored() {
+        val crop = CropRect(100.0, 20.0, 400.0, 225.0)
+        assertEquals(crop, displayCrop(crop, 1280.0, false))
+        assertEquals(CropRect(780.0, 20.0, 400.0, 225.0), displayCrop(crop, 1280.0, true))
+    }
+
+    @Test
+    fun offsetExtentIgnoresAStrayValueAndKeepsAMinimumRange() {
+        assertEquals(1.5, offsetExtent(emptyList()), 0.0)
+        assertEquals(2.5, offsetExtent(List(40) { -2.0 } + 50.0), 0.0)
+        assertEquals(8.0, offsetExtent(listOf(100.0)), 0.0)
+        assertEquals(4.5, offsetExtent(listOf(0.0, 4.0)), 0.0)
+    }
+
+    @Test
+    fun timeTicksPicksRoundSteps() {
+        assertEquals(listOf(0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0), timeTicks(30.0))
+        assertEquals(listOf(0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0), timeTicks(60.0))
+    }
+
+    @Test
+    fun arcPointsInFrameDropsThePointsAboveBelowAndBesideTheFrame() {
+        val peak =
+            dev.jtrack.core.track
+                .Peak(0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0)
+        val arc =
+            Arc(
+                peak,
+                ArcDirection.LTR,
+                listOf(Pt(10.0, -40.0), Pt(20.0, 5.0), Pt(30.0, 800.0), Pt(2000.0, 100.0)),
+                0.0,
+                1.0,
+            )
+        assertEquals(listOf(Pt(20.0, 5.0)), arcPointsInFrame(listOf(arc), 1920.0, 720.0))
+    }
+
+    @Test
+    fun changeTextIsASignedWholeChangeEmptyWithoutBothNumbers() {
+        assertEquals("+17 pts", changeText(0.61, 0.44, 100.0, " pts"))
+        assertEquals("\u221243", changeText(10.0, 53.0))
+        assertEquals("\u00b10", changeText(5.2, 5.0))
+        assertEquals("", changeText(null, 5.0))
+        assertEquals("", changeText(5.0, null))
+    }
+
+    private fun throwAt(
+        up: Double,
+        out: Double,
+        side: Side,
+    ) = RoundThrow(1.0, 0, side, true, 50, 0.0, 0.0, up, out)
+
+    @Test
+    fun offsetsAreWordedAsSeenOnScreen() {
+        // The circle drawn on the left is the video's left one: away from the center line is left of it.
+        assertEquals("0.4 high, 0.2 left (radii)", offsetText(throwAt(0.4, 0.2, Side.LEFT), Side.LEFT))
+        assertEquals("0.4 low, 0.2 right (radii)", offsetText(throwAt(-0.4, 0.2, Side.RIGHT), Side.LEFT))
+        // Mirrored: the video's right circle is drawn on the left.
+        assertEquals(Side.RIGHT, screenSide(Side.LEFT, true))
+        assertEquals(0.2, rightRadii(throwAt(0.0, 0.2, Side.LEFT), Side.RIGHT), 0.0)
+    }
+}

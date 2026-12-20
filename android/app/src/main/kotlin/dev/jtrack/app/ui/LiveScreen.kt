@@ -98,8 +98,10 @@ import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.pipeline.LiveView
 import dev.jtrack.app.pipeline.RoundView
+import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.settings.COUNTDOWN_CHOICES_S
 import dev.jtrack.app.settings.TextSize
+import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
@@ -251,6 +253,7 @@ fun LiveScreen(
     val hud by pipeline.hud.collectAsState()
     val latest = rememberUpdatedState(view)
     val savedRound by pipeline.savedRound.collectAsState()
+    val shownRound by pipeline.shownRound.collectAsState()
     var sheetOpen by remember { mutableStateOf(false) }
     val shown = view?.game
 
@@ -301,7 +304,7 @@ fun LiveScreen(
                     pipeline.game.dismissRound()
                     pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
                 }
-                RoundOverlay(done, it, savedRound, textScale, railClear, Modifier.fillMaxSize())
+                RoundOverlay(done, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
                 it.message?.let { m ->
                     val top = if (hud.warning != null || hud.error != null) 52.dp else 12.dp // clear of the warning's line
                     Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp))
@@ -669,6 +672,7 @@ private fun RoundOverlay(
     done: () -> Unit,
     g: GameView,
     savedRound: String?,
+    shownRound: ShownRound?,
     textScale: Float,
     railClear: Dp,
     modifier: Modifier,
@@ -704,7 +708,12 @@ private fun RoundOverlay(
                     Text("${g.summary.hits}/${g.summary.scored} hits", color = Color.White, fontSize = 16.sp * textScale)
                     Text("streak ${g.summary.streak}", color = Color.White, fontSize = 16.sp * textScale)
                 }
-            RoundPhase.OVER -> r.over?.let { RoundSummary(done, it, r, savedRound, textScale, Modifier.align(Alignment.Center)) }
+            RoundPhase.OVER ->
+                if (shownRound != null) {
+                    RoundDashboard(shownRound, r.interruption, textScale, done, Modifier.fillMaxSize().padding(end = railClear))
+                } else {
+                    r.over?.let { RoundSummary(done, it, r, savedRound, textScale, Modifier.align(Alignment.Center)) }
+                }
             RoundPhase.IDLE -> Unit
         }
     }

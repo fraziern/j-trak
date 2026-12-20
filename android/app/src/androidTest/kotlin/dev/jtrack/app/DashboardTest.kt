@@ -1,0 +1,194 @@
+package dev.jtrack.app
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.util.Base64
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.jtrack.app.pipeline.ShownRound
+import dev.jtrack.app.ui.dashboard.RoundDashboard
+import dev.jtrack.core.game.Arc
+import dev.jtrack.core.game.ArcDirection
+import dev.jtrack.core.game.Circle
+import dev.jtrack.core.game.FinishedRound
+import dev.jtrack.core.game.Pt
+import dev.jtrack.core.game.RoundThrow
+import dev.jtrack.core.game.ScoreMode
+import dev.jtrack.core.game.Side
+import dev.jtrack.core.game.SideSummary
+import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.TargetPair
+import dev.jtrack.core.game.storedRound
+import dev.jtrack.core.track.Peak
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.sin
+import android.graphics.Color as AndroidColor
+
+/** The round dashboard on a device: both cards, the Peaks and Trails switch, and the touch sizes. */
+@RunWith(AndroidJUnit4::class)
+class DashboardTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val throws =
+        (0 until 36).map { i ->
+            val side = if (i % 2 == 0) Side.LEFT else Side.RIGHT
+            val x = if (side == Side.LEFT) 420.0 else 860.0
+            RoundThrow(
+                tSec = 1.0 + i * 1.5,
+                segment = 0,
+                side = side,
+                hit = i % 3 != 0,
+                score = if (i % 3 != 0) 60 + i else 0,
+                xPx = x + 40 * sin(i * 1.7),
+                yPx = 250 + 50 * sin(i * 0.9),
+                upRadii = 0.4 * sin(i * 0.9),
+                outRadii = 0.5 * sin(i * 1.7),
+            )
+        }
+
+    private fun arcOf(t: RoundThrow): Arc {
+        val dir = if (t.side == Side.LEFT) ArcDirection.LTR else ArcDirection.RTL
+        val sign = if (dir == ArcDirection.LTR) 1 else -1
+        val points =
+            (0..24).map { k ->
+                val u =
+                    k / 24.0
+                Pt(t.xPx - sign * 150 + sign * 300 * u, t.yPx + 700 * (u - 0.5) * (u - 0.5) * 4 - 0.0)
+            }
+        return Arc(Peak(1, 0, t.tSec, t.xPx, t.yPx, t.tSec, 1.0, 8), dir, points, t.tSec - 0.5, t.tSec + 0.5)
+    }
+
+    private fun stillUrl(): String {
+        val bmp = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(AndroidColor.rgb(40, 60, 90))
+        val paint = Paint().apply { color = AndroidColor.rgb(180, 140, 90) }
+        canvas.drawRect(0f, 300f, 640f, 360f, paint)
+        val out = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }
+
+    private fun side(s: Side): SideSummary {
+        val own = throws.filter { it.side == s }
+        val hits = own.count { it.hit }
+        return SideSummary(own.size, hits, own.sumOf { it.score }, hits.toDouble() / own.size)
+    }
+
+    private fun shown(withArcs: Boolean = true): ShownRound {
+        val hits = throws.count { it.hit }
+        val summary =
+            StatsSummary(
+                scored = throws.size,
+                hits = hits,
+                misses = throws.size - hits,
+                accuracy = hits.toDouble() / throws.size,
+                meanScore = throws.sumOf { it.score }.toDouble() / throws.size,
+                totalScore = throws.sumOf { it.score },
+                streak = 2,
+                bestStreak = 5,
+                left = side(Side.LEFT),
+                right = side(Side.RIGHT),
+                heightStdPx = null,
+                heightBiasPx = null,
+                onTempo = 0,
+                fast = 0,
+                slow = 0,
+            )
+        val round =
+            FinishedRound(
+                throws = throws,
+                mode = ScoreMode.POINTS,
+                mirrored = true,
+                targets = TargetPair(Circle(420.0, 250.0, 90.0), Circle(860.0, 250.0, 90.0)),
+                frameWidthPx = 1280.0,
+                frameHeightPx = 720.0,
+                stillUrl = stillUrl(),
+                arcs = if (withArcs) throws.map { arcOf(it) } else emptyList(),
+                summary = summary,
+                endedAtMs = 2_000_000,
+                durationSec = 60.0,
+                plannedSec = 60.0,
+                footageSec = 59.0,
+                ballsSeen = 3,
+            )
+        return ShownRound(storedRound(round), emptyList())
+    }
+
+    @Test
+    fun showsThePeaksAndTheNumbersAndClosesWithDone() {
+        var closed = false
+        compose.setContent { RoundDashboard(shown(), null, 1f, { closed = true }) }
+        compose.onNodeWithText("Round over").assertExists()
+        compose.onNodeWithText("Peaks", substring = false).assertExists()
+        compose.onNodeWithText("Tap a dot for its details").assertExists()
+        compose.onNodeWithText("Trails").performClick()
+        compose.onNodeWithText("Tap a path for its details").assertExists()
+        // The second card (the tab button): the numbers
+        compose.onAllNodesWithTextCompat("Numbers")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Accuracy and score").assertExists()
+        compose.onNodeWithText("Consistency (spread, target radii)").assertExists()
+        compose.onNodeWithText("No earlier round of this length to compare with.").assertExists()
+        compose.onNodeWithText("Done").assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(closed)
+    }
+
+    @Test
+    fun theTrailsSwitchIsOffForARoundWithNoArcs() {
+        compose.setContent { RoundDashboard(shown(withArcs = false), null, 1f, {}) }
+        compose.onNodeWithText("Trails").assertIsNotEnabled()
+        compose.onNodeWithText("Peaks").assertExists()
+    }
+
+    @Test
+    fun everyTappableIsAtLeast48dp() {
+        compose.setContent { RoundDashboard(shown(), "the app left the screen", 1f, {}) }
+        compose.onNodeWithText("Ended early: the app left the screen").assertExists()
+        for (label in listOf("Done", "Trails")) compose.onNodeWithText(label).assertHeightIsAtLeast(48.dp)
+    }
+
+    /** Saves a screenshot of each card for a look by eye (pulled with adb, see docs/android.md). */
+    @Test
+    fun savesScreenshots() {
+        compose.setContent { RoundDashboard(shown(), null, 1f, {}) }
+        compose.waitForIdle()
+        save("dashboard-peaks", compose.onRoot().captureToImage().asAndroidBitmap())
+        compose.onNodeWithText("Trails").performClick()
+        compose.waitForIdle()
+        save("dashboard-trails", compose.onRoot().captureToImage().asAndroidBitmap())
+        compose.onAllNodesWithTextCompat("Numbers")[0].performClick()
+        compose.waitForIdle()
+        save("dashboard-numbers", compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    private fun save(
+        name: String,
+        bmp: Bitmap,
+    ) {
+        val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCompat(text: String) =
+        onAllNodes(
+            androidx.compose.ui.test
+                .hasText(text) and hasClickAction(),
+        )
+}

@@ -53,7 +53,7 @@ private fun JsonElement?.sideOf(): Side? =
     }
 
 @Suppress("ReturnCount")
-private fun parseThrow(v: JsonElement): RoundThrow? {
+internal fun parseThrow(v: JsonElement): RoundThrow? {
     val o = v as? JsonObject ?: return null
     return RoundThrow(
         tSec = o["tSec"].asFinite() ?: return null,
@@ -92,7 +92,7 @@ private fun parseSide(v: JsonElement?): SideSummary? {
 
 /** Every field of a [StatsSummary]: the dashboard reads them all. */
 @Suppress("ReturnCount")
-private fun parseSummary(v: JsonElement?): StatsSummary? {
+internal fun parseSummary(v: JsonElement?): StatsSummary? {
     val o = v as? JsonObject ?: return null
     val (okA, accuracy) = o["accuracy"].maybe()
     val (okM, meanScore) = o["meanScore"].maybe()
