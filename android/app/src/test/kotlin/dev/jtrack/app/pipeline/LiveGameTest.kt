@@ -5,6 +5,7 @@ import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.Place
+import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.SavedBox
 import dev.jtrack.core.game.TrailStyle
@@ -335,6 +336,54 @@ class LiveGameTest {
         assertEquals(TrailStyle.OFF, game.settings().trailStyle)
         game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.OFF))
         assertFalse(game.options().trails)
+    }
+
+    @Test
+    fun aSiteswapSetsTheBallsAndAChangedCountDropsIt() {
+        game.setPattern("441")
+        assertEquals(3, game.options().ballCount)
+        game.setPattern(" 5 ")
+        assertEquals(5, game.options().ballCount)
+        assertEquals("5", game.settings().pattern)
+        assertEquals("Balls set to 5", game.snapshot().message)
+        game.changeOptions { it.copy(ballCount = 4) } // 5 is not a 4-ball pattern
+        assertEquals("", game.options().pattern)
+        game.setPattern("my box")
+        game.changeOptions { it.copy(ballCount = 3) } // a name stays
+        assertEquals("my box", game.options().pattern)
+    }
+
+    @Test
+    fun aSiteswapOutsideThreeToFiveBallsLeavesTheCountAlone() {
+        game.setPattern("97531") // 5 balls, fine
+        assertEquals(5, game.options().ballCount)
+        game.setPattern("7")
+        assertEquals(5, game.options().ballCount)
+        assertEquals("7", game.options().pattern)
+        assertEquals("Balls goes from 3 to 5, so not set for 7 (7)", game.snapshot().message)
+    }
+
+    @Test
+    fun theModeAndPatternAreSavedAndOnlyChangeBetweenRounds() {
+        game.setRoundMode(RoundMode.SNIPER)
+        assertEquals(RoundMode.SNIPER, game.settings().roundMode)
+        game.applySettings(defaultSettings.copy(roundMode = RoundMode.BEAT, pattern = "a"))
+        assertEquals(RoundMode.BASIC, game.options().roundMode) // no metronome yet
+        game.setRoundMode(RoundMode.SNIPER)
+        game.applySettings(defaultSettings.copy(roundMode = RoundMode.SNIPER, pattern = "a"))
+        assertEquals("a", game.settings().pattern)
+        startRunning()
+        game.setRoundMode(RoundMode.BASIC)
+        game.setPattern("b")
+        assertEquals(RoundMode.SNIPER, game.options().roundMode)
+        assertEquals("a", game.options().pattern)
+    }
+
+    @Test
+    fun sniperWithoutATimeSaysSo() {
+        game.applySettings(defaultSettings.copy(drillSec = 0))
+        game.setRoundMode(RoundMode.SNIPER)
+        assertEquals("Sniper needs a timed round: pick a Round length", game.snapshot().message)
     }
 
     private companion object {

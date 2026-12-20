@@ -222,3 +222,20 @@ On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s)
 10. **Inner screen, Huge text.** [ ] Nothing is cut off; every button is easy to hit.
 
 **Result:** (write here)
+
+---
+
+## N8 slice 1: modes and pattern (built, not yet tested)
+
+On the Fold, in the settings menu (the menu button on the rail).
+
+1. **Mode row.** [ ] **Mode** shows **Basic** and **Sniper**; Basic is picked at first. Both are grayed out during a round.
+2. **Sniper needs a time.** Set **Round length** to untimed, then tap **Sniper**. [ ] The picture says "Sniper needs a timed round: pick a Round length".
+3. **Sniper round.** Pick Sniper and 60 s, set targets, and play a round. [ ] When the clock reaches 20 s the two circles shrink slowly to half their radius at 0:00. [ ] A throw that lands in the old circle but outside the shrunk one is a miss. [ ] The summary shows the circles at full size again.
+4. **Basic round.** Pick Basic. [ ] The circles never shrink.
+5. **Saved.** Close the app and open it again. [ ] Mode and pattern are as you left them.
+6. **Pattern.** Type **531** in **Pattern** and press Done. [ ] Balls goes to 3 ("Balls set to 3" on the picture). Type **5**. [ ] Balls goes to 5. Type **7**. [ ] Balls stays and the picture says it goes from 3 to 5. Type **cascade**. [ ] Balls stays.
+7. **Balls clears a siteswap.** With the pattern **531**, change Balls to 4. [ ] The pattern clears. With the pattern **my box**, change Balls. [ ] The name stays.
+8. **History.** Play a round with a pattern. Open **Round history**. [ ] The round's card shows the pattern and balls.
+
+**Result:** (write here)

@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -41,10 +43,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +63,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -83,6 +88,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -105,8 +111,10 @@ import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.FLASH_SEC
+import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MISS_MARKER_SEC
 import dev.jtrack.core.game.POPUP_SEC
+import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.StatsSummary
 import dev.jtrack.core.game.drillLabel
@@ -875,6 +883,8 @@ private fun SettingsSheet(
                 { BALL_COUNTS.getOrNull(i - 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
                 { BALL_COUNTS.getOrNull(i + 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
             )
+            ModeRow(o.roundMode, idle) { game.setRoundMode(it) }
+            PatternRow(o.pattern, idle) { game.setPattern(it) }
             val sizes = TextSize.entries
             val t = sizes.indexOf(o.prefs.textSize)
             Stepper(
@@ -957,6 +967,47 @@ private fun Stepper(
             Icon(Icons.Default.Add, contentDescription = "$label: more")
         }
     }
+}
+
+/** Basic or Sniper (Beat comes with the metronome). */
+@Composable
+private fun ModeRow(
+    mode: RoundMode,
+    enabled: Boolean,
+    pick: (RoundMode) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
+        Text("Mode", Modifier.weight(1f), fontSize = 18.sp)
+        for (m in listOf(RoundMode.BASIC, RoundMode.SNIPER)) {
+            FilterChip(
+                selected = mode == m,
+                onClick = { pick(m) },
+                enabled = enabled,
+                label = { Text(m.code.replaceFirstChar { it.uppercase() }, fontSize = 16.sp) },
+                modifier = Modifier.padding(start = GAP).heightIn(min = TOUCH_MIN),
+            )
+        }
+    }
+}
+
+/** The pattern saved with the rounds. A siteswap sets Balls once the field is left or Done is pressed. */
+@Composable
+private fun PatternRow(
+    pattern: String,
+    enabled: Boolean,
+    commit: (String) -> Unit,
+) {
+    var text by remember(pattern) { mutableStateOf(pattern) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it.take(MAX_PATTERN_LENGTH) },
+        enabled = enabled,
+        label = { Text("Pattern (such as 531 or a name)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { commit(text) }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && text != pattern) commit(text) },
+    )
 }
 
 @Composable

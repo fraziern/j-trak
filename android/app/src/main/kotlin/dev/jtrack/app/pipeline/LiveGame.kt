@@ -5,6 +5,7 @@ import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
+import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.DEFAULT_BALL_COUNT
 import dev.jtrack.core.game.DEFAULT_DRILL_SEC
@@ -20,9 +21,11 @@ import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundFlow
+import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.RoundScorer
 import dev.jtrack.core.game.RoundTick
+import dev.jtrack.core.game.SNIPER_SHRINK_SEC
 import dev.jtrack.core.game.SavedBox
 import dev.jtrack.core.game.ScoringSetup
 import dev.jtrack.core.game.Settings
@@ -36,6 +39,10 @@ import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.autoBox
 import dev.jtrack.core.game.ballTrail
 import dev.jtrack.core.game.defaultSettings
+import dev.jtrack.core.game.isBallCount
+import dev.jtrack.core.game.parsePattern
+import dev.jtrack.core.game.scalePair
+import dev.jtrack.core.game.siteswapBalls
 import dev.jtrack.core.game.suggestSetup
 import dev.jtrack.core.track.Peak
 import dev.jtrack.core.track.TrackLogMeta
@@ -97,6 +104,10 @@ data class GameOptions(
     val autoCorrect: Boolean = true,
     /** A short tail in its own color behind each ball in flight. */
     val trails: Boolean = true,
+    /** Basic, or sniper (the targets shrink late in a timed round). Beat follows in N8's second slice. */
+    val roundMode: RoundMode = RoundMode.BASIC,
+    /** The pattern saved with each round, such as "531"; empty for none. */
+    val pattern: String = "",
     val prefs: AppPrefs = AppPrefs(),
 )
 
@@ -309,7 +320,13 @@ class LiveGame(
         peak: Peak,
         targets: TargetPair,
     ): HitResult? {
-        val setup = ScoringSetup(targets, tracks = tracking.tracker.tracks, gravityPxPerS2 = tracking.tracker.gravityPxPerS2)
+        val setup =
+            ScoringSetup(
+                targets,
+                radiusScale = flow.targetScale,
+                tracks = tracking.tracker.tracks,
+                gravityPxPerS2 = tracking.tracker.gravityPxPerS2,
+            )
         return scorer.score(peak, setup)?.result
     }
 
@@ -542,7 +559,12 @@ class LiveGame(
                 }
             }
             RoundPhase.RUNNING -> {
-                val t = flow.tick(now, TickContext(paused = false, sniper = false, footageSec = scorer.elapsedSec)) ?: return
+                val t =
+                    flow.tick(
+                        now,
+                        TickContext(paused = false, sniper = options.roundMode == RoundMode.SNIPER, footageSec = scorer.elapsedSec),
+                    )
+                        ?: return
                 when (t) {
                     is RoundTick.Untimed -> clockSec = t.elapsedSec.toInt()
                     is RoundTick.Timed -> {
@@ -573,7 +595,13 @@ class LiveGame(
         flow.begin(now, drillSec.toDouble())
         onRoundBegan?.invoke()
         clockSec = if (drillSec > 0) drillSec else 0
-        say("Scoring")
+        say(
+            when {
+                options.roundMode != RoundMode.SNIPER -> "Scoring"
+                drillSec == 0 -> "Scoring (targets only shrink in a timed round)"
+                else -> "Scoring: targets shrink in the last ${SNIPER_SHRINK_SEC.toInt()} s"
+            },
+        )
     }
 
     /** The clock has stopped: a last tone now, and the summary once the last throws have been scored. */
@@ -585,6 +613,7 @@ class LiveGame(
 
     private fun closeRound() {
         flow.close()
+        flow.updateTargetScale(nowMs(), false) // the targets are full size again for the summary
         scorer.stopAutoCorrect()
         overSummary = scorer.summary
         onRoundLog?.invoke(tracking.savedLogJson(logMeta()))
@@ -610,6 +639,7 @@ class LiveGame(
             plannedSec = flow.plannedSec,
             footageSec = flow.footageSec,
             ballsSeen = scorer.ballsSeen(options.ballCount),
+            patternText = options.pattern,
         )
     }
 
@@ -639,6 +669,8 @@ class LiveGame(
                 ballCount = options.ballCount,
                 autoCorrect = options.autoCorrect,
                 trailStyle = savedTrailStyle(),
+                roundMode = options.roundMode,
+                pattern = options.pattern,
             )
         }
 
@@ -658,13 +690,59 @@ class LiveGame(
 
     fun options(): GameOptions = synchronized(lock) { options }
 
+    /** Picks the round mode (between rounds). Sniper needs a timed round, so it says so when none is set. */
+    fun setRoundMode(mode: RoundMode) {
+        synchronized(lock) {
+            if (flow.phase != RoundPhase.IDLE || mode == options.roundMode) return
+            applyOptions(options.copy(roundMode = mode))
+            if (mode == RoundMode.SNIPER && drillSec == 0) say("Sniper needs a timed round: pick a Round length")
+            onSetupChanged?.invoke()
+        }
+    }
+
+    /**
+     * Sets the pattern saved with the next rounds, once the player has finished typing it. A siteswap says how many
+     * balls it takes, and sets Balls when that is 3 to 5.
+     */
+    fun setPattern(text: String) {
+        synchronized(lock) {
+            if (flow.phase != RoundPhase.IDLE) return
+            val pattern = parsePattern(text)
+            var o = options.copy(pattern = pattern)
+            val balls = siteswapBalls(pattern)
+            if (balls != null && balls != o.ballCount) {
+                if (isBallCount(balls)) {
+                    o = o.copy(ballCount = balls)
+                    say("Balls set to $balls")
+                } else {
+                    say("Balls goes from ${BALL_COUNTS.first()} to ${BALL_COUNTS.last()}, so not set for $pattern ($balls)")
+                }
+            }
+            applyOptions(o)
+            onSetupChanged?.invoke()
+        }
+    }
+
     /** Changes the settings the sheet offers (and saves them). */
     fun changeOptions(change: (GameOptions) -> GameOptions) {
         synchronized(lock) {
             // From the options now, not the ones on screen, which may be older.
             val wanted = change(options)
             // The ball count is not changed during a round (the tracker would change its rules mid-count).
-            val o = if (flow.phase == RoundPhase.IDLE) wanted else wanted.copy(ballCount = options.ballCount)
+            val idle = flow.phase == RoundPhase.IDLE
+            var o =
+                if (idle) {
+                    wanted
+                } else {
+                    wanted.copy(
+                        ballCount = options.ballCount,
+                        roundMode = options.roundMode,
+                        pattern = options.pattern,
+                    )
+                }
+            // A siteswap for another number of balls no longer applies; a pattern's name stays.
+            val patternBalls = siteswapBalls(o.pattern)
+            if (patternBalls != null && patternBalls != o.ballCount) o = o.copy(pattern = "")
             applyOptions(o)
             onSetupChanged?.invoke()
         }
@@ -693,6 +771,9 @@ class LiveGame(
                     ballCount = saved.ballCount,
                     autoCorrect = saved.autoCorrect,
                     trails = saved.trailStyle != TrailStyle.OFF,
+                    // A web save may say beat, which this app has no metronome for yet.
+                    roundMode = if (saved.roundMode == RoundMode.SNIPER) RoundMode.SNIPER else RoundMode.BASIC,
+                    pattern = saved.pattern,
                     prefs = prefs,
                 ),
             )
@@ -741,7 +822,7 @@ class LiveGame(
                 tSec = frameSec,
                 tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
                 trails = if (options.trails) tracking.tracker.tracks.mapNotNull { ballTrail(it, frameHeightPx) } else emptyList(),
-                targets = targetEditor.circles,
+                targets = targetEditor.circles?.let { scalePair(it, flow.targetScale) },
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
                 marks = marks.active(frameSec, DEFAULT_FADE_SEC),
