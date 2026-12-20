@@ -448,14 +448,6 @@ class LiveGame(
         }
     }
 
-    /** Puts the target back at its default place in the box. */
-    fun resetTargets() {
-        synchronized(lock) {
-            targetEditor.reset()
-            onSetupChanged?.invoke()
-        }
-    }
-
     fun clearBox() {
         synchronized(lock) {
             boxEditor.clear()

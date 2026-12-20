@@ -957,14 +957,6 @@ private fun SettingsSheet(
                 modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
             ) { Text("Round history") }
             OutlinedButton(
-                onClick = {
-                    close()
-                    game.resetTargets()
-                },
-                enabled = idle,
-                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-            ) { Text("Reset targets") }
-            OutlinedButton(
                 onClick = { confirmReset = true },
                 enabled = idle,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
