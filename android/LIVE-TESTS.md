@@ -272,3 +272,15 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 10. **Bluetooth (measure).** Connect Bluetooth audio, run a round at 120 BPM and watch the trail pulse against the sound. [ ] Write down whether the light comes **before**, with or **after** the tick, and by about how many tenths of a second. (The pulse uses the system's own timing; if Bluetooth delay is not in it, this is the limit to write down in SPEC.)
 
 **Result:** (write here)
+
+## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
+
+Menu button, scroll to **Advanced**.
+
+1. **Slider.** [ ] **Advanced** has **Tracker details** and **Beep delay**, reading "Off". Drag the slider: [ ] it moves in 10 ms steps up to 250 ms and the value follows.
+2. **Steady tones.** Set about 150 ms and juggle between rounds, then in a round. [ ] The hit tones come a little after the top of each throw, at about the same time each throw, without the odd extra-late one. The hit flash still comes at once.
+3. **Buzz and miss.** With **Buzz on hit and miss** and **Sound on a miss** on: [ ] the buzz and the miss sound come with the delayed tone, not before.
+4. **Off.** Set it back to Off. [ ] Tones come as soon as each peak is found, as before.
+5. **Saved.** Set 120 ms, close the app completely and reopen. [ ] It still reads 120 ms.
+
+**Result:** (write here)

@@ -20,6 +20,7 @@ private val HAPTICS_KEY = booleanPreferencesKey("haptics")
 private val COUNTDOWN_KEY = intPreferencesKey("countdownSec")
 private val SPOKEN_KEY = booleanPreferencesKey("spoken")
 private val DOUBLE_TAP_KEY = booleanPreferencesKey("doubleTapStart")
+private val BEEP_DELAY_KEY = intPreferencesKey("beepDelayMs")
 
 /**
  * The saved setup, kept in a DataStore as the web app's settings JSON text (core `parseSettings` and
@@ -44,6 +45,7 @@ class SettingsStore(
             countdownSec = p[COUNTDOWN_KEY]?.takeIf { it in COUNTDOWN_CHOICES_S } ?: DEFAULT_COUNTDOWN_S,
             spoken = p[SPOKEN_KEY] ?: true,
             doubleTapStart = p[DOUBLE_TAP_KEY] ?: false,
+            beepDelayMs = p[BEEP_DELAY_KEY]?.coerceIn(0, MAX_BEEP_DELAY_MS) ?: 0,
         )
     }
 
@@ -54,6 +56,7 @@ class SettingsStore(
             it[COUNTDOWN_KEY] = prefs.countdownSec
             it[SPOKEN_KEY] = prefs.spoken
             it[DOUBLE_TAP_KEY] = prefs.doubleTapStart
+            it[BEEP_DELAY_KEY] = prefs.beepDelayMs
         }
     }
 

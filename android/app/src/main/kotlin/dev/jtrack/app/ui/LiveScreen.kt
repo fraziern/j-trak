@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,7 +104,9 @@ import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.pipeline.LiveView
 import dev.jtrack.app.pipeline.RoundView
 import dev.jtrack.app.pipeline.ShownRound
+import dev.jtrack.app.settings.BEEP_DELAY_STEP_MS
 import dev.jtrack.app.settings.COUNTDOWN_CHOICES_S
+import dev.jtrack.app.settings.MAX_BEEP_DELAY_MS
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.app.ui.history.HistoryScreen
@@ -124,6 +128,7 @@ import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.track.TrackStatus
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     g: GameView,
@@ -948,7 +953,9 @@ private fun SettingsSheet(
             SwitchRow("Trails behind the balls", o.trails) { game.changeOptions { c -> c.copy(trails = it) } }
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
+            Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = GAP))
             SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
+            BeepDelayRow(o.prefs.beepDelayMs) { ms -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(beepDelayMs = ms)) } }
             OutlinedButton(
                 onClick = {
                     close()
@@ -1045,6 +1052,39 @@ private fun PatternRow(
         keyboardActions = KeyboardActions(onDone = { commit(text) }),
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && text != pattern) commit(text) },
     )
+}
+
+/**
+ * Advanced: how long after the apex the hit and miss sounds and buzzes come. A peak found late (from the detector's
+ * boxes, about 0.13 s) comes at about the same time as one found at once. Saved when the thumb is let go.
+ */
+@Composable
+private fun BeepDelayRow(
+    delayMs: Int,
+    commit: (Int) -> Unit,
+) {
+    var value by remember(delayMs) { mutableFloatStateOf(delayMs.toFloat()) }
+    val shown = value.roundToInt()
+    Column(Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Beep delay", Modifier.weight(1f), fontSize = 18.sp)
+            Text(if (shown == 0) "Off" else "$shown ms", fontSize = 18.sp)
+        }
+        Slider(
+            value = value,
+            onValueChange = { value = it },
+            onValueChangeFinished = { commit(value.roundToInt()) },
+            valueRange = 0f..MAX_BEEP_DELAY_MS.toFloat(),
+            steps = MAX_BEEP_DELAY_MS / BEEP_DELAY_STEP_MS - 1,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Beep delay" },
+        )
+        Text(
+            "Sounds and buzzes come this long after the top of a throw, so they keep a steady time. " +
+                "About 150 ms covers most late peaks.",
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

@@ -21,7 +21,16 @@ data class AppPrefs(
     val spoken: Boolean = true,
     /** A deliberate double tap on the picture starts a round (a single tap never does). */
     val doubleTapStart: Boolean = false,
+    /**
+     * Advanced: the hit and miss sounds and buzzes come this long after the ball's apex, so they keep a steady time
+     * whether the peak was found at once or late; 0 plays each as soon as its peak is found.
+     */
+    val beepDelayMs: Int = 0,
 )
+
+/** The beep delay slider's range and step, in milliseconds. */
+const val MAX_BEEP_DELAY_MS = 250
+const val BEEP_DELAY_STEP_MS = 10
 
 /** The countdown lengths on offer, in seconds. */
 val COUNTDOWN_CHOICES_S: List<Int> = listOf(3, 5, 10)

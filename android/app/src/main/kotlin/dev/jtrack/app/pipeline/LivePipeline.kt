@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import dev.jtrack.app.audio.BeatMetronome
@@ -105,6 +107,9 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
+
+    /** Plays the delayed hit and miss sounds (the beep delay). */
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val speech = Speech(appContext)
     val game =
         LiveGame().also {
@@ -112,6 +117,7 @@ class LivePipeline(
             it.metronome = BeatMetronome()
             it.speech = speech
             it.haptics = Haptics(appContext)
+            it.schedule = { ms, action -> mainHandler.postDelayed(action, ms) }
             it.onRoundLog = ::saveRoundLog
             it.onRoundBegan = ::takeStill
             it.onRoundFinished = ::saveRound
