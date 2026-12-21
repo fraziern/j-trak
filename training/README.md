@@ -215,6 +215,35 @@ Peaks (3 headless `live:round --eval peaks` runs per clip, matched / extra; the 
 
 Losses: purple is called red more often (`M1_552_06`: 41 → 36 of 48 named right), green on J1 51 → 47 of 51, and a green bag in the third room is boxed as a green ball in 84 → 95% of frames (train on that video to fix it). `N1_plain_3b_02` shares its room and the player's clothes with a training clip, so it does not show how the model does in a new place. Label check: clean on every clip but `M1_552_06`, which has 1 `unknown` box at 36.71 s (not new).
 
+### Default `ball-416` retrained with phone recordings (2026-12-21)
+
+The shipped `ball-416` is now `phone1` (`runs/ball-color-phone1`): the `n1` recipe plus the labeled frames of two rounds the Android app recorded in room 1 (low light, 1280x720 detector frames): `20261220_android-room1-lowlight_phonecam_3b_01.mp4` (84 frames, solid blue shirt) and `20261220_android-room1-lowlight-checkedshirt_phonecam_3b_02.mp4` (67 frames, white-and-blue checked shirt, with the red highlight on the player's head left unboxed). 1145 training frames, A2 as val; the previous model is `fixtures-private/models/backup/pre-phone1-ball-416.onnx`. Same 7 classes. `ball-320` was not retrained. `evaluate.py`, `n1` → `phone1`:
+
+| Clip                                             | Recall      | Precision   |
+| ------------------------------------------------ | ----------- | ----------- |
+| Second camera, checked shirt (test only, 70 fr.) | 67.3 → 90.3 | 99.2 → 96.7 |
+| Phone round, solid shirt (trained on)            | 98.0 → 98.8 | 99.2 → 99.6 |
+| Phone round, checked shirt (trained on)          | 91.4 → 98.4 | 91.9 → 100  |
+| `N1_plain_3b_02`                                 | 96.3 → 95.6 | 98.5 → 95.6 |
+| G1 `_01`, G2                                     | unchanged   | unchanged   |
+| G1 `_02`                                         | 95.8 → 97.2 | 92.0 → 87.5 |
+| G3                                               | 100 → 100   | 97.9 → 96.9 |
+| K1                                               | 98.7 → 99.3 | 100 → 97.4  |
+| L2                                               | 100 → 100   | 99.3 → 99.3 |
+| J1 `_01`                                         | 97.4 → 98.7 | 99.3 → 99.3 |
+| `M1_05`                                          | 96.4 → 95.8 | 98.4 → 77.0 |
+| `M1_552_02`                                      | 90.9 → 87.1 | 97.7 → 96.4 |
+| `M1_552_06`                                      | 86.7 → 86.2 | 94.0 → 94.5 |
+| A2 (val)                                         | 90.7 → 89.8 | 99.0 → 98.0 |
+
+Purple named right: second camera 40 → 62 of 68, solid phone round 65 → 83 of 84. False boxes on the empty dim clip H1: 40 → 29.
+
+On the phone (a recorded 1-minute round in the checked shirt, room 1, compared with the same shirt on `n1` the day before), detector frames with no box of a color: blue 15.9 → 6.8%, purple 19.4 → 6.0%, red 2.7 → 5.1%; frames with 2+ red boxes (the head highlight) 327 → 4; peaks scored as misses 8 → 1, no gaps in the peak sequence.
+
+Peaks (headless `live:round --eval peaks`, 3-6 runs per clip on the same day, matched / extra): L2 50 / 0 → 49.7 / 0.3, K1 49.3 / 0 → 49.4 / 0, J1 49.0 / 3.7 → 47.5 / 0.3 (2 of 6 runs lost one ball for 3-5 s; `n1` loses it for a shorter stretch), G3 51 / 4.7 → 51 / 6.7, A1 45 / 1 → 45.5 / 0.25.
+
+Losses: 52 of the 55 false boxes on `M1_05` are a static yellow object at the bottom-left edge called green (0.32-0.43), and G3 has 2 more extra peaks per run (at 12.06 and 14.82 s); labeling frames from those rooms' training clips should fix both. Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new) and the second-camera clip (2 frames with 4 boxes, at 11.83 and 15.83 s).
+
 ## Licenses
 
 Ultralytics code and the YOLO11/YOLO26 weights are AGPL-3.0 (per Ultralytics' license for its released weights), which matches this project. The weights are trained on COCO: its annotations are CC BY 4.0, and its images are Flickr photos under their own terms. We don't redistribute any COCO images. torch is BSD-3, onnx and opencv-python are Apache-2.0, and onnxruntime is MIT.
