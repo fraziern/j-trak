@@ -338,6 +338,12 @@ class LiveGame(
     /** Seconds since the first frame, from the camera's sensor timestamp. */
     private fun timeOf(sensorTimestampNs: Long): Double = (sensorTimestampNs - firstTsNs) / NS_PER_SEC
 
+    /** The sensor timestamp of the track log's time 0 (its first frame), or null before one. */
+    fun logStartSensorNs(): Long? = synchronized(lock) { firstTsNs.takeIf { it != Long.MIN_VALUE } }
+
+    /** The video the current round is recorded to (the log's `clip`), or null when it is not recorded. */
+    @Volatile var roundClip: String? = null
+
     /** A new frame (camera thread): moves the tracks to it and judges the peaks found. */
     fun onFrame(
         sensorTimestampNs: Long,
@@ -741,7 +747,7 @@ class LiveGame(
         metronome?.stop()
     }
 
-    private fun logMeta() = trackLogMeta("live round", frameWidthPx.toInt(), frameHeightPx.toInt())
+    private fun logMeta() = trackLogMeta(roundClip ?: "live round", frameWidthPx.toInt(), frameHeightPx.toInt())
 
     /** Early in a round, once: moves the targets to fit the throws (SPEC 5.9). */
     private fun autoCorrectTargets(tSec: Double) {

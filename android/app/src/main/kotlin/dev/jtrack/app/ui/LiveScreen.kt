@@ -96,6 +96,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jtrack.app.capture.shutterStep
+import dev.jtrack.app.capture.shutterText
 import dev.jtrack.app.pipeline.EditMode
 import dev.jtrack.app.pipeline.GameView
 import dev.jtrack.app.pipeline.HudState
@@ -845,6 +847,7 @@ private fun Hud(
         )
         Text("ms ${hud.detectMs}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("boxes ${hud.boxes}  thermal ${hud.thermal}", color = Color.White, fontFamily = style, fontSize = 11.sp)
+        Text("exposure ${hud.exposure}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         hud.warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
         game?.let { g ->
             Text(
@@ -956,6 +959,31 @@ private fun SettingsSheet(
             Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = GAP))
             SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
             BeepDelayRow(o.prefs.beepDelayMs) { ms -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(beepDelayMs = ms)) } }
+            Stepper(
+                "Shutter",
+                shutterText(o.prefs.shutter),
+                idle,
+                { shutterStep(o.prefs.shutter, -1)?.let { s -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(shutter = s)) } } },
+                { shutterStep(o.prefs.shutter, 1)?.let { s -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(shutter = s)) } } },
+            )
+            Text(
+                "A faster shutter blurs the balls less; the picture gets grainier, not darker (up to the camera's limit). " +
+                    "Its brightness is set from the light when you pick it.",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // For development: the camera restarts so its session has the recorder (or not).
+            SwitchRow("Record the camera in rounds", o.prefs.recordCamera, enabled = idle) {
+                game.changeOptions { c -> c.copy(prefs = c.prefs.copy(recordCamera = it)) }
+                pipeline.restartCamera()
+            }
+            if (o.prefs.recordCamera) {
+                Text(
+                    "Each round's video is saved on this phone next to its log (rounds folder), about 120 MB a minute.",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             OutlinedButton(
                 onClick = {
                     close()
@@ -1091,14 +1119,18 @@ private fun BeepDelayRow(
 private fun SwitchRow(
     label: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     // The whole row toggles (a bigger target, and one TalkBack item that reads the label and the state).
     Row(
-        Modifier.fillMaxWidth().heightIn(min = ROW_MIN).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = ROW_MIN)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f), fontSize = 18.sp)
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

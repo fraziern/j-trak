@@ -26,6 +26,16 @@ data class AppPrefs(
      * whether the peak was found at once or late; 0 plays each as soon as its peak is found.
      */
     val beepDelayMs: Int = 0,
+    /**
+     * Advanced, for development: each round's camera frames are saved as a video next to its track log (on the phone
+     * only), to label and to replay. Large files: about 120 MB a minute.
+     */
+    val recordCamera: Boolean = false,
+    /**
+     * Advanced: a fixed exposure time, as the denominator (100 is 1/100 s), or 0 for auto exposure. A fixed shutter
+     * blurs fast balls less; its ISO keeps the brightness auto exposure had as it was set.
+     */
+    val shutter: Int = 0,
 )
 
 /** The beep delay slider's range and step, in milliseconds. */
