@@ -76,13 +76,14 @@ const val TOUCH_MAX_RADIUS_FRAC = 0.8
 
 /**
  * How long to hold a peak's sound so it plays [delayMs] after the apex at [apexSec]: what is left of the delay once
- * the peak was found at [detectedSec] (media seconds); 0 when it was found later than that, or the delay is off.
+ * the peak was found at [detectedSec] (media seconds); 0 when it was found later than that, or the delay is off. A
+ * peak found before its apex (a predicted one) waits for the apex too, but only when the delay is on.
  */
 fun beepWaitMs(
     delayMs: Int,
     apexSec: Double,
     detectedSec: Double,
-): Long = max(0L, delayMs - ((detectedSec - apexSec) * 1000).roundToLong())
+): Long = if (delayMs <= 0) 0L else max(0L, delayMs - ((detectedSec - apexSec) * 1000).roundToLong())
 
 /** The Beat mode metronome (made by the app; a fake in tests). */
 interface GameMetronome {
@@ -343,6 +344,9 @@ class LiveGame(
 
     /** The video the current round is recorded to (the log's `clip`), or null when it is not recorded. */
     @Volatile var roundClip: String? = null
+
+    /** A round that had begun was dropped without closing (no log, no summary). */
+    var onRoundCanceled: (() -> Unit)? = null
 
     /** A new frame (camera thread): moves the tracks to it and judges the peaks found. */
     fun onFrame(
@@ -607,6 +611,11 @@ class LiveGame(
     }
 
     private fun cancelRound() {
+        if (flow.phase == RoundPhase.RUNNING || flow.phase == RoundPhase.ENDING) {
+            // Ended without its log (e.g. target editing opened mid-round): the recording must end too.
+            roundClip = null
+            onRoundCanceled?.invoke()
+        }
         stopMetronome()
         popupQueue.clear()
         flow.cancel()

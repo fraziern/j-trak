@@ -9,6 +9,25 @@ import android.view.Surface
 import java.io.File
 
 /**
+ * The track log's time of a video's first frame (log time = video time + this): its camera timestamp, already put on
+ * the camera's clock, less the log's start; null when either is unknown.
+ */
+fun firstFrameLogSec(
+    firstFrameSensorNs: Long?,
+    logStartSensorNs: Long?,
+): Double? = if (firstFrameSensorNs == null || logStartSensorNs == null) null else (firstFrameSensorNs - logStartSensorNs) / NS_PER_SEC
+
+/** The frame rate of [frames] frames written from [firstNs] to [lastNs]; null with fewer than 2 or no time between. */
+fun framesPerSec(
+    frames: Long,
+    firstNs: Long?,
+    lastNs: Long?,
+): Double? =
+    if (frames < 2 || firstNs == null || lastNs == null || lastNs <= firstNs) null else (frames - 1) * NS_PER_SEC / (lastNs - firstNs)
+
+private const val NS_PER_SEC = 1e9
+
+/**
  * Dev tool: records the camera's own frames (the ones the detector sees, before any processing) to an MP4 on the
  * phone, so phone footage can be labeled, replayed through the app (clip runs) and used to train the detector. The
  * camera writes into [surface] directly (hardware H.264, no copies on the CPU), only while the capture request
@@ -25,13 +44,28 @@ class FrameRecorder(
     /** The camera's extra output. */
     val surface: Surface = MediaCodec.createPersistentInputSurface()
 
-    private var codec: MediaCodec = prepared()
+    private var codec: MediaCodec =
+        try {
+            prepared()
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            surface.release()
+            throw e
+        }
     private var muxer: MediaMuxer? = null
     private var drain: Thread? = null
 
     /** The camera's timestamp of the first frame written (monotonic clock, see above), or null before one. */
     @Volatile var firstFrameSensorNs: Long? = null
         private set
+
+    @Volatile private var lastFrameSensorNs: Long? = null
+
+    @Volatile private var framesWritten = 0L
+
+    /** The last file's measured frame rate (the camera may have fallen back to 30 fps), or null without 2 frames. */
+    fun measuredFps(): Double? = framesPerSec(framesWritten, firstFrameSensorNs, lastFrameSensorNs)
 
     @Volatile var recording = false
         private set
@@ -60,10 +94,19 @@ class FrameRecorder(
     ) {
         check(!recording) { "already recording" }
         val m = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        m.setOrientationHint(rotationDeg)
+        try {
+            m.setOrientationHint(rotationDeg)
+            codec.start()
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            runCatching { m.release() }
+            throw e
+        }
         muxer = m
         firstFrameSensorNs = null
-        codec.start()
+        lastFrameSensorNs = null
+        framesWritten = 0
         recording = true
         drain = Thread({ drainLoop(codec, m) }, "recorder").also(Thread::start)
     }
@@ -73,7 +116,15 @@ class FrameRecorder(
         if (!recording) return
         recording = false
         runCatching { codec.signalEndOfInputStream() }
-        drain?.join(STOP_WAIT_MS)
+        drain?.let { d ->
+            d.join(STOP_WAIT_MS)
+            if (d.isAlive) {
+                // No end of stream: stopping the codec makes the drain loop throw and leave, so the muxer below is
+                // never stopped while it still writes.
+                runCatching { codec.stop() }
+                d.join(STOP_WAIT_MS)
+            }
+        }
         drain = null
         runCatching { muxer?.stop() }.onFailure { Log.w(TAG, "recording not finished", it) }
         runCatching { muxer?.release() }
@@ -107,8 +158,11 @@ class FrameRecorder(
                     i >= 0 -> {
                         val codecConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                         if (track >= 0 && info.size > 0 && !codecConfig) {
-                            if (firstFrameSensorNs == null) firstFrameSensorNs = info.presentationTimeUs * NS_PER_US
+                            val ns = info.presentationTimeUs * NS_PER_US
+                            if (firstFrameSensorNs == null) firstFrameSensorNs = ns
                             m.writeSampleData(track, checkNotNull(c.getOutputBuffer(i)), info)
+                            lastFrameSensorNs = ns
+                            framesWritten++
                         }
                         c.releaseOutputBuffer(i, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return

@@ -16,6 +16,7 @@ import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.Exposure
 import dev.jtrack.app.capture.FrameRecorder
 import dev.jtrack.app.capture.FrameSlot
+import dev.jtrack.app.capture.firstFrameLogSec
 import dev.jtrack.app.capture.shutterNs
 import dev.jtrack.app.capture.shutterText
 import dev.jtrack.app.data.ImportResult
@@ -131,6 +132,7 @@ class LivePipeline(
                 beginRecording()
             }
             it.onRoundFinished = ::saveRound
+            it.onRoundCanceled = { current?.let { r -> finishRecording(r, release = false) } }
         }
 
     val history = RoundRepository(RoundDatabase.get(appContext))
@@ -346,6 +348,7 @@ class LivePipeline(
                 // A failed recording must not stop the round.
                 Log.w(TAG, "recording did not start", e)
                 runCatching { recorder.stop() }
+                file.delete()
                 game.roundClip = null
             }
         }
@@ -366,7 +369,7 @@ class LivePipeline(
             if (rec != null && recorder != null) {
                 run.camera?.setRecording(false)
                 runCatching { recorder.stop() }.onFailure { Log.w(TAG, "recording not finished", it) }
-                writeVideoSidecar(rec, recorder.firstFrameSensorNs?.let { it + rec.clockOffsetNs })
+                writeVideoSidecar(rec, recorder.firstFrameSensorNs?.let { it + rec.clockOffsetNs }, recorder.measuredFps())
             }
             if (release) {
                 runCatching { recorder?.release() }
@@ -378,19 +381,15 @@ class LivePipeline(
     private fun writeVideoSidecar(
         rec: Recording,
         firstFrameSensorNs: Long?,
+        fps: Double?,
     ) {
-        val firstLogSec =
-            if (firstFrameSensorNs != null && rec.logStartSensorNs != null) {
-                (firstFrameSensorNs - rec.logStartSensorNs) / NS_PER_SEC
-            } else {
-                null
-            }
+        val firstLogSec = firstFrameLogSec(firstFrameSensorNs, rec.logStartSensorNs)
         val json =
             org.json
                 .JSONObject()
                 .put("video", rec.name)
                 .put("rotationDeg", rec.rotationDeg)
-                .put("fps", RECORD_FPS)
+                .put("fps", fps ?: org.json.JSONObject.NULL)
                 .put("firstFrameSensorNs", firstFrameSensorNs ?: org.json.JSONObject.NULL)
                 .put("logStartSensorNs", rec.logStartSensorNs ?: org.json.JSONObject.NULL)
                 .put("encoderClockOffsetNs", rec.clockOffsetNs)
@@ -474,9 +473,12 @@ class LivePipeline(
                         detector.close()
                         return
                     }
+                    // An encoder that cannot be made only costs the recording, never the camera.
                     val recorder =
                         if (game.options().prefs.recordCamera) {
-                            FrameRecorder(Camera2Source.WIDTH_PX, Camera2Source.HEIGHT_PX, RECORD_FPS)
+                            runCatching { FrameRecorder(Camera2Source.WIDTH_PX, Camera2Source.HEIGHT_PX, RECORD_FPS) }
+                                .onFailure { Log.w(TAG, "no camera recorder", it) }
+                                .getOrNull()
                         } else {
                             null
                         }
@@ -612,6 +614,7 @@ class LivePipeline(
         run.previewSlot.close()
         run.camera?.stop()
         run.camera = null
+        mainHandler.removeCallbacksAndMessages(null) // delayed hit and miss sounds of a screen that is gone
         finishRecording(run, release = true)
         run.threads.filter { it !== Thread.currentThread() }.forEach { runCatching { it.join(JOIN_MS) } }
         run.threads.clear()
@@ -832,6 +835,5 @@ class LivePipeline(
         private const val LOG_PERIOD_NS = 5_000_000_000L
         private const val FPS_WINDOW_FRAMES = 600L
         private const val RECORD_FPS = 60
-        private const val NS_PER_SEC = 1e9
     }
 }
