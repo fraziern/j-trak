@@ -251,6 +251,9 @@ class TrackLogWriter(
                 """{"k":"e","kind":"blobIgnored","reason":"${e.reason.name.lowercase()}","nowSec":${sec(e.nowSec)},""" +
                     """"tSec":${sec(e.tSec)},"id":${e.id},"xPx":${num(e.xPx, 0)},"yPx":${num(e.yPx, 0)},""" +
                     """"offPathPx":${num(e.offPathPx, 0)}}"""
+            is TrackEvent.RiseSeed ->
+                """{"k":"e","kind":"riseSeed","nowSec":${sec(e.nowSec)},"tSec":${sec(e.tSec)},"id":${e.id},""" +
+                    """"classId":${e.classId},"boxes":${e.boxes},"apexSec":${sec(e.apexSec)},"newTrack":${e.newTrack}}"""
             is TrackEvent.Birth ->
                 """{"k":"e","kind":"birth","nowSec":${sec(e.nowSec)},"xPx":${num(e.xPx, 0)},"yPx":${num(e.yPx, 0)},""" +
                     """"classId":${e.classId}}"""

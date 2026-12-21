@@ -71,7 +71,7 @@ class BoxPeakFinderTest {
         assertEquals(APEX_X, peaks[0].xPx, 2.0)
         assertEquals(APEX_Y, peaks[0].yPx, 2.0)
         assertEquals(BLUE, peaks[0].classId)
-        assertTrue(peaks[0].detectedSec - peaks[0].tSec in 0.1..0.25)
+        assertTrue(peaks[0].detectedSec - peaks[0].tSec in 0.03..0.2)
         assertEquals(peaks, added)
     }
 

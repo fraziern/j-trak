@@ -57,6 +57,12 @@ enum class PeakRejectReason(
 
     /** Seen rising, then the track ended (died or stopped being active) before its apex was reported. */
     TRACK_ENDED("trackEnded"),
+
+    /**
+     * Android only: the apex is too low to be a throw's (the `isTooLow` hook), so it was skipped and the throw is still
+     * open: a track picked up again after the catch fits a hand's motion into the throw, about 0.1 s early.
+     */
+    TOO_LOW("tooLow"),
 }
 
 /** A throw that was not reported; the fields that do not apply to the [reason] are null. */
@@ -201,6 +207,9 @@ private class TrackState {
 
     /** Diagnostics of the last [PeakDetector.bestFit] that found nothing: best residual of the windows long enough. */
     var lastBestRmsPx: Double? = null
+
+    /** Apex time of the last apex skipped as too low, so it is logged once. */
+    var lowApexSec = Double.NEGATIVE_INFINITY
 }
 
 /**
@@ -211,6 +220,11 @@ class PeakDetector(
     private val opt: PeakDetectorOptions = PeakDetectorOptions(),
     /** Called for each throw seen rising (or past its apex) that was not reported, as it happens. */
     private val onRejected: ((PeakRejection) -> Unit)? = null,
+    /**
+     * Android only (the web app has no such hook): whether an apex at this height is too low to be a throw's. Such an
+     * apex is skipped without closing the throw, so its real apex can still be reported.
+     */
+    private val isTooLow: ((Double) -> Boolean)? = null,
 ) {
     private var lastNowSec = Double.NEGATIVE_INFINITY
     private val states = mutableMapOf<Int, TrackState>()
@@ -357,6 +371,14 @@ class PeakDetector(
         // Not flying up lately: no throw to report, and nothing consumed, so the next throw can arm. Measured at the
         // apex, not at the report: how late the fit arrives is not the ball's doing.
         val flying = fit.tSec - track.lastRisingSec <= opt.maxSinceRisingSec
+        if ((state.armed || lateFit) && flying && isTooLow?.invoke(fit.yPx) == true) {
+            // Not this throw's apex: leave it open (armed, rearm and the last peak as they are).
+            if (fit.tSec - state.lowApexSec > opt.risingMarginSec * 4) {
+                state.lowApexSec = fit.tSec
+                onRejected?.invoke(PeakRejection(PeakRejectReason.TOO_LOW, track.id, tNowSec, apexSec = fit.tSec))
+            }
+            return
+        }
         if ((state.armed || lateFit) && flying) {
             state.armed = false
             state.lostArmedSec = Double.NEGATIVE_INFINITY

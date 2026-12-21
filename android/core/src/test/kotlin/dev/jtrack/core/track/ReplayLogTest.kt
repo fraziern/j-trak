@@ -25,9 +25,16 @@ import java.io.File
  * when `JTRACK_REPLAY_LOG` names a log (the logs are private, in `fixtures-private/logs/`; several are separated by
  * `|`); `JTRACK_REPLAY_OUT` names the peak list to write, or with several logs a directory that gets one file per log
  * (same name). `JTRACK_REPLAY_BOX_PEAKS=1` adds the app's [BoxPeakFinder], which the web app does not have (off by
- * default, so the peaks can be compared with the TypeScript run). See `docs/android.md`.
+ * default, so the peaks can be compared with the TypeScript run); `JTRACK_REPLAY_RISE_SEED=1` turns on the tracker's
+ * rise seed ([RiseSeedOptions], also Android only). See `docs/android.md`.
  */
 class ReplayLogTest {
+    /** The rise seeds of the log being replayed, written next to its peaks. */
+    private val seeds = mutableListOf<TrackEvent.RiseSeed>()
+
+    /** The peaks of the log being replayed that the box finder added (the rest are the trail's). */
+    private val fromBoxes = mutableListOf<Peak>()
+
     @Test
     fun `replays a recorded track log into a peak list`() {
         val logPath = System.getenv("JTRACK_REPLAY_LOG")
@@ -42,8 +49,18 @@ class ReplayLogTest {
             val out = File(outPath)
             val peaksFile = if (out.isDirectory) File(out, File(path).name) else out
             peaksFile.writeText(peaksJson(peaks))
+            fromBoxes.clear()
             // Why throws were not reported, as the app writes them into its log (`peakRejected` event records).
             File(peaksFile.path.removeSuffix(".json") + ".rejections.json").writeText(rejectionsJson(rejected))
+            if (seeds.isNotEmpty()) {
+                File(peaksFile.path.removeSuffix(".json") + ".seeds.json").writeText(
+                    seeds.joinToString(",", "[", "]") {
+                        """{"nowSec":${it.nowSec},"tSec":${it.tSec},"id":${it.id},"classId":${it.classId},""" +
+                            """"boxes":${it.boxes},"apexSec":${it.apexSec},"newTrack":${it.newTrack}}"""
+                    },
+                )
+                seeds.clear()
+            }
         }
     }
 
@@ -52,10 +69,38 @@ class ReplayLogTest {
         records: List<JsonObject>,
         rejected: MutableList<PeakRejection> = mutableListOf(),
     ): List<Peak> {
-        val mgr = TrackManager(trackerOptionsForFrame(heightPx))
-        val detector = PeakDetector(peakOptionsForFrame(heightPx)) { rejected.add(it) }
+        // "1", or "<minBoxes>:<minLeadSec>" to try other settings.
+        val seedEnv = System.getenv("JTRACK_REPLAY_RISE_SEED")
+        val seed =
+            when {
+                seedEnv == "1" -> riseSeedOptionsForFrame(heightPx)
+                seedEnv != null && ':' in seedEnv ->
+                    seedEnv.split(':').let { (boxes, lead) ->
+                        riseSeedOptionsForFrame(heightPx).copy(minBoxes = boxes.toInt(), minLeadSec = lead.toDouble())
+                    }
+                else -> null
+            }
+        val mgr =
+            TrackManager(
+                trackerOptionsForFrame(heightPx).copy(
+                    riseSeed = seed,
+                    onEvent = { e -> if (e is TrackEvent.RiseSeed) seeds.add(e) },
+                ),
+            )
         val boxPeaks =
-            if (System.getenv("JTRACK_REPLAY_BOX_PEAKS") == "1") BoxPeakFinder(boxPeakOptionsForFrame(heightPx)) else null
+            if (System.getenv("JTRACK_REPLAY_BOX_PEAKS") == "1") {
+                BoxPeakFinder(boxOptions(heightPx), onAdded = { fromBoxes.add(it) })
+            } else {
+                null
+            }
+        // As the app does, unless JTRACK_REPLAY_LOW_HOOK=0: the finder's height rule tells the trail what is too low.
+        val lowHook = boxPeaks?.takeIf { System.getenv("JTRACK_REPLAY_LOW_HOOK") != "0" }
+        val detector =
+            PeakDetector(
+                peakOptionsForFrame(heightPx),
+                onRejected = { rejected.add(it) },
+                isTooLow = lowHook?.let { f -> { y: Double -> f.trailTooLow(y) } },
+            )
         val found = mutableListOf<Peak>()
         // The live tracks (id, x, y) of the latest frame record: where a blob's live track was.
         var liveTracks: List<List<Double>> = emptyList()
@@ -102,6 +147,13 @@ class ReplayLogTest {
             if (t.id > 0 && d < 0.06 * heightPx && closest) best = Pair(t.id, d)
         }
         best?.let { mgr.applyBlob(it.first, x, y, r.num("t")) }
+    }
+
+    /** The finder's options; `JTRACK_REPLAY_BOX_OPTS=<waitSec>:<minSideSec>` tries others. */
+    private fun boxOptions(heightPx: Double): BoxPeakOptions {
+        val o = boxPeakOptionsForFrame(heightPx)
+        val v = System.getenv("JTRACK_REPLAY_BOX_OPTS")?.split(':') ?: return o
+        return o.copy(waitSec = v[0].toDouble(), minSideSec = v[1].toDouble())
     }
 
     private fun detectionsOf(r: JsonObject): List<Detection> {
@@ -181,6 +233,8 @@ class ReplayLogTest {
 
     private fun peaksJson(peaks: List<Peak>): String =
         peaks.joinToString(",", "[", "]") {
-            """{"tSec":${it.tSec},"xPx":${it.xPx},"yPx":${it.yPx},"trackId":${it.trackId},"classId":${it.classId}}"""
+            """{"tSec":${it.tSec},"detSec":${it.detectedSec},"xPx":${it.xPx},"yPx":${it.yPx},"trackId":${it.trackId},""" +
+                """"classId":${it.classId},""" +
+                """"fromBoxes":${fromBoxes.any { b -> b === it }}}"""
         }
 }

@@ -34,6 +34,9 @@ class TrackManager(
     private val tracksList = mutableListOf<InternalTrack>()
     private var nowSec = Double.NEGATIVE_INFINITY
 
+    /** Android only: each ball color's recent boxes, for the rise seed. */
+    private val seedBoxes = mutableMapOf<Int, ArrayDeque<SeedBox>>()
+
     init {
         setExpectedBalls(opts.expectedBalls)
     }
@@ -61,6 +64,7 @@ class TrackManager(
     fun reset() {
         tracksList.clear()
         parked.clear()
+        seedBoxes.clear()
         nowSec = Double.NEGATIVE_INFINITY
     }
 
@@ -210,11 +214,15 @@ class TrackManager(
         val cost = candidates.map { t -> associationCosts(t, points, lagSec) }
         val matchedTrack = mutableSetOf<Int>()
         val matchedPoint = mutableSetOf<Int>()
+        // For the rise seed: which track took each detection, and each track's restarts before this round.
+        val takenBy = mutableMapOf<Int, InternalTrack>()
+        val restartsBefore = candidates.map { it.restarts }
         for ((ti, pi) in assign(cost)) {
             val t = candidates[ti]
             val p = points[pi]
             matchedTrack.add(ti)
             matchedPoint.add(pi)
+            takenBy[pi] = t
             hit(t, p.xPx, p.yPx, p.d.classId, lagSec)
             t.sizePx += 0.3 * (boxSizePx(p.d) - t.sizePx)
             p.d.color?.let { t.color.add(it) }
@@ -225,7 +233,7 @@ class TrackManager(
             if (pi in matchedPoint) return@forEachIndexed
             for (mi in matchedPoint) if (onSameBall(p, points[mi])) duplicate.add(pi)
         }
-        secondChance(candidates, points, matchedTrack, matchedPoint, duplicate, lagSec)
+        secondChance(candidates, points, matchedTrack, matchedPoint, duplicate, lagSec, takenBy)
         candidates.forEachIndexed { ti, t -> if (ti !in matchedTrack) miss(t) }
         // With every ball accounted for, a new track needs a more convincing box.
         val cap = expectedBalls
@@ -240,8 +248,9 @@ class TrackManager(
                 if (pi in matchedPoint || pi in duplicate || p.d.score < birthScore) return@forEach
                 if (born.any { onSameBall(p, it) }) return@forEach
                 born.add(p)
-                birth(p, detTSec, lagSec)
+                takenBy[pi] = birth(p, detTSec, lagSec)
             }
+        opts.riseSeed?.let { seedRises(it, points, duplicate, takenBy, candidates, restartsBefore, detTSec, lagSec) }
         tracksList.removeAll { t ->
             if (t.life == Life.DORMANT && nowSec - t.lastHitSec > opt.dormantTimeoutSec) {
                 kill(t, DeathReason.DORMANT)
@@ -298,6 +307,7 @@ class TrackManager(
         matchedPoint: MutableSet<Int>,
         duplicate: Set<Int>,
         lagSec: Double,
+        takenBy: MutableMap<Int, InternalTrack>,
     ) {
         val lost = candidates.withIndex().filter { (ti, t) -> t.life == Life.ACTIVE && ti !in matchedTrack }
         val free = points.withIndex().filter { (pi, _) -> pi !in matchedPoint && pi !in duplicate }
@@ -307,6 +317,7 @@ class TrackManager(
             val f = free[fi]
             matchedTrack.add(l.index)
             matchedPoint.add(f.index)
+            takenBy[f.index] = l.value
             hit(l.value, f.value.xPx, f.value.yPx, f.value.d.classId, lagSec, true)
             f.value.d.color
                 ?.let { l.value.color.add(it) }
@@ -436,6 +447,7 @@ class TrackManager(
         t.recent.clear()
         t.held = false
         t.sinceRestart = 0
+        t.restarts++
         if (onEvent != null) {
             val now = t.kf.state
             onEvent.invoke(
@@ -742,7 +754,7 @@ class TrackManager(
         p: DetectionPoint,
         detTSec: Double,
         lagSec: Double,
-    ) {
+    ): InternalTrack {
         val d = p.d
         onEvent?.invoke(TrackEvent.Birth(nowSec, p.xPx, p.yPx, d.classId))
         val kf = GravityKalman(opts.filter.copy(gPxPerS2 = gPxPerS2))
@@ -752,7 +764,7 @@ class TrackManager(
         d.color?.let { learner.add(it) }
         val votes = linkedMapOf<Int, Double>()
         if (d.classId in identityClasses) votes[d.classId] = 1.0
-        tracksList.add(
+        val t =
             InternalTrack(
                 classId = d.classId,
                 classVotes = votes,
@@ -763,8 +775,122 @@ class TrackManager(
                 sizePx = boxSizePx(d),
                 lastMeas = TrailPoint(detTSec, p.xPx, p.yPx),
                 lastHit = Point(p.xPx, p.yPx),
-            ),
-        )
+            )
+        tracksList.add(t)
+        return t
+    }
+
+    /**
+     * Android only (`riseSeed`): a box of a ball color that no steady confirmed track took (none took it, a tentative
+     * one did, or a confirmed one restarted on it) may be a ball rising from a hand that the tracker lost. If the
+     * color's recent boxes fit a rising parabola, the color's track is put on it now, with those boxes as its trail,
+     * so the peak detector sees the rise. The track is the one that took the box if it is confirmed and of the color,
+     * else the color's only confirmed track that took no box this round, else a new one, confirmed at once.
+     */
+    private fun seedRises(
+        o: RiseSeedOptions,
+        points: List<DetectionPoint>,
+        duplicate: Set<Int>,
+        takenBy: Map<Int, InternalTrack>,
+        candidates: List<InternalTrack>,
+        restartsBefore: List<Int>,
+        detTSec: Double,
+        lagSec: Double,
+    ) {
+        val newest = mutableMapOf<Int, SeedBox>()
+        points.forEachIndexed { pi, p ->
+            if (p.d.classId !in identityClasses || pi in duplicate) return@forEachIndexed
+            val box = SeedBox(detTSec, p.xPx, p.yPx, boxSizePx(p.d))
+            seedBoxes.getOrPut(p.d.classId) { ArrayDeque() }.addLast(box)
+            newest[pi] = box
+        }
+        for (boxes in seedBoxes.values) {
+            while (boxes.isNotEmpty() && detTSec - boxes.first().tSec > o.windowSec) boxes.removeFirst()
+        }
+        val seeded = mutableSetOf<Int>()
+        for ((pi, box) in newest) {
+            val classId = points[pi].d.classId
+            if (classId in seeded) continue
+            val taker = takenBy[pi]
+            val ci = candidates.indexOfFirst { it === taker }
+            val restarted = ci >= 0 && candidates[ci].restarts != restartsBefore[ci]
+            if (taker != null && taker.id > 0 && taker.life == Life.ACTIVE && !restarted) continue
+            // A confirmed track of another color took it: not this color's ball to move.
+            if (taker != null && taker.id > 0 && ballClass(taker).let { it != null && it != classId }) continue
+            val history = seedBoxes[classId]?.filter { it.tSec <= detTSec } ?: continue
+            val fit = fitRise(history, box, gPxPerS2, o) ?: continue
+            if (fit.apexSec < nowSec + o.minLeadSec) continue
+            val target =
+                if (taker != null && taker.id > 0) {
+                    taker
+                } else {
+                    val same =
+                        tracksList.filter {
+                            it.id > 0 && (it.life == Life.ACTIVE || it.life == Life.DORMANT) && ballClass(it) == classId
+                        }
+                    val free = same.filter { s -> takenBy.values.none { it === s } }
+                    // Another track of the color is following a box: two balls of one color, leave them be.
+                    if (free.size != same.size || free.size > 1) continue
+                    free.firstOrNull() ?: newSeedTrack(taker, points[pi], detTSec, lagSec) ?: continue
+                }
+            // A tentative track on this ball is the seeded one's double.
+            if (taker != null && taker !== target && taker.id == 0) taker.life = Life.DEAD
+            seed(target, fit, classId, o, target.id == 0)
+            seeded.add(classId)
+        }
+        tracksList.removeAll { it.life == Life.DEAD }
+    }
+
+    /** The tentative track on [p] (made if none), confirmed at once; null when every ball is already accounted for. */
+    private fun newSeedTrack(
+        taker: InternalTrack?,
+        p: DetectionPoint,
+        detTSec: Double,
+        lagSec: Double,
+    ): InternalTrack? {
+        val cap = expectedBalls
+        if (cap != null && confirmedCount() >= cap) return null
+        return taker ?: birth(p, detTSec, lagSec)
+    }
+
+    /** Puts [t] on [fit] as of now: filter, trail (the fit's boxes, from a gap) and the state of a ball in flight. */
+    private fun seed(
+        t: InternalTrack,
+        fit: RiseFit,
+        classId: Int,
+        o: RiseSeedOptions,
+        newTrack: Boolean,
+    ) {
+        t.kf.init(fit.xPx, fit.yPx, fit.vxPxPerS, fit.vyPxPerS, o.velocitySigmaPxPerS)
+        t.kf.predict(max(0.0, nowSec - fit.tSec))
+        t.history.clear()
+        t.history.addLast(HistoryEntry(nowSec, t.kf.snapshot()))
+        t.tSec = nowSec
+        t.life = Life.ACTIVE
+        t.classId = classId
+        if (t.id == 0) {
+            vote(t, classId)
+            t.hits = max(t.hits, opt.confirmHits)
+            t.id = claimId(t)
+        }
+        t.held = false
+        t.recent.clear()
+        t.flight.clear()
+        t.restarts++
+        // Not settled: the next boxes correct the seeded filter rather than restart it on a few pixels' miss.
+        t.sinceRestart = 0
+        t.missedRounds = 0
+        t.lastRisingSec = nowSec
+        val last = fit.boxes.last()
+        t.lastHitSec = max(t.lastHitSec, fit.tSec)
+        t.lastHit = Point(last.xPx, last.yPx)
+        t.lastMeas = TrailPoint(fit.tSec, last.xPx, last.yPx)
+        // The trail from the first box on is the fit's boxes; what the track drew there was another path.
+        val firstSec = fit.boxes.first().tSec
+        while (t.trail.isNotEmpty() && t.trail.last().tSec >= firstSec - EPS) t.trail.removeAt(t.trail.lastIndex)
+        fit.boxes.forEachIndexed { i, b -> t.trail.addLast(TrailPoint(b.tSec, b.xPx, b.yPx, i == 0)) }
+        t.trailGap = false
+        onEvent?.invoke(TrackEvent.RiseSeed(nowSec, fit.tSec, t.id, classId, fit.boxes.size, fit.apexSec, newTrack))
     }
 
     private fun toView(
@@ -879,6 +1005,9 @@ private class InternalTrack(
     var held = false
     var lastRisingSec = Double.NEGATIVE_INFINITY
     var sinceRestart = 0
+
+    /** How many times the filter restarted (or was seeded): tells the rise seed whether a track restarted this round. */
+    var restarts = 0
     val flight = mutableListOf<FlightSample>()
     var lastFitSec = Double.NEGATIVE_INFINITY
 }

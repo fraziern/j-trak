@@ -14,8 +14,12 @@ data class BoxPeakOptions(
     /** Boxes on the parabola, at least, and the time from the first to the last. */
     val minBoxes: Int = 4,
     val minSpanSec: Double = 0.15,
-    /** The boxes must reach at least this far before and after the apex: a fall alone only extrapolates one. */
-    val minSideSec: Double = 0.04,
+    /**
+     * The boxes must reach at least this far before and after the apex: a fall alone only extrapolates one. Short, as
+     * is [waitSec], so the peak (and its tone) comes sooner: 0.04 and 0.1 s gave a median 130 ms after the apex on the
+     * phone, these 113 ms, with the same recall and extras in replay.
+     */
+    val minSideSec: Double = 0.02,
     /** Largest residual of the fit: this, or [maxRmsBallFrac] of the ball's size if that is more. */
     val maxRmsPx: Double = 4.0,
     val maxRmsBallFrac: Double = 0.1,
@@ -39,7 +43,7 @@ data class BoxPeakOptions(
     val heightMemorySec: Double = 8.0,
     val minHeightPeaks: Int = 4,
     /** Wait this long after the apex, so the trail's peak comes first, and give up after [maxStaleSec]. */
-    val waitSec: Double = 0.1,
+    val waitSec: Double = 0.03,
     val maxStaleSec: Double = 0.35,
     /** Two peaks of a color this close in time are one throw, whatever the position. */
     val sameThrowSec: Double = 0.15,
@@ -154,6 +158,9 @@ class BoxPeakFinder(
         }
         return out.sortedBy { it.tSec }
     }
+
+    /** Whether a trail apex at [yPx] is too low to be a throw's ([BoxPeakOptions.maxTrailDropToHands]): `PeakDetector`'s hook. */
+    fun trailTooLow(yPx: Double): Boolean = isHandHigh(yPx, opt.maxTrailDropToHands)
 
     /**
      * Whether an apex at [yPx] is more than [maxDrop] of the way from the usual apex down to the hands. False until
