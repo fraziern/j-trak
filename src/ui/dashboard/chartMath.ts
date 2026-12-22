@@ -128,3 +128,35 @@ export function arcPointsInFrame(
     a.points.filter((p) => p.xPx >= 0 && p.xPx <= widthPx && p.yPx >= 0 && p.yPx <= heightPx),
   );
 }
+
+/** The peaks are added to the picture two at a time, one per side, a pair every this many ms (50 dots a second). */
+export const DOT_STEP_MS = 40;
+/** How long each added dot takes to pop in (`dash-dot-in` in style.css). */
+export const DOT_POP_MS = 120;
+/** The whole round's dots are in within this long: a long round adds its pairs faster. */
+export const DOTS_MAX_MS = 5000;
+
+export interface DotSchedule {
+  /** For each throw, in the order given: the step that adds it (its place among the throws on its side). */
+  steps: number[];
+  /** The time between steps. */
+  stepMs: number;
+}
+
+/**
+ * When each peak is added to the picture: step k adds the k-th throw of each side, so a pair (left and right)
+ * comes in at once, every `DOT_STEP_MS`, or faster so that the last dot is in by `DOTS_MAX_MS`.
+ * `throws` must be in time order.
+ */
+export function dotSchedule(throws: readonly { side: string }[]): DotSchedule {
+  const seen = new Map<string, number>();
+  const steps = throws.map((t) => {
+    const k = seen.get(t.side) ?? 0;
+    seen.set(t.side, k + 1);
+    return k;
+  });
+  const lastStep = Math.max(0, ...steps);
+  const stepMs =
+    lastStep === 0 ? DOT_STEP_MS : Math.min(DOT_STEP_MS, (DOTS_MAX_MS - DOT_POP_MS) / lastStep);
+  return { steps, stepMs };
+}

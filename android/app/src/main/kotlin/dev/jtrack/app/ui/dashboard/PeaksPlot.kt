@@ -2,11 +2,15 @@ package dev.jtrack.app.ui.dashboard
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -27,6 +31,8 @@ import androidx.compose.ui.unit.IntSize
 import dev.jtrack.core.game.Arc
 import dev.jtrack.core.game.ArcDirection
 import dev.jtrack.core.game.CropRect
+import dev.jtrack.core.game.DOT_POP_MS
+import dev.jtrack.core.game.DotSchedule
 import dev.jtrack.core.game.Pt
 import dev.jtrack.core.game.Rgb
 import dev.jtrack.core.game.RoundDetail
@@ -35,6 +41,7 @@ import dev.jtrack.core.game.Side
 import dev.jtrack.core.game.arcPointsInFrame
 import dev.jtrack.core.game.cropRect
 import dev.jtrack.core.game.displayCrop
+import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.game.offsetText
 import dev.jtrack.core.game.screenDirection
@@ -61,6 +68,9 @@ private const val STROKE_FRAC = 0.004f
 private const val TARGET_STROKE_FRAC = 0.003f
 private const val SMOOTH_STEPS = 3
 private const val PICK_RADIUS_PX = 56f
+
+/** An added dot pops in from this many times its size, and clear, to its own (over [DOT_POP_MS]). */
+private const val DOT_POP_SCALE = 1.8f
 
 /** The still of a round, decoded off the main thread; null while it loads or when the round has none. */
 @Composable
@@ -136,6 +146,16 @@ fun PeaksPlot(
         }
     val shown = displayCrop(crop, w, detail.mirrored)
     var size by remember { mutableStateOf(IntSize.Zero) }
+    // The peaks in time order and when each is added: a pair (left and right) at a time, all in within 5 s.
+    val dots = remember(detail) { detail.throws.sortedBy { it.tSec } }
+    val schedule = remember(dots) { dotSchedule(dots) }
+    // Milliseconds since the dots began to come in. Read only in the draw phase, so the animation redraws the canvas
+    // without recomposing. Zero animator scale (Remove animations) skips it.
+    val elapsedMs = remember(detail, view) { Animatable(0f) }
+    LaunchedEffect(elapsedMs) {
+        val endMs = ((schedule.steps.maxOrNull() ?: 0) * schedule.stepMs + DOT_POP_MS).toFloat()
+        elapsedMs.animateTo(endMs, tween(endMs.toInt(), easing = LinearEasing))
+    }
     Canvas(
         modifier
             .fillMaxWidth()
@@ -155,7 +175,7 @@ fun PeaksPlot(
                 scale(-1f, 1f, Offset.Zero)
             }
         }) {
-            drawFrame(detail, view, crop, still, picked)
+            drawFrame(detail, view, crop, still, picked, dots, schedule, elapsedMs.value)
         }
     }
 }
@@ -167,6 +187,9 @@ private fun DrawScope.drawFrame(
     crop: CropRect,
     still: ImageBitmap?,
     picked: Picked?,
+    dots: List<RoundThrow>,
+    schedule: DotSchedule,
+    elapsedMs: Float,
 ) {
     val w = detail.frameWidthPx.toFloat()
     val h = detail.frameHeightPx.toFloat()
@@ -194,8 +217,13 @@ private fun DrawScope.drawFrame(
         for (arc in detail.arcs) drawArc(arc, arcColor(arc, detail.mirrored), unit * STROKE_FRAC)
     } else {
         val endSec = detail.endSec
-        for (t in detail.throws.sortedBy { it.tSec }) {
-            drawCircle(timeColor(t.tSec / endSec).toColor(), unit * DOT_FRAC, Offset(t.xPx.toFloat(), t.yPx.toFloat()))
+        // Oldest first, so later throws lie on top.
+        for ((i, t) in dots.withIndex()) {
+            val startMs = schedule.steps[i] * schedule.stepMs
+            val grown = ((elapsedMs - startMs) / DOT_POP_MS).toFloat().coerceIn(0f, 1f)
+            if (grown == 0f) continue // not added yet
+            val radius = unit * DOT_FRAC * (DOT_POP_SCALE - (DOT_POP_SCALE - 1f) * grown)
+            drawCircle(timeColor(t.tSec / endSec).toColor(), radius, Offset(t.xPx.toFloat(), t.yPx.toFloat()), alpha = grown)
         }
     }
     detail.targets?.let { t ->

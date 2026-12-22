@@ -178,3 +178,36 @@ fun offsetText(
 }
 
 private fun jsToFixedAbs(v: Double) = jsToFixed(abs(v), 1)
+
+/** The peaks are added to the picture two at a time, one per side, a pair every this many ms (50 dots a second). */
+const val DOT_STEP_MS = 40.0
+
+/** How long each added dot takes to pop in. */
+const val DOT_POP_MS = 120.0
+
+/** The whole round's dots are in within this long: a long round adds its pairs faster. */
+const val DOTS_MAX_MS = 5000.0
+
+/** For each throw, in the order given, the step that adds it; [stepMs] is the time between steps. */
+data class DotSchedule(
+    val steps: List<Int>,
+    val stepMs: Double,
+)
+
+/**
+ * When each peak is added to the picture (the web's `dotSchedule`): step k adds the k-th throw of each side, so a
+ * pair (left and right) comes in at once, every [DOT_STEP_MS], or faster so that the last dot is in by [DOTS_MAX_MS].
+ * [throws] must be in time order.
+ */
+fun dotSchedule(throws: List<RoundThrow>): DotSchedule {
+    val seen = mutableMapOf<Side, Int>()
+    val steps =
+        throws.map { t ->
+            val k = seen.getOrDefault(t.side, 0)
+            seen[t.side] = k + 1
+            k
+        }
+    val lastStep = steps.maxOrNull() ?: 0
+    val stepMs = if (lastStep == 0) DOT_STEP_MS else min(DOT_STEP_MS, (DOTS_MAX_MS - DOT_POP_MS) / lastStep)
+    return DotSchedule(steps, stepMs)
+}

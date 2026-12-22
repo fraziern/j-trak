@@ -100,4 +100,22 @@ class DashboardMathTest {
         assertEquals(Side.RIGHT, screenSide(Side.LEFT, true))
         assertEquals(0.2, rightRadii(throwAt(0.0, 0.2, Side.LEFT), Side.RIGHT), 0.0)
     }
+
+    @Test
+    fun dotsAreAddedOneLeftAndOneRightAtEachStepEvery40Ms() {
+        val sides = listOf(Side.LEFT, Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT)
+        assertEquals(DotSchedule(listOf(0, 0, 1, 2, 1), DOT_STEP_MS), dotSchedule(sides.map { throwAt(0.0, 0.0, it) }))
+    }
+
+    @Test
+    fun aLongRoundsDotsFitIn5sTheLastPopIncluded() {
+        val throws = (0 until 1000).map { throwAt(0.0, 0.0, if (it % 2 == 0) Side.LEFT else Side.RIGHT) }
+        val (steps, stepMs) = dotSchedule(throws)
+        assertEquals(DOTS_MAX_MS, steps.max() * stepMs + DOT_POP_MS, 1e-9)
+    }
+
+    @Test
+    fun dotScheduleIsEmptyForNoThrows() {
+        assertEquals(DotSchedule(emptyList(), DOT_STEP_MS), dotSchedule(emptyList()))
+    }
 }
