@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   carryOver,
+  clipPalette,
   dragBox,
   fillMissingColor,
+  fitPalette,
   hitTest,
+  insideArea,
   isUsableBox,
+  labeledArea,
+  maskToPalette,
   mergeDetections,
   nextBallId,
   normalizeBox,
@@ -414,5 +419,162 @@ describe('removeBox edge cases', () => {
 
   it('an index out of range deletes nothing', () => {
     expect(removeBox(three, 5, true)).toEqual(three);
+  });
+});
+
+const balls = (boxes: readonly LabelBox[]): BallId[] => boxes.map((x) => x.ball);
+
+describe('clipPalette', () => {
+  const frame = (tSec: number, ...ids: BallId[]) => ({
+    tSec,
+    boxes: ids.map((id, i) => b(id, i * 20, 0, i * 20 + 10, 10)),
+  });
+
+  it('is null until a frame has every ball and no unknown', () => {
+    expect(clipPalette([], 1, 3)).toBeNull();
+    expect(clipPalette([frame(1, 'white', 'white')], 1, 3)).toBeNull();
+    expect(clipPalette([frame(1, 'white', 'white', 'unknown')], 1, 3)).toBeNull();
+    expect(clipPalette([frame(1, 'white', 'white', 'white', 'white')], 1, 3)).toBeNull();
+  });
+
+  it('takes the qualifying frame nearest in time, before or after, sorted', () => {
+    const frames = [frame(1, 'red', 'green', 'blue'), frame(5, 'white', 'white', 'white')];
+    expect(clipPalette(frames, 2, 3)).toEqual(['blue', 'green', 'red']);
+    expect(clipPalette(frames, 4, 3)).toEqual(['white', 'white', 'white']);
+    expect(clipPalette([frame(1, 'white', 'red', 'white')], 0, 3)).toEqual([
+      'red',
+      'white',
+      'white',
+    ]);
+  });
+});
+
+describe('fitPalette', () => {
+  const whites = ['white', 'white', 'white'];
+  const rgb = ['blue', 'green', 'red'];
+
+  it('makes every box white in an all-white clip', () => {
+    const boxes = [b('red', 0, 0, 10, 10), b('unknown', 20, 0, 30, 10), b('white', 40, 0, 50, 10)];
+    expect(balls(fitPalette(boxes, whites))).toEqual(['white', 'white', 'white']);
+    // Positions are kept.
+    expect(fitPalette(boxes, whites)[1]).toEqual(b('white', 20, 0, 30, 10));
+  });
+
+  it('recolors no more boxes than the clip has balls', () => {
+    const four = [b('red', 0, 0, 10, 10), b('unknown', 0, 0, 10, 10), b('red', 0, 0, 10, 10)];
+    four.push(b('unknown', 0, 0, 10, 10));
+    expect(balls(fitPalette(four, whites))).toEqual(['white', 'white', 'white', 'unknown']);
+  });
+
+  it('fills the one color left, from a wrong color or unknown', () => {
+    const boxes = [b('red', 0, 0, 10, 10), b('green', 20, 0, 30, 10), b('purple', 40, 0, 50, 10)];
+    expect(balls(fitPalette(boxes, rgb))).toEqual(['red', 'green', 'blue']);
+    expect(
+      balls(fitPalette([b('unknown', 0, 0, 1, 1), b('red', 0, 0, 1, 1)], ['red', 'white'])),
+    ).toEqual(['white', 'red']);
+  });
+
+  it('turns a second box of a single-ball color into the missing one', () => {
+    const boxes = [b('red', 0, 0, 10, 10), b('red', 20, 0, 30, 10), b('green', 40, 0, 50, 10)];
+    expect(balls(fitPalette(boxes, rgb))).toEqual(['red', 'blue', 'green']);
+  });
+
+  it('changes nothing when two different colors are left over', () => {
+    const boxes = [b('red', 0, 0, 10, 10), b('unknown', 20, 0, 30, 10), b('purple', 40, 0, 50, 10)];
+    expect(fitPalette(boxes, rgb)).toEqual(boxes);
+  });
+
+  it('leaves the input untouched', () => {
+    const boxes = [b('unknown', 0, 0, 10, 10)];
+    fitPalette(boxes, whites);
+    expect(boxes).toEqual([b('unknown', 0, 0, 10, 10)]);
+  });
+});
+
+describe('maskToPalette', () => {
+  it('sets colors the clip does not have to unknown', () => {
+    const det = (ball: BallId) => ({ ...b(ball, 0, 0, 10, 10) });
+    const out = maskToPalette([det('red'), det('white'), det('unknown')], ['white', 'white']);
+    expect(balls(out)).toEqual(['unknown', 'white', 'unknown']);
+  });
+});
+
+describe('palette in removeBox and nextBallId', () => {
+  it('removeBox fits an unaccepted frame to the palette', () => {
+    const boxes = [b('white', 0, 0, 10, 10), b('red', 20, 0, 30, 10), b('unknown', 40, 0, 50, 10)];
+    const whites = ['white', 'white', 'white'];
+    expect(balls(removeBox(boxes, 0, false, whites))).toEqual(['white', 'white']);
+    expect(balls(removeBox(boxes, 0, true, whites))).toEqual(['red', 'unknown']);
+  });
+
+  it('nextBallId takes a palette color the frame is short of', () => {
+    const whites = ['white', 'white', 'white'];
+    expect(nextBallId([], whites)).toBe('white');
+    expect(nextBallId([b('white', 0, 0, 5, 5), b('white', 0, 0, 5, 5)], whites)).toBe('white');
+    expect(nextBallId([b('red', 0, 0, 5, 5)], ['blue', 'green', 'red'])).toBe('blue');
+    // A full palette falls back to the first unused color.
+    expect(nextBallId([b('white', 0, 0, 5, 5)], ['white'])).toBe('red');
+  });
+});
+
+describe('mergeDetections with an all-white palette', () => {
+  it('moves the carried-over white boxes onto the model boxes and keeps them white', () => {
+    const whites = ['white', 'white', 'white'];
+    const carried = [b('white', 100, 100, 120, 120), b('white', 300, 100, 320, 120)];
+    const det = (ball: BallId, x: number) => ({ ...b(ball, x, 104, x + 20, 124) });
+    const detected = [det('red', 104), det('unknown', 304), det('red', 500)];
+    const merged = mergeDetections(carried, maskToPalette(detected, whites), 400);
+    const out = fitPalette(merged, whites);
+    expect(out).toEqual([
+      b('white', 104, 104, 124, 124),
+      b('white', 304, 104, 324, 124),
+      b('white', 500, 104, 520, 124),
+    ]);
+  });
+});
+
+describe('labeledArea', () => {
+  const frame = (tSec: number, ...boxes: LabelBox[]) => ({ tSec, boxes });
+  const ball = (x: number, y: number) => b('white', x, y, x + 20, y + 20);
+
+  it('is null until enough frames have boxes', () => {
+    const four = [1, 2, 3, 4].map((t) => frame(t, ball(100, 100)));
+    expect(labeledArea(four)).toBeNull();
+    expect(labeledArea([...four, frame(5)])).toBeNull(); // an empty frame doesn't count
+  });
+
+  it('surrounds every accepted box, widened by one ball size', () => {
+    const frames = [
+      frame(1, ball(100, 300)),
+      frame(2, ball(200, 100)),
+      frame(3, ball(300, 300)),
+      frame(4, ball(150, 200)),
+      frame(5, ball(250, 200)),
+    ];
+    expect(labeledArea(frames)).toEqual({ x1: 80, y1: 80, x2: 340, y2: 340 });
+  });
+});
+
+describe('insideArea', () => {
+  const area = { x1: 0, y1: 0, x2: 100, y2: 100 };
+
+  it('goes by the box center', () => {
+    expect(insideArea(b('red', 90, 90, 110, 110), area)).toBe(true);
+    expect(insideArea(b('red', 95, 0, 115, 20), area)).toBe(false);
+    expect(insideArea(b('red', 40, -30, 60, -10), area)).toBe(false);
+  });
+});
+
+describe('carryOver with balls of one color', () => {
+  it('pairs each white ball with its nearest earlier box, not the first one', () => {
+    // From a white 3-ball clip (stride 10): every box used to pair with the first white box
+    // of the earlier frame, sending the top ball out of the frame.
+    const sq = (x: number, y: number) => b('white', x, y, x + 43, y + 43);
+    const earlier = { tSec: 15.279, boxes: [sq(421, 643), sq(528, 443), sq(440, 357)] };
+    const later = { tSec: 15.445, boxes: [sq(550, 623), sq(475, 443), sq(399, 317)] };
+    const out = carryOver([later, earlier], 15.612, 1280, 720);
+    // The top ball keeps rising by about 40 px, as it did between the two frames.
+    expect(out[2]?.y1).toBeCloseTo(277, 0);
+    expect(out[2]?.x1).toBeCloseTo(358, 0);
   });
 });

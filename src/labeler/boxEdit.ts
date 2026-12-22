@@ -7,6 +7,12 @@ const ballColors = ballIds.filter((id) => id !== 'unknown');
 /** The original three-ball set. fillMissingColor only reasons about these. */
 const trioColors: readonly string[] = ['red', 'green', 'blue'];
 
+/**
+ * A model detection with the ball the model named: its color class, or 'unknown' (an unlit
+ * ball, or a single-class model).
+ */
+export type ModelBox = Box & { ball: BallId };
+
 /** Which part of a box a drag grabs. */
 export type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -138,16 +144,133 @@ export function fillMissingColor(boxes: readonly LabelBox[]): LabelBox[] {
 }
 
 /**
- * The boxes after deleting box i. Frames not yet accepted also get fillMissingColor;
- * accepted frames are edited exactly as asked.
+ * The clip's ball colors, one entry per ball, sorted (three white balls are
+ * ['white', 'white', 'white']). Taken from the accepted frame nearest tSec that has exactly
+ * `balls` boxes and no 'unknown' one, so once a full frame is labeled the labeler knows which
+ * colors the clip holds. Null while no frame qualifies.
  */
-export function removeBox(boxes: readonly LabelBox[], i: number, accepted: boolean): LabelBox[] {
-  const rest = boxes.filter((_, j) => j !== i);
-  return accepted ? rest : fillMissingColor(rest);
+export function clipPalette(
+  frames: readonly FrameLabel[],
+  tSec: number,
+  balls: number,
+): BallId[] | null {
+  let best: FrameLabel | undefined;
+  for (const f of frames) {
+    if (f.boxes.length !== balls || f.boxes.some((b) => b.ball === 'unknown')) continue;
+    if (best === undefined || Math.abs(f.tSec - tSec) < Math.abs(best.tSec - tSec)) best = f;
+  }
+  return best === undefined ? null : best.boxes.map((b) => b.ball).sort();
 }
 
-/** The identity for a new box: the first color (red, green, blue, purple, ...) not yet in the frame. */
-export function nextBallId(boxes: readonly LabelBox[]): BallId {
+/**
+ * Where the balls of a clip go, from its accepted boxes: the rectangle around all of them,
+ * widened on every side by `marginBalls` times the median box size (the larger side), in video
+ * px. Null until `minFrames` accepted frames have boxes, as a few frames don't yet show how
+ * high or wide the throws go. Model boxes outside it are not suggested (insideArea).
+ */
+export function labeledArea(
+  frames: readonly FrameLabel[],
+  minFrames = 5,
+  marginBalls = 1,
+): Box | null {
+  const withBoxes = frames.filter((f) => f.boxes.length > 0);
+  if (withBoxes.length < minFrames) return null;
+  const boxes = withBoxes.flatMap((f) => f.boxes);
+  const sides = boxes.map((b) => Math.max(b.x2 - b.x1, b.y2 - b.y1)).sort((p, q) => p - q);
+  const margin = marginBalls * (sides[Math.floor(sides.length / 2)] ?? 0);
+  return {
+    x1: Math.min(...boxes.map((b) => b.x1)) - margin,
+    y1: Math.min(...boxes.map((b) => b.y1)) - margin,
+    x2: Math.max(...boxes.map((b) => b.x2)) + margin,
+    y2: Math.max(...boxes.map((b) => b.y2)) + margin,
+  };
+}
+
+/** The box's center lies in the area. */
+export function insideArea(box: Box, area: Box): boolean {
+  const cx = (box.x1 + box.x2) / 2;
+  const cy = (box.y1 + box.y2) / 2;
+  return cx >= area.x1 && cx <= area.x2 && cy >= area.y1 && cy <= area.y2;
+}
+
+/** How many balls of each color the palette has left after the given boxes take theirs. */
+function paletteLeft(boxes: readonly LabelBox[], palette: readonly BallId[]): Map<BallId, number> {
+  const left = new Map<BallId, number>();
+  for (const id of palette) left.set(id, (left.get(id) ?? 0) + 1);
+  for (const b of boxes) {
+    const n = left.get(b.ball) ?? 0;
+    if (n > 0) left.set(b.ball, n - 1);
+  }
+  return left;
+}
+
+/**
+ * Recolors suggested boxes to fit the clip's palette (clipPalette). In box order, each box
+ * whose color the palette still has keeps it; the others ('unknown', a color the clip doesn't
+ * have, or one color too many) are misfits. If the colors left over are all one color, the
+ * misfits take it, as many as are left (in an all-white clip every box becomes white; in a
+ * red/green/blue clip with red and green taken, a 'purple' box becomes blue). With two or more
+ * different colors left over, which misfit is which can't be known, so nothing changes.
+ */
+export function fitPalette(boxes: readonly LabelBox[], palette: readonly BallId[]): LabelBox[] {
+  const left = new Map<BallId, number>();
+  for (const id of palette) left.set(id, (left.get(id) ?? 0) + 1);
+  const fits = boxes.map((b) => {
+    const n = left.get(b.ball) ?? 0;
+    if (n > 0) left.set(b.ball, n - 1);
+    return n > 0;
+  });
+  const remaining = [...left].filter(([, n]) => n > 0);
+  const only = remaining[0];
+  if (remaining.length !== 1 || only === undefined) return boxes.map((b) => ({ ...b }));
+  const ball = only[0];
+  let slots = only[1];
+  return boxes.map((b, i) => {
+    if (fits[i] || slots === 0) return { ...b };
+    slots--;
+    return { ...b, ball };
+  });
+}
+
+/**
+ * Model detections with colors the palette rules out set to 'unknown', before they are merged
+ * (mergeDetections): a wrong color would keep a detection from matching its ball's box.
+ */
+export function maskToPalette(
+  detected: readonly ModelBox[],
+  palette: readonly BallId[],
+): ModelBox[] {
+  return detected.map((d) => (palette.includes(d.ball) ? { ...d } : { ...d, ball: 'unknown' }));
+}
+
+/**
+ * The boxes after deleting box i. Frames not yet accepted are recolored: to the clip's palette
+ * if it is known (fitPalette), else by fillMissingColor. Accepted frames are edited exactly as
+ * asked.
+ */
+export function removeBox(
+  boxes: readonly LabelBox[],
+  i: number,
+  accepted: boolean,
+  palette: readonly BallId[] | null = null,
+): LabelBox[] {
+  const rest = boxes.filter((_, j) => j !== i);
+  if (accepted) return rest;
+  return palette === null ? fillMissingColor(rest) : fitPalette(rest, palette);
+}
+
+/**
+ * The identity for a new box: the first palette color the frame is still short of, if the
+ * clip's palette is known; else (or with the palette full) the first color (red, green, blue,
+ * purple, ...) not yet in the frame.
+ */
+export function nextBallId(
+  boxes: readonly LabelBox[],
+  palette: readonly BallId[] | null = null,
+): BallId {
+  if (palette !== null) {
+    for (const [id, n] of paletteLeft(boxes, palette)) if (n > 0) return id;
+  }
   for (const id of ballColors) {
     if (!boxes.some((b) => b.ball === id)) return id;
   }
@@ -155,9 +278,43 @@ export function nextBallId(boxes: readonly LabelBox[]): BallId {
 }
 
 /**
+ * Pairs each box of `later` with a box of the same known color in `earlier`, one to one,
+ * nearest centers first, so balls of one color (three white ones) each find their own earlier
+ * box rather than all taking the first. Returns later index -> earlier box; 'unknown' boxes
+ * and boxes without a partner are left out.
+ */
+function pairSameColor(
+  later: readonly LabelBox[],
+  earlier: readonly LabelBox[],
+): Map<number, LabelBox> {
+  const center = (b: LabelBox): [number, number] => [(b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2];
+  const pairs: { i: number; j: number; d: number }[] = [];
+  later.forEach((p, i) => {
+    if (p.ball === 'unknown') return;
+    const [px, py] = center(p);
+    earlier.forEach((q, j) => {
+      if (q.ball !== p.ball) return;
+      const [qx, qy] = center(q);
+      pairs.push({ i, j, d: Math.hypot(px - qx, py - qy) });
+    });
+  });
+  pairs.sort((p, q) => p.d - q.d);
+  const out = new Map<number, LabelBox>();
+  const taken = new Set<number>();
+  for (const { i, j } of pairs) {
+    const q = earlier[j];
+    if (out.has(i) || taken.has(j) || q === undefined) continue;
+    out.set(i, q);
+    taken.add(j);
+  }
+  return out;
+}
+
+/**
  * Suggested boxes for a new frame from the nearest accepted frames before it. With two
- * frames, each ball keeps its velocity (matched by identity; 'unknown' boxes are copied);
- * with one, boxes are copied. Gaps over maxGapSec suggest nothing: the balls have moved on.
+ * frames, each ball keeps its velocity (matched by identity, the nearest of a repeated color:
+ * pairSameColor; 'unknown' boxes are copied); with one, boxes are copied. Gaps over maxGapSec
+ * suggest nothing: the balls have moved on.
  */
 export function carryOver(
   prev: readonly FrameLabel[],
@@ -168,12 +325,10 @@ export function carryOver(
 ): LabelBox[] {
   const [a, b] = prev;
   if (a === undefined || tSec - a.tSec > maxGapSec || tSec <= a.tSec) return [];
+  const earlierOf = b === undefined ? new Map<number, LabelBox>() : pairSameColor(a.boxes, b.boxes);
   return a.boxes
-    .map((box) => {
-      const earlier =
-        b === undefined || box.ball === 'unknown'
-          ? undefined
-          : b.boxes.find((o) => o.ball === box.ball);
+    .map((box, i) => {
+      const earlier = earlierOf.get(i);
       if (b === undefined || earlier === undefined || a.tSec <= b.tSec) return { ...box };
       const k = (tSec - a.tSec) / (a.tSec - b.tSec);
       const dx = (box.x1 + box.x2 - earlier.x1 - earlier.x2) / 2;
@@ -182,12 +337,6 @@ export function carryOver(
     })
     .filter(isUsableBox);
 }
-
-/**
- * A model detection with the ball the model named: its color class, or 'unknown' (an unlit
- * ball, or a single-class model).
- */
-export type ModelBox = Box & { ball: BallId };
 
 /** Both identities are known and differ, so they can't be the same ball. */
 function conflicting(a: BallId, b: BallId): boolean {

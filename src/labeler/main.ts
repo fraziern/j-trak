@@ -5,9 +5,14 @@
  */
 import {
   carryOver,
+  clipPalette,
   dragBox,
+  fitPalette,
   hitTest,
+  insideArea,
   isUsableBox,
+  labeledArea,
+  maskToPalette,
   mergeDetections,
   type ModelBox,
   nextBallId,
@@ -43,6 +48,7 @@ import {
 import { frameIndexAt, frameTimesFromMoov, seekTimeFor } from './mp4Index';
 import { fitView, pan, toVideo, zoomAt } from './viewTransform';
 import { ballColor } from './ballColors';
+import { ballCountOfClip } from './labelCheck';
 import { formatTimeSec } from '../ui/format';
 import { computeLetterbox } from '../detect/letterbox';
 import { WorkerDetector } from '../detect/workerDetector';
@@ -64,6 +70,8 @@ const el = {
   progress: byId('progress', HTMLElement),
   modelStatus: byId('model-status', HTMLElement),
   modelAuto: byId('model-auto', HTMLInputElement),
+  clipColors: byId('clip-colors', HTMLElement),
+  areaStatus: byId('area-status', HTMLElement),
   frameList: byId('frame-list', HTMLOListElement),
   ballKeys: byId('ball-keys', HTMLElement),
   ballKeysHelp: byId('ball-keys-help', HTMLElement),
@@ -127,6 +135,10 @@ const state = {
   selected: null as number | null,
   /** Identity for the next new box when nothing is selected (keys 1-4). */
   pendingBall: null as BallId | null,
+  /** Model boxes on the frame on screen left out for lying outside labeledArea. */
+  outsideArea: 0,
+  /** Carried-over boxes on the frame on screen left out for the same reason. */
+  carriedOutside: 0,
   view: { scale: 1, offsetX: 0, offsetY: 0 },
   userZoomed: false,
   drag: null as Drag | null,
@@ -260,6 +272,8 @@ function leaveFrame(): void {
   state.status = 'none';
   state.selected = null;
   state.drag = null;
+  state.outsideArea = 0;
+  state.carriedOutside = 0;
 }
 
 /** Boxes can be edited only on a paused, entered frame with nothing else running. */
@@ -301,9 +315,27 @@ function suggestBoxes(labels: ClipLabels, t: number): void {
     return;
   }
   const { w, h } = videoSize();
-  state.boxes = carryOver(previousFrames(labels, t), t, w, h);
+  const palette = currentPalette();
+  // A carried-over guess can overshoot (a ball moving fast, or paired with the wrong one).
+  const area = labeledArea(labels.frames);
+  const guessed = carryOver(previousFrames(labels, t), t, w, h);
+  const carried = area === null ? guessed : guessed.filter((box) => insideArea(box, area));
+  state.carriedOutside = guessed.length - carried.length;
+  state.boxes = palette === null ? carried : fitPalette(carried, palette);
   state.status = state.boxes.length > 0 ? 'suggested' : 'none';
   void suggestFromModel(false);
+}
+
+/**
+ * The clip's ball colors (clipPalette) from the accepted frame nearest the one on screen, or
+ * null before a full frame (as many boxes as the `_Nb_` in the clip name, none unknown) is
+ * accepted. Suggestions are recolored to it, so after one frame of three white balls every
+ * suggested box is white.
+ */
+function currentPalette(): BallId[] | null {
+  const t = state.shownT;
+  if (state.labels === null || state.clip === null || t === null) return null;
+  return clipPalette(state.labels.frames, t, ballCountOfClip(state.clip));
 }
 
 // --- model suggestions (SPEC 4.2: a trial model from training/train.py pre-boxes frames) --
@@ -417,11 +449,22 @@ async function suggestFromModel(force: boolean): Promise<void> {
     return;
   }
   // Existing boxes keep their indices in the merge, so the selection stays valid.
-  const usable = detected.filter(isUsableBox);
+  // An accepted frame's colors are the user's: M merges there without the palette.
+  const palette = state.status === 'accepted' ? null : currentPalette();
+  // Far from every accepted box: a reflection or a light, not a ball. Drawn by hand if it is.
+  const area = state.labels === null ? null : labeledArea(state.labels.frames);
+  const sized = detected.filter(isUsableBox);
+  const usable = area === null ? sized : sized.filter((d) => insideArea(d, area));
+  state.outsideArea = sized.length - usable.length;
   const { w, h } = videoSize();
   // Jump cap for leftover boxes: covers most balls in carry-over's window; a faster one
   // falls back to its stale box plus a separate model box, both visible to fix.
-  state.boxes = mergeDetections(state.boxes, usable, 0.15 * Math.hypot(w, h));
+  const merged = mergeDetections(
+    state.boxes,
+    palette === null ? usable : maskToPalette(usable, palette),
+    0.15 * Math.hypot(w, h),
+  );
+  state.boxes = palette === null ? merged : fitPalette(merged, palette);
   if (force) {
     edited();
   } else {
@@ -431,9 +474,10 @@ async function suggestFromModel(force: boolean): Promise<void> {
   }
 }
 
-/** Deletes box i (see removeBox: unaccepted frames may name a lone unknown) and deselects. */
+/** Deletes box i (see removeBox: unaccepted frames are recolored) and deselects. */
 function deleteBox(i: number): void {
-  state.boxes = removeBox(state.boxes, i, state.status === 'accepted');
+  const accepted = state.status === 'accepted';
+  state.boxes = removeBox(state.boxes, i, accepted, accepted ? null : currentPalette());
   state.selected = null;
 }
 
@@ -641,6 +685,13 @@ function updateTimeUi(): void {
   el.timeLabel.textContent = `${formatTimeSec(t)} / ${formatTimeSec(video.duration || 0)} · ${(t * 1000).toFixed(1)} ms`;
 }
 
+/** 'white ×3', or 'blue, green, red' for a palette of different colors. */
+function paletteText(palette: readonly BallId[]): string {
+  const counts = new Map<BallId, number>();
+  for (const id of palette) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts].map(([id, n]) => (n > 1 ? `${id} ×${String(n)}` : id)).join(', ');
+}
+
 function updateFrameUi(): void {
   const text: Record<FrameStatus, string> = {
     none: 'unlabeled',
@@ -651,6 +702,25 @@ function updateFrameUi(): void {
   el.frameStatus.textContent = `${text[state.status]} · ${String(state.boxes.length)} box${state.boxes.length === 1 ? '' : 'es'}`;
   el.frameStatus.className = `frame-status ${state.status}`;
   updateProgress();
+  updateSuggestUi();
+}
+
+/** Sidebar lines on how suggestions are filtered: the clip's colors and the labeled area. */
+function updateSuggestUi(): void {
+  const palette = currentPalette();
+  const balls = state.clip === null ? 3 : ballCountOfClip(state.clip);
+  el.clipColors.textContent =
+    palette === null
+      ? `Clip colors: not known yet (accept a frame with ${String(balls)} boxes, none unknown)`
+      : `Clip colors: ${paletteText(palette)}`;
+  const area = state.labels === null ? null : labeledArea(state.labels.frames);
+  const n = state.outsideArea + state.carriedOutside;
+  el.areaStatus.textContent =
+    area === null
+      ? 'Area: not set yet (needs 5 accepted frames with boxes)'
+      : n === 0
+        ? 'Area: no boxes hidden on this frame'
+        : `Area: ${String(n)} box${n === 1 ? '' : 'es'} outside it hidden on this frame`;
 }
 
 /** Step 4.2's goal for accepted frames across all clips. */
@@ -750,6 +820,17 @@ function draw(): void {
   ];
   const paused = video.paused;
   const boxes = paused ? state.boxes : [];
+  // The area model boxes are suggested in (labeledArea), faint so it doesn't hide balls.
+  const area = paused && state.labels !== null ? labeledArea(state.labels.frames) : null;
+  if (area !== null) {
+    const [ax1, ay1] = toCanvas(area.x1, area.y1);
+    const [ax2, ay2] = toCanvas(area.x2, area.y2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = dpr;
+    ctx.setLineDash([2 * dpr, 6 * dpr]);
+    ctx.strokeRect(ax1, ay1, ax2 - ax1, ay2 - ay1);
+    ctx.setLineDash([]);
+  }
   const drawBox = (box: LabelBox, selected: boolean, dashed: boolean): void => {
     const [x1, y1] = toCanvas(box.x1, box.y1);
     const [x2, y2] = toCanvas(box.x2, box.y2);
@@ -849,7 +930,7 @@ el.canvas.addEventListener('pointerdown', (e) => {
       moved: false,
     };
   } else {
-    const ball = state.pendingBall ?? nextBallId(state.boxes);
+    const ball = state.pendingBall ?? nextBallId(state.boxes, currentPalette());
     state.selected = null;
     state.drag = {
       kind: 'new',
