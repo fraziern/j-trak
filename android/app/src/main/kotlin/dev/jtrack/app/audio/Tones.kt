@@ -14,12 +14,14 @@ import dev.jtrack.core.game.parseWav
 import dev.jtrack.core.game.toneFrequencyHz
 import kotlin.math.PI
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
  * The game's sounds, made as short sine tones (no sound files): a hit's pitch rises with its score as on the web
  * (440 Hz at the edge to 880 Hz at the center), the Start countdown ticks, the last seconds beep
- * and the end of a round is a long beep. Each is played from a one-shot [AudioTrack].
+ * and the end of a round falls two notes. The last-seconds beeps and the end notes fade from the start like the web's
+ * (a ping, not a held tone). Each is played from a one-shot [AudioTrack].
  */
 class Tones(
     assets: AssetManager? = null,
@@ -30,11 +32,11 @@ class Tones(
     private val hits = Array(MAX_SCORE + 1) { sine(toneFrequencyHz(it.toDouble()), HIT_SEC, HIT_VOLUME) }
     private val tickTone = sine(TICK_HZ, TICK_SEC, TICK_VOLUME)
     private val finalTickTone = sine(TICK_FINAL_HZ, TICK_SEC, TICK_VOLUME)
-    private val beepTone = sine(BEEP_HZ, BEEP_SEC, BEEP_VOLUME)
+    private val beepTone = ping(BEEP_HZ, BEEP_SEC, BEEP_VOLUME)
 
     // The start of a round rises (two notes up) and its end falls, so they are told apart without looking.
     private val startTone = sine(START_LOW_HZ, START_NOTE_SEC, BEEP_VOLUME) + sine(START_HIGH_HZ, START_NOTE_SEC * 2, BEEP_VOLUME)
-    private val endTone = sine(END_HIGH_HZ, END_NOTE_SEC, BEEP_VOLUME) + sine(END_LOW_HZ, END_NOTE_SEC * 2, BEEP_VOLUME)
+    private val endTone = ping(END_HIGH_HZ, END_NOTE_SEC, BEEP_VOLUME) + ping(END_LOW_HZ, END_NOTE_SEC * 2, BEEP_VOLUME)
 
     // The sound pack (the web's public/sounds), decoded once; a missing or unreadable file is a silent popup.
     private val pack: Map<String, WavSound> =
@@ -73,6 +75,24 @@ class Tones(
             val attack = min(1.0, t / ATTACK_SEC)
             val release = min(1.0, (sec - t) / RELEASE_SEC)
             (sin(2 * PI * hz * t) * volume * attack * release * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
+
+    /**
+     * A tone that fades from the start, as the web's blip (`src/ui/audioFeedback.ts`): up in 10 ms, then down
+     * exponentially to [PING_END_GAIN] of its peak at the end, so most of a long one is a quiet tail.
+     */
+    private fun ping(
+        hz: Double,
+        sec: Double,
+        volume: Double,
+    ): ShortArray {
+        val n = (SAMPLE_RATE * sec).toInt()
+        return ShortArray(n) { i ->
+            val t = i.toDouble() / SAMPLE_RATE
+            val attack = min(1.0, t / PING_ATTACK_SEC)
+            val decay = PING_END_GAIN.pow(t / sec)
+            (sin(2 * PI * hz * t) * volume * attack * decay * Short.MAX_VALUE).toInt().toShort()
         }
     }
 
@@ -150,5 +170,9 @@ class Tones(
         const val END_LOW_HZ = 440.0
         const val END_NOTE_SEC = 0.4
         const val BEEP_VOLUME = 0.4
+        const val PING_ATTACK_SEC = 0.01
+
+        /** The web's blip goes from 0.25 to 0.0001. */
+        const val PING_END_GAIN = 0.0004
     }
 }

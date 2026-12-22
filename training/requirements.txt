@@ -9,5 +9,3 @@ onnxruntime>=1.20
 opencv-python>=4.8
 # MIT; runs training/test_*.py (python -m pytest training)
 pytest>=8
-# BSD-3 (bundles LGPL FFmpeg libraries); only tools/scoreLiveRound.py (audio sync of a second-camera video)
-av>=12

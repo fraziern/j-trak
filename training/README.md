@@ -78,7 +78,7 @@ Ultralytics runs with `YOLO_OFFLINE=1`, so it sends no usage analytics and downl
 
 `evaluate.py` runs every `--model` at its one `--imgsz` (default 416), so score a model trained at another size in its own run, e.g. `--imgsz 320 --model ball-320=fixtures-private/runs/ball-color-h1-g4-320/weights/best.pt`.
 
-Options: `--epochs`, `--patience`, `--imgsz` (train and export size), `--batch`, `--device` (`cpu`, `0`), `--name` (run folder), `--base` (another `.pt` in `training/weights/`).
+Options: `--epochs`, `--patience`, `--imgsz` (train and export size), `--batch`, `--device` (`cpu`, `0`), `--name` (run folder), `--base` (another `.pt` in `training/weights/`), `--seed` (default 0; train a second seed to tell a real change from run-to-run noise).
 
 ### Evaluate (SPEC step 4.3)
 

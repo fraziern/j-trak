@@ -77,6 +77,7 @@ def main() -> int:
     parser.add_argument("--device", default=None, help="e.g. cpu or 0 (default: GPU if available)")
     parser.add_argument("--name", default="ball", help="run name (Ultralytics adds a number if it exists)")
     parser.add_argument("--opset", type=int, default=17)
+    parser.add_argument("--seed", type=int, default=0, help="training seed (0 is Ultralytics' default); compare seeds to tell a real change from noise")
     args = parser.parse_args()
 
     dataset = args.dataset.resolve()
@@ -112,6 +113,7 @@ def main() -> int:
         device=args.device,
         project=str(runs),
         name=args.name,
+        seed=args.seed,
         plots=True,
     )
     best = Path(model.trainer.best)

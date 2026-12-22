@@ -44,6 +44,7 @@ import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -84,9 +85,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -640,7 +643,7 @@ private fun Controls(
             RoundPhase.ENDING, RoundPhase.OVER -> Unit
             RoundPhase.IDLE ->
                 Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.START, it.boundsInRoot()) }) {
-                    RailButton(Icons.Default.PlayArrow, "Start", size = START_SIZE) { game.startRound() }
+                    StartButton(g.options.ballCount) { game.startRound() }
                 }
         }
     }
@@ -802,6 +805,54 @@ private fun RailButton(
     }
 }
 
+/**
+ * Start: a play triangle that almost fills the circle (the Material icon's fills only about half), with the Balls
+ * setting in the middle in the button's color, so the ball count shows before every round. Still named "Start".
+ */
+@Composable
+private fun StartButton(
+    ballCount: Int,
+    onClick: () -> Unit,
+) {
+    val colors = IconButtonDefaults.filledIconToggleButtonColors()
+    FilledIconToggleButton(
+        checked = false,
+        onCheckedChange = { onClick() },
+        colors = colors,
+        modifier =
+            Modifier.size(START_SIZE).semantics {
+                contentDescription = "Start"
+                stateDescription = "$ballCount balls"
+            },
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                // An equilateral triangle pointing right, its corners on a circle PLAY_RADIUS_FRAC of the button's
+                // radius around the center; the centroid is the center, so the number sits in its widest part.
+                val r = size.minDimension / 2 * PLAY_RADIUS_FRAC
+                val cx = size.width / 2
+                val cy = size.height / 2
+                val path =
+                    Path().apply {
+                        moveTo(cx + r, cy)
+                        lineTo(cx - r / 2, cy - r * SQRT3_HALF)
+                        lineTo(cx - r / 2, cy + r * SQRT3_HALF)
+                        close()
+                    }
+                drawPath(path, colors.contentColor)
+                drawPath(path, colors.contentColor, style = Stroke(width = r * PLAY_CORNER_FRAC, join = StrokeJoin.Round))
+            }
+            Text(
+                ballCount.toString(),
+                color = colors.containerColor,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clearAndSetSemantics {}, // the button says it
+            )
+        }
+    }
+}
+
 /** The status message, bottom center, clear of the rail. */
 @Composable
 private fun Message(
@@ -864,6 +915,13 @@ private fun Hud(
 
 internal val TOUCH_MIN = 48.dp
 private val START_SIZE = 72.dp
+
+/** The play triangle's corners, as a share of the Start button's radius; the rounded corners reach a bit past them. */
+private const val PLAY_RADIUS_FRAC = 0.78f
+
+/** The play triangle's corner rounding (a stroke width), as a share of its corner radius. */
+private const val PLAY_CORNER_FRAC = 0.18f
+private const val SQRT3_HALF = 0.8660254f
 private const val LONG_PRESS_MS = 800L
 private const val TAP_MS = 250L
 private const val DOUBLE_TAP_MS = 350L
