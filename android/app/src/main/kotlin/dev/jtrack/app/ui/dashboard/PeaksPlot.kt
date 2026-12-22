@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.IntSize
 import dev.jtrack.core.game.Arc
 import dev.jtrack.core.game.ArcDirection
 import dev.jtrack.core.game.CropRect
+import dev.jtrack.core.game.DOT_POP_MS
+import dev.jtrack.core.game.DotSchedule
 import dev.jtrack.core.game.Pt
 import dev.jtrack.core.game.Rgb
 import dev.jtrack.core.game.RoundDetail
@@ -39,6 +41,7 @@ import dev.jtrack.core.game.Side
 import dev.jtrack.core.game.arcPointsInFrame
 import dev.jtrack.core.game.cropRect
 import dev.jtrack.core.game.displayCrop
+import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.game.offsetText
 import dev.jtrack.core.game.screenDirection
@@ -66,11 +69,7 @@ private const val TARGET_STROKE_FRAC = 0.003f
 private const val SMOOTH_STEPS = 3
 private const val PICK_RADIUS_PX = 56f
 
-/** The peaks are added one by one, oldest first, one every this many ms (50 a second), as on the web. */
-private const val DOT_ADD_INTERVAL_MS = 20
-
-/** How long each added dot takes to pop in: from [DOT_POP_SCALE] times its size and clear to its own. */
-private const val DOT_POP_MS = 120
+/** An added dot pops in from this many times its size, and clear, to its own (over [DOT_POP_MS]). */
 private const val DOT_POP_SCALE = 1.8f
 
 /** The still of a round, decoded off the main thread; null while it loads or when the round has none. */
@@ -147,13 +146,15 @@ fun PeaksPlot(
         }
     val shown = displayCrop(crop, w, detail.mirrored)
     var size by remember { mutableStateOf(IntSize.Zero) }
-    // How many peaks have been added so far (fractional: the newest are still popping in). Read only in the draw
-    // phase, so the animation redraws the canvas without recomposing. Zero animator scale (Remove animations) skips it.
-    val added = remember(detail, view) { Animatable(0f) }
-    LaunchedEffect(added) {
-        val n = detail.throws.size
-        val lastPopsIn = n + DOT_POP_MS.toFloat() / DOT_ADD_INTERVAL_MS
-        added.animateTo(lastPopsIn, tween(n * DOT_ADD_INTERVAL_MS + DOT_POP_MS, easing = LinearEasing))
+    // The peaks in time order and when each is added: a pair (left and right) at a time, all in within 5 s.
+    val dots = remember(detail) { detail.throws.sortedBy { it.tSec } }
+    val schedule = remember(dots) { dotSchedule(dots) }
+    // Milliseconds since the dots began to come in. Read only in the draw phase, so the animation redraws the canvas
+    // without recomposing. Zero animator scale (Remove animations) skips it.
+    val elapsedMs = remember(detail, view) { Animatable(0f) }
+    LaunchedEffect(elapsedMs) {
+        val endMs = ((schedule.steps.maxOrNull() ?: 0) * schedule.stepMs + DOT_POP_MS).toFloat()
+        elapsedMs.animateTo(endMs, tween(endMs.toInt(), easing = LinearEasing))
     }
     Canvas(
         modifier
@@ -174,7 +175,7 @@ fun PeaksPlot(
                 scale(-1f, 1f, Offset.Zero)
             }
         }) {
-            drawFrame(detail, view, crop, still, picked, added.value)
+            drawFrame(detail, view, crop, still, picked, dots, schedule, elapsedMs.value)
         }
     }
 }
@@ -186,7 +187,9 @@ private fun DrawScope.drawFrame(
     crop: CropRect,
     still: ImageBitmap?,
     picked: Picked?,
-    added: Float,
+    dots: List<RoundThrow>,
+    schedule: DotSchedule,
+    elapsedMs: Float,
 ) {
     val w = detail.frameWidthPx.toFloat()
     val h = detail.frameHeightPx.toFloat()
@@ -214,10 +217,11 @@ private fun DrawScope.drawFrame(
         for (arc in detail.arcs) drawArc(arc, arcColor(arc, detail.mirrored), unit * STROKE_FRAC)
     } else {
         val endSec = detail.endSec
-        val pop = DOT_POP_MS.toFloat() / DOT_ADD_INTERVAL_MS // a pop's length, in dots added meanwhile
-        for ((i, t) in detail.throws.sortedBy { it.tSec }.withIndex()) {
-            val grown = ((added - i) / pop).coerceIn(0f, 1f)
-            if (grown == 0f) break // the rest are later still
+        // Oldest first, so later throws lie on top.
+        for ((i, t) in dots.withIndex()) {
+            val startMs = schedule.steps[i] * schedule.stepMs
+            val grown = ((elapsedMs - startMs) / DOT_POP_MS).toFloat().coerceIn(0f, 1f)
+            if (grown == 0f) continue // not added yet
             val radius = unit * DOT_FRAC * (DOT_POP_SCALE - (DOT_POP_SCALE - 1f) * grown)
             drawCircle(timeColor(t.tSec / endSec).toColor(), radius, Offset(t.xPx.toFloat(), t.yPx.toFloat()), alpha = grown)
         }

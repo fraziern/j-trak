@@ -653,7 +653,7 @@ body {
   stroke: rgb(255 255 255 / 85%);
   stroke-width: 1.25;
   vector-effect: non-scaling-stroke;
-  /* Added one by one: each dot's delay is set in scatterView.ts (DOT_ADD_INTERVAL_MS). */
+  /* Added a pair at a time: each dot's delay is set in scatterView.ts (dotSchedule; DOT_POP_MS is this 120ms). */
   transform-box: fill-box;
   transform-origin: center;
   animation: dash-dot-in 120ms ease-out backwards;

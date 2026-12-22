@@ -14,14 +14,12 @@ import {
   arcPathD,
   arcPointsInFrame,
   cropRect,
+  dotSchedule,
   timeColor,
   timeGradient,
   viewBoxOf,
 } from './chartMath';
 import { el, svgEl } from '../dom';
-
-/** The peaks are added to the picture one by one, oldest first, one every this many ms (50 a second). */
-export const DOT_ADD_INTERVAL_MS = 20;
 
 /** What the picture shows: a dot for each peak, or the arc of each throw. */
 export type ScatterView = 'peaks' | 'trails';
@@ -109,8 +107,9 @@ function plot(data: ScatterData, view: ScatterView): SVGSVGElement {
       group.append(path);
     }
   }
-  // Oldest first, so later throws lie on top; they pop in in that order (`.dash-dot` in style.css).
+  // Oldest first, so later throws lie on top; they pop in a pair at a time (`.dash-dot` in style.css).
   const dots = trails ? [] : [...data.throws].sort((a, b) => a.tSec - b.tSec);
+  const { steps, stepMs } = dotSchedule(dots);
   for (const [i, t] of dots.entries()) {
     const dot = svgEl('circle', {
       cx: t.xPx,
@@ -119,7 +118,7 @@ function plot(data: ScatterData, view: ScatterView): SVGSVGElement {
       fill: timeColor(t.tSec / data.endSec),
       class: 'dash-dot',
     });
-    dot.style.animationDelay = `${String(i * DOT_ADD_INTERVAL_MS)}ms`;
+    dot.style.animationDelay = `${String(Math.round((steps[i] ?? 0) * stepMs))}ms`;
     dot.append(
       svgEl(
         'title',

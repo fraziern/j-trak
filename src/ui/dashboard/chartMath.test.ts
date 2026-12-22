@@ -3,6 +3,10 @@ import {
   arcPathD,
   arcPointsInFrame,
   cropRect,
+  dotSchedule,
+  DOT_POP_MS,
+  DOT_STEP_MS,
+  DOTS_MAX_MS,
   offsetExtent,
   timeColor,
   timeTicks,
@@ -100,5 +104,24 @@ describe('arcPointsInFrame', () => {
       },
     ];
     expect(arcPointsInFrame(arcs, 1920, 720)).toEqual([{ xPx: 20, yPx: 5 }]);
+  });
+});
+
+describe('dotSchedule', () => {
+  it('adds one left and one right throw at each step, a step every 40 ms', () => {
+    const sides = ['left', 'right', 'left', 'left', 'right'].map((side) => ({ side }));
+    expect(dotSchedule(sides)).toEqual({ steps: [0, 0, 1, 2, 1], stepMs: DOT_STEP_MS });
+  });
+
+  it('fits a long round into 5 s, the last pop included', () => {
+    const throws = Array.from({ length: 1000 }, (_, i) => ({
+      side: i % 2 === 0 ? 'left' : 'right',
+    }));
+    const { steps, stepMs } = dotSchedule(throws);
+    expect(Math.max(...steps) * stepMs + DOT_POP_MS).toBeCloseTo(DOTS_MAX_MS);
+  });
+
+  it('is empty for no throws', () => {
+    expect(dotSchedule([])).toEqual({ steps: [], stepMs: DOT_STEP_MS });
   });
 });
