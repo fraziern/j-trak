@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -89,15 +88,14 @@ class HistoryTrendsTest {
     }
 
     @Test
-    fun weeksStartOnTheGivenDayAndEndWithToday() {
-        val sunday = LocalDate.of(2026, 12, 20)
-        val us = calendarWeeks(sunday, 2, DayOfWeek.SUNDAY)
-        assertEquals(LocalDate.of(2026, 12, 13), us.first().first())
-        assertEquals(listOf(sunday) + List(6) { null }, us.last())
-        val iso = calendarWeeks(sunday, 2, DayOfWeek.MONDAY)
-        assertEquals(LocalDate.of(2026, 12, 7), iso.first().first())
-        assertEquals(sunday, iso.last().last())
-        assertTrue(iso.all { it.size == 7 })
+    fun columnsAreRunsOfDaysEndingWithToday() {
+        val today = LocalDate.of(2026, 12, 20)
+        val columns = calendarColumns(today, 4, 3)
+        assertEquals(4, columns.size)
+        assertTrue(columns.all { it.size == 3 })
+        assertEquals(today.minusDays(11), columns.first().first())
+        assertEquals(today, columns.last().last())
+        assertEquals((11L downTo 0L).map { today.minusDays(it) }, columns.flatten())
     }
 
     @Test
@@ -113,5 +111,21 @@ class HistoryTrendsTest {
         assertEquals("2 of the last 30 days · 7 min", practiceSummary(days, today))
         assertEquals("0 of the last 30 days · 0 min", practiceSummary(emptyMap(), today))
         assertEquals("1 of the last 30 days · under 1 min", practiceSummary(mapOf(today to PracticeDay(0.5, 1)), today))
+    }
+
+    // The columns of historyRowCells: length, balls, pattern, points, hit, throws, streak, run, drops/min, BPM,
+    // spread, own, on tempo.
+    private fun cells(
+        dropsPerMin: String,
+        own: String,
+    ) = listOf("1:00", "3", "cascade", "42", "17/20 85%", "20", "9", "14", dropsPerMin, "96", "0.61", own, "–")
+
+    @Test
+    fun aRoundCardsNumbersArePointsHitsDropsAndSpread() {
+        assertEquals("42 pts · 85% hit · 0.5 drops/min · spread 0.42", roundCardNumbers(cells("0.5", "0.42")))
+        // An older round without analysis leaves out what it lacks.
+        assertEquals("42 pts · 85% hit", roundCardNumbers(cells("–", "–")))
+        val noThrows = cells("–", "–").toMutableList().apply { this[4] = "0/0 –" }
+        assertEquals("0 pts", roundCardNumbers(noThrows.apply { this[3] = "0" }))
     }
 }

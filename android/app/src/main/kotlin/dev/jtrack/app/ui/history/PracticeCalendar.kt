@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.coerceAtMost
@@ -45,14 +44,13 @@ import androidx.compose.ui.unit.sp
 import dev.jtrack.core.game.HistoryChartId
 import dev.jtrack.core.game.PRACTICE_LEVELS
 import dev.jtrack.core.game.PracticeDay
-import dev.jtrack.core.game.calendarWeeks
+import dev.jtrack.core.game.calendarColumns
 import dev.jtrack.core.game.minutesText
 import dev.jtrack.core.game.practiceLevel
 import dev.jtrack.core.game.practiceSummary
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 import java.time.format.TextStyle as DateTextStyle
 
@@ -67,15 +65,15 @@ private val MAX_PITCH = 30.dp
 private val CELL_GAP = 3.dp
 private val SWATCH = 12.dp
 private val CORNER = 3.dp
-private const val MAX_WEEKS = 26
-private const val DAYS_PER_WEEK = 7
+private val LABEL_GAP = 6.dp
 
-/** Month names are at least this many weeks apart, so they do not run into each other. */
-private const val MONTH_LABEL_WEEKS = 3
+/** Days per column: runs of days, not weeks, so the card stays short. */
+private const val ROWS = 3
+private const val MAX_COLUMNS = 30
 
 /**
- * A square per day, a column per week, this week at the right: lighter for more minutes. A tap on a day says its
- * minutes and rounds. [days] holds every round of the shown app, whatever the filters.
+ * A square per day in columns of three, today last: lighter for more minutes. A tap on a day says its minutes and
+ * rounds in place of the summary. [days] holds every round of the shown app, whatever the filters.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,22 +85,24 @@ fun PracticeCalendar(
     var picked by remember(days) { mutableStateOf<LocalDate?>(null) }
     val summary = practiceSummary(days, today)
     Column(
-        Modifier.fillMaxWidth().background(CARD, MaterialTheme.shapes.medium).padding(12.dp),
+        Modifier.fillMaxWidth().background(CARD, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(HistoryChartId.PRACTICE.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp * textScale)
-        Text(summary, color = Color.White, fontSize = 14.sp * textScale)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+            Text(HistoryChartId.PRACTICE.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp * textScale)
+            val said = picked?.let { dayText(it, days[it]) } ?: summary
+            Text(said, color = Color.White, fontSize = 14.sp * textScale)
+        }
         CalendarGrid(days, today, picked, { picked = if (it == picked) null else it }, summary, textScale)
-        picked?.let { Text(dayText(it, days[it]), color = Color.White, fontSize = 13.sp * textScale, fontFamily = FontFamily.Monospace) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             PRACTICE_LEVELS.forEachIndexed { i, name ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(SWATCH).background(LEVEL_COLORS[i], RoundedCornerShape(CORNER)))
                     Text(name, color = MUTED, fontSize = 12.sp * textScale)
                 }
             }
+            Text("· every round, any filter", color = MUTED, fontSize = 12.sp * textScale)
         }
-        Text("Minutes in rounds each day. Counts every round, whatever the filters.", color = MUTED, fontSize = 12.sp * textScale)
     }
 }
 
@@ -115,7 +115,7 @@ private fun dayText(
     return "${DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(date)}: $what"
 }
 
-/** The squares with the month names over them and the day names beside them; as many weeks as fit. */
+/** The squares with month names over the columns where a month starts; as many columns as fit. */
 @Composable
 private fun CalendarGrid(
     days: Map<LocalDate, PracticeDay>,
@@ -129,53 +129,54 @@ private fun CalendarGrid(
         val locale = Locale.getDefault()
         val measurer = rememberTextMeasurer()
         val style = TextStyle(color = MUTED, fontSize = 11.sp * textScale)
-        val firstDay = WeekFields.of(locale).firstDayOfWeek
-        val dayNames =
-            (0L until DAYS_PER_WEEK).map { measurer.measure(firstDay.plus(it).getDisplayName(DateTextStyle.SHORT, locale), style) }
         val density = LocalDensity.current
-        val labelWidth = with(density) { dayNames.maxOf { it.size.width }.toDp() } + 6.dp
-        val labelHeight = with(density) { dayNames.maxOf { it.size.height }.toDp() } + 4.dp
-        val room = maxWidth - labelWidth
-        val weekCount = (room / MIN_PITCH).toInt().coerceIn(1, MAX_WEEKS)
-        val pitch = (room / weekCount).coerceAtMost(MAX_PITCH)
-        val weeks = calendarWeeks(today, weekCount, firstDay)
+        val labelHeight =
+            with(density) {
+                measurer
+                    .measure("Sep", style)
+                    .size.height
+                    .toDp()
+            } + 2.dp
+        val columnCount = (maxWidth / MIN_PITCH).toInt().coerceIn(1, MAX_COLUMNS)
+        val pitch = (maxWidth / columnCount).coerceAtMost(MAX_PITCH)
+        val columns = calendarColumns(today, columnCount, ROWS)
         // The gesture outlives a recomposition, so it reads the callback of now.
         val tap by rememberUpdatedState(onTap)
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(labelHeight + pitch * DAYS_PER_WEEK)
-                .semantics { contentDescription = "Practice calendar, the last $weekCount weeks. $summary" }
-                .pointerInput(weeks, pitch, labelWidth, labelHeight) {
+                .height(labelHeight + pitch * ROWS)
+                .semantics { contentDescription = "Practice calendar, the last ${columnCount * ROWS} days. $summary" }
+                .pointerInput(columns, pitch, labelHeight) {
                     detectTapGestures { at ->
-                        val x = at.x - labelWidth.toPx()
                         val y = at.y - labelHeight.toPx()
-                        val inside = x >= 0 && y >= 0
-                        tap(if (inside) weeks.getOrNull((x / pitch.toPx()).toInt())?.getOrNull((y / pitch.toPx()).toInt()) else null)
+                        val column = columns.getOrNull((at.x / pitch.toPx()).toInt())
+                        tap(if (y >= 0) column?.getOrNull((y / pitch.toPx()).toInt()) else null)
                     }
                 },
         ) {
             val step = pitch.toPx()
             val side = step - CELL_GAP.toPx()
-            val left = labelWidth.toPx()
             val top = labelHeight.toPx()
-            // Every other day's name is enough to find a row.
-            dayNames.forEachIndexed { i, name ->
-                if (i % 2 == 1) drawText(name, topLeft = Offset(0f, top + i * step + (side - name.size.height) / 2))
-            }
-            // A month's name is over its first week; the first one is left out when the next is too close to it.
-            val monthStarts = weeks.indices.filter { w -> w == 0 || weeks[w].first()?.month != weeks[w - 1].first()?.month }
-            monthStarts.forEachIndexed { i, w ->
-                val month = weeks[w].first()?.month ?: return@forEachIndexed
-                val next = monthStarts.getOrNull(i + 1)
-                if (next != null && next - w < MONTH_LABEL_WEEKS) return@forEachIndexed
+            // A month's name is over the column with its 1st (the first column's month too). From the right, so the
+            // newest months win when two would run into each other.
+            val labels =
+                columns.indices.mapNotNull { c ->
+                    val first = columns[c].firstOrNull { it.dayOfMonth == 1 } ?: columns[c].first().takeIf { c == 0 }
+                    first?.let { c to it.month }
+                }
+            var roomEnd = size.width
+            labels.asReversed().forEach { (c, month) ->
                 val name = measurer.measure(month.getDisplayName(DateTextStyle.SHORT, locale), style)
-                if (left + w * step + name.size.width <= size.width) drawText(name, topLeft = Offset(left + w * step, 0f))
+                val x = c * step
+                if (x + name.size.width <= roomEnd) {
+                    drawText(name, topLeft = Offset(x, 0f))
+                    roomEnd = x - LABEL_GAP.toPx()
+                }
             }
-            weeks.forEachIndexed { w, week ->
-                week.forEachIndexed { d, date ->
-                    if (date == null) return@forEachIndexed
-                    val at = Offset(left + w * step, top + d * step)
+            columns.forEachIndexed { c, column ->
+                column.forEachIndexed { r, date ->
+                    val at = Offset(c * step, top + r * step)
                     val corner = CornerRadius(CORNER.toPx())
                     drawRoundRect(LEVEL_COLORS[practiceLevel(days[date])], at, Size(side, side), corner)
                     if (date == picked) {

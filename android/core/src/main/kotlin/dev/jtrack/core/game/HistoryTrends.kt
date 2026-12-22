@@ -1,12 +1,10 @@
 package dev.jtrack.core.game
 
 import dev.jtrack.core.util.jsToFixed
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.time.temporal.TemporalAdjusters
 
 /*
  * The Android app's own charts of the history: a few of the web's charts with a trend over the rounds, and the practice
@@ -127,16 +125,17 @@ fun practiceLevel(day: PracticeDay?): Int {
     return 1 + LEVEL_MIN_MINUTES.count { day.minutes >= it }
 }
 
-/** The calendar's columns, oldest week first and this week last: 7 days each, null for a day still to come. */
-fun calendarWeeks(
+/**
+ * The calendar's columns, oldest first: [rows] days each, read top to bottom, with today the last day of the last
+ * column. They are runs of days, not weeks, so the calendar stays short.
+ */
+fun calendarColumns(
     today: LocalDate,
-    weeks: Int,
-    firstDay: DayOfWeek,
-): List<List<LocalDate?>> {
-    val thisWeek = today.with(TemporalAdjusters.previousOrSame(firstDay))
-    return (weeks - 1 downTo 0).map { back ->
-        (0L..6L).map { day -> thisWeek.minusWeeks(back.toLong()).plusDays(day).takeIf { it <= today } }
-    }
+    columns: Int,
+    rows: Int,
+): List<List<LocalDate>> {
+    val first = today.minusDays(columns.toLong() * rows - 1)
+    return (0 until columns).map { c -> (0 until rows).map { r -> first.plusDays(c.toLong() * rows + r) } }
 }
 
 /** How many days the calendar's summary looks back over, today included. */
@@ -156,3 +155,16 @@ fun minutesText(minutes: Double): String {
     val short = minutes > 0 && minutes < 1
     return if (short) "under 1 min" else "${jsToFixed(minutes, 0)} min"
 }
+
+/**
+ * A history round card's numbers, from [historyRowCells]: points, the share of hits, drops a minute and the spread
+ * about their own center; those the round has.
+ */
+fun roundCardNumbers(cells: List<String>): String =
+    listOf(
+        "${cells[3]} pts",
+        // The hit cell is "17/20 85%": the card keeps the share only.
+        cells[4].substringAfterLast(' ').takeIf { it != "–" }?.let { "$it hit" },
+        cells[8].takeIf { it != "–" }?.let { "$it drops/min" },
+        cells[11].takeIf { it != "–" }?.let { "spread $it" },
+    ).filterNotNull().joinToString(" · ")

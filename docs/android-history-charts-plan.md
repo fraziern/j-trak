@@ -22,11 +22,13 @@ Off by default, switched on in the panel: **Tempo** (BPM), **Longest run without
 - **Charts panel:** a **Charts** button in the history header opens a bottom sheet with a switch for each of the seven. The choice is saved. Four is the default, not a hard cap: switching on extras shows more than four.
 - **Trend:** each line chart draws the rounds as faint, unconnected dots, with a bold line for the average of the last 5 rounds that have a value. The line starts at the 3rd such round. The legend gives the latest trend value and the range.
 - **Calendar:**
-  - Weeks are columns and days are rows, newest week at the right. It shows as many weeks as fit the width, up to 26.
+  - Columns of three days in a row (not weeks), today at the bottom right, as many columns as fit, up to 30. (First built with week columns, up to 26; made shorter on 2026-12-21, see below.)
   - One hue in fixed steps: none, under 2, 2 to 5, 5 to 10, and 10 or more minutes, with a legend.
   - Summary line: "12 of the last 30 days · 84 min".
   - Tapping a day shows its date, minutes and rounds.
   - It ignores the Length, Balls and Pattern filters (practice is practice) and says so. It does follow **Played in**.
+
+**Shorter (2026-12-21).** The user asked for a more compact calendar with about half the days, without full weeks per column, and round cards of at most two lines with icons. The calendar now has three-day columns and puts a tapped day's details in place of its summary line. A card shows the date, length, balls and pattern, then points, share of hits, drops per minute and spread (`roundCardNumbers`), with icon buttons for Open, Edit and Delete; long lines end in an ellipsis.
 
 Six charts leave the screen entirely: Points, Peak height and width spread, Time juggling, Throws, and the two start-to-end changes. Their data stays in the records and the export, and points and throws still show in the tiles or round cards.
 
@@ -38,7 +40,7 @@ Six charts leave the screen entirely: Points, Peak height and width spread, Time
 - `rollingMean(values, window = TREND_WINDOW, minCount = 3)`: skips nulls. Reuses `TREND_WINDOW` from `History.kt`.
 - `trendCharts(records, ids)`: the per-round values, the trend, and a scale from the existing `chartScale`.
 - `practiceDays(records, zone)`: minutes (from `durationSec`) and rounds per `LocalDate`.
-- `calendarWeeks(today, weeks, firstDayOfWeek)`, `practiceLevel(minutes)` and the 30-day summary. `today` and the zone are parameters, so tests are deterministic.
+- `calendarColumns(today, columns, rows)` (first `calendarWeeks`), `practiceLevel(minutes)` and the 30-day summary. `today` and the zone are parameters, so tests are deterministic.
 
 **App**
 

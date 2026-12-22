@@ -12,10 +12,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -118,6 +120,11 @@ class HistoryTest {
         compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText(text))
     }
 
+    /** Scrolls to a round card's icon button, found by what it says to TalkBack. */
+    private fun revealIcon(description: String) {
+        compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasContentDescription(description))
+    }
+
     @Test
     fun showsThisAppsTotalsAndFiltersAndKeepsTheOtherAppApart() {
         show()
@@ -166,8 +173,8 @@ class HistoryTest {
     @Test
     fun opensASavedRoundsDashboard() {
         show()
-        reveal("Open")
-        compose.onAllNodesWithText("Open").onFirst().performClick()
+        revealIcon("Open")
+        compose.onAllNodesWithContentDescription("Open").onFirst().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Peaks").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Round history").assertIsDisplayed()
@@ -184,8 +191,8 @@ class HistoryTest {
     fun editsTheBallsAndPatternOfARound() {
         show()
         val before = runBlocking { repo.records() }
-        reveal("Edit")
-        compose.onAllNodesWithText("Edit").onFirst().performClick()
+        revealIcon("Edit")
+        compose.onAllNodesWithContentDescription("Edit").onFirst().performClick()
         reveal("Save")
         compose.onAllNodesWithText("9").onLast().performClick()
         compose.onNodeWithText("Save").performClick()
@@ -200,8 +207,8 @@ class HistoryTest {
     fun deletesARoundAfterAskingAndClearsEverything() {
         show()
         val before = runBlocking { repo.records().size }
-        reveal("Delete")
-        compose.onAllNodesWithText("Delete").onFirst().performClick()
+        revealIcon("Delete")
+        compose.onAllNodesWithContentDescription("Delete").onFirst().performClick()
         compose.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
         compose.waitUntil(5_000) { runBlocking { repo.records().size } == before - 1 }
         reveal("Delete all rounds")
@@ -246,9 +253,9 @@ class HistoryTest {
             panel.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         Espresso.pressBack()
-        reveal("Edit")
+        revealIcon("Edit")
         shot("history-rounds")
-        compose.onAllNodesWithText("Edit").onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Edit").onFirst().performClick()
         reveal("Save")
         shot("history-edit")
     }
