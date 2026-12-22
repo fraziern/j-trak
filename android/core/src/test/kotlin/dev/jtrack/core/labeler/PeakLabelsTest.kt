@@ -36,12 +36,24 @@ class PeakLabelsTest {
 
     @Test
     fun keepsTwoApexesOnOneFrameWhenTheyAreDifferentBalls() {
-        assertEquals(2, data.addPeak(p(1.0, 100.0, 50.0)).addPeak(p(1.0, 100 + DUPLICATE_RADIUS_PX, 50.0)).peaks.size)
+        assertEquals(
+            2,
+            data
+                .addPeak(p(1.0, 100.0, 50.0))
+                .addPeak(p(1.0, 100 + DUPLICATE_RADIUS_PX, 50.0))
+                .peaks.size,
+        )
     }
 
     @Test
     fun keepsLabelsOnOtherFramesEvenAtTheSamePlace() {
-        assertEquals(2, data.addPeak(p(1.0)).addPeak(p(1.0167)).peaks.size)
+        assertEquals(
+            2,
+            data
+                .addPeak(p(1.0))
+                .addPeak(p(1.0167))
+                .peaks.size,
+        )
     }
 
     @Test

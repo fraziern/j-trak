@@ -298,6 +298,21 @@ Menu button, scroll to **Advanced**. Tracker details on.
 
 **Result:** (write here)
 
+## Ball and peak labelers (branch `feature/android-labelers`, built, not yet tested)
+
+A debug build of the branch installed, and at least one recorded round (Record the camera in rounds). Open the **J-Trak labelers** icon (a second icon of the debug build). Try both postures: the Fold open (landscape) and closed (portrait).
+
+1. **List.** [ ] Every recorded round's `round-<start>.mp4` is listed, newest first, with "0 frames labeled · 0 peaks".
+2. **Peaks: play and step.** Open **Peaks**. [ ] The first frame shows upright, not mirrored, colors right. **Play**: [ ] it plays at 0.25x without stalls; Speed cycles 0.1/0.25/0.5/1x. [ ] −1/+1 step one frame each, quickly, also backwards.
+3. **Peaks: mark.** Pause near a throw's top, step to the highest frame, touch the ball and slide a little. [ ] The loupe shows the ball magnified on the other side with a red cross; the mark lands where the finger lifts. [ ] Touching near it again moves it (one mark, not two). [ ] A long press on a mark deletes it. [ ] **Undo** removes the last mark. [ ] Two fingers zoom and pan; **Fit** resets.
+4. **Balls: suggestions.** Close, open **Balls** on the same video. [ ] Within a second or two dashed boxes appear on the balls (the model), in their colors.
+5. **Balls: edit.** Drag on an empty spot: [ ] a new box follows the finger. Tap an empty spot (nothing selected): [ ] a ball-sized box appears. Drag a box's middle and a corner: [ ] it moves / resizes, and grabbing an edge is easy without zooming. [ ] A color button changes the selected box; **Delete box** removes it.
+6. **Balls: accept.** **Accept**: [ ] the frame steps +10 and the new frame's suggestions follow the balls (carried over). Go back −10: [ ] "accepted", boxes solid. **Un-accept**: [ ] "edited, not accepted".
+7. **Files on the PC.** Pull as in docs/android.md (Label on the phone). [ ] `npm run dev`, then `http://localhost:5173/labeler.html` and `/peaks.html` with the video in `fixtures-private/`: the phone's boxes and marks show on the same frames and spots.
+8. **Rotate / fold** while a labeler is open. [ ] It stays on the same frame with its boxes or marks.
+
+**Result:** (write here)
+
 ## Shutter (branch `exp/android-tracker-rise`, built, not yet tested)
 
 Menu button, scroll to **Advanced**. Tracker details on.

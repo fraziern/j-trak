@@ -150,6 +150,23 @@ To label phone footage (for scoring box by box and for training the detector), *
 
 For each recorded round, `rounds/` gets `round-<start>.mp4`, `round-<start>.video.json` and the round's `round-<end>.log.json`, whose `clip` names the video. The sidecar's `firstFrameLogSec` is the track log's time of the video's first frame: log time = video time + `firstFrameLogSec` (so `tools/scoreLiveRound.py --offset` takes minus that). The camera stamps the encoder's frames on the monotonic clock while its own (and the log's) are on the boot clock, which counts time asleep, so the app adds the difference between the two clocks, read as the recording starts (`encoderClockOffsetNs` in the sidecar). The video starts about 0.33 s after the round's first frame (the encoder starting), so the round's first throw or so may be missing from it. Pull them with `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/ fixtures-private/logs/`, move the video to `fixtures-private/` for the labeler, and give it a standard name. Whether recording costs capture fps or detector rate is still to be checked on the phone (HUD).
 
+### Label on the phone (dev)
+
+Debug builds add a second launcher icon, **J-Trak labelers**: the ball labeler and the peak labeler of the web app (`labeler.html`, `peaks.html`) for touch, on the phone's own videos. Its list shows every MP4 in the app's `rounds/` folder (Record the camera in rounds, above) and at the top of its files folder, newest first, with how many frames are labeled and peaks marked. **Balls** and **Peaks** open a video; labels save as you go.
+
+- **Balls.** Step with −10/−1/+1/+10 (the stride button sets 1, 2, 5, 10 or 30) or the slider. Drag on the picture to draw a box, or tap an empty spot for a box the size of the balls nearby (with a box selected, the first tap only deselects). Drag a box to move it, or its edges and corners to resize; two fingers zoom and pan, **Fit** resets. The color buttons set the selected box's ball, or the next new box's. **Accept** saves the frame's JPEG and its boxes and steps one stride; **Un-accept** takes it back. As on the web, new frames start with dashed suggestions (boxes carried over from the last two accepted frames and the model's), which are saved only on Accept; **Suggest** turns them off and **Model** re-runs the model on the frame. The model is the app's own `ball-416`.
+- **Peaks.** **Play** at the Speed shown (0.1x to 1x), step with −5/−1/+1/+5, then touch the ball at its highest frame: a loupe shows the spot magnified, and the mark goes where the finger lifts. Touching near a mark on the same frame corrects it, a long press on a mark deletes it, **Undo** removes the last one, and ◀ mark / mark ▶ jump between marks.
+
+Files, in `/sdcard/Android/data/dev.jtrack.app/files/` (the same layout as `fixtures-private/`): `labels/<stem>.json`, `labels/<stem>/<frameKey>.jpg` and `peaks/<stem>.json`, where `<stem>` is the video's name without `.mp4`. Copy them to the PC with:
+
+```bash
+adb pull /sdcard/Android/data/dev.jtrack.app/files/labels/. fixtures-private/labels/
+adb pull /sdcard/Android/data/dev.jtrack.app/files/peaks/. fixtures-private/peaks/
+adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/<round>.mp4 fixtures-private/
+```
+
+The video must keep its name until its labels have been renamed with it (the `clip` field and the file names), as for a clip labeled on the PC. To label a PC clip on the phone, or go on with one, push the video into `files/` or `files/rounds/` and its labels into `files/labels/` and `files/peaks/`, after opening the labelers once: they make these folders, and the app cannot read a folder that `adb push` or `adb shell mkdir` made. Frame times are the MP4's own (whole microseconds, as the browser reports them), so labels match between the two labelers frame for frame.
+
 ## Notes
 
 - The application ID (`dev.jtrack.app`, also the Kotlin package) is a placeholder and still has the old name; the app's display name is J-Trak. Both are open (SPEC section 10).

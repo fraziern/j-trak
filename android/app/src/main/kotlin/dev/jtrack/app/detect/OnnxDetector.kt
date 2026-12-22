@@ -41,6 +41,8 @@ class OnnxDetector(
     private val inputSizePx: Int,
     threads: Int = DEFAULT_THREADS,
     private val colorSpace: YuvColorSpace = YuvColorSpace.BT601_FULL,
+    /** False keeps overlapping boxes of different classes (the labeler sorts out colors per box, as on the web). */
+    mergeAcrossClasses: Boolean = true,
 ) : Detector {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
@@ -55,7 +57,7 @@ class OnnxDetector(
     private var letterbox: Letterbox? = null
     private var letterboxKey = 0L
     private var output = FloatArray(0)
-    private val options = PostprocessOptions(mergeAcrossClasses = true)
+    private val options = PostprocessOptions(mergeAcrossClasses = mergeAcrossClasses)
     private val letterboxer = YuvLetterboxer(colorSpace)
 
     init {

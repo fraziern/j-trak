@@ -48,6 +48,12 @@ fun frameKey(tSec: Double): String = keyMicros(tSec).toString().padStart(FRAME_K
 /** JavaScript's `Math.round(tSec * 1e6)` for the times we see (never negative). */
 internal fun keyMicros(tSec: Double): Long = floor(tSec * MICROS_PER_SEC + HALF).toLong()
 
+/** True when both times are the same frame (the same [frameKey]). */
+fun sameFrame(
+    aSec: Double,
+    bSec: Double,
+): Boolean = keyMicros(aSec) == keyMicros(bSec)
+
 fun emptyLabels(
     clip: String,
     videoWidthPx: Double,
@@ -96,12 +102,8 @@ fun parseLabels(json: JsonElement): ClipLabels {
                 boxes.map { b ->
                     val bx = b as? JsonObject ?: bad("box")
                     val ball = bx["ball"].asString()?.takeIf { it in ballColorNames } ?: bad("box ball")
-                    val x1 = bx["x1"].asFinite()
-                    val y1 = bx["y1"].asFinite()
-                    val x2 = bx["x2"].asFinite()
-                    val y2 = bx["y2"].asFinite()
-                    if (x1 == null || y1 == null || x2 == null || y2 == null) bad("box coordinates")
-                    LabelBox(ball, x1, y1, x2, y2)
+                    val c = listOf("x1", "y1", "x2", "y2").map { bx[it].asFinite() ?: bad("box coordinates") }
+                    LabelBox(ball, c[0], c[1], c[2], c[3])
                 },
             )
         }
@@ -145,7 +147,10 @@ fun labelsJson(labels: ClipLabels): JsonObject =
     )
 
 /** The file's text, laid out like the web labeler's `JSON.stringify(labels, null, 1)`. */
-fun serializeLabels(labels: ClipLabels): String = labelerJson.encodeToString(JsonElement.serializer(), labelsJson(labels)) + "\n"
+fun serializeLabels(labels: ClipLabels): String = toFileText(labelsJson(labels))
+
+/** Pretty JSON with a final newline, as the web's dev server writes its files. */
+internal fun toFileText(json: JsonElement): String = labelerJson.encodeToString(JsonElement.serializer(), json) + "\n"
 
 /** The file's stem: the clip name without its extension (`labels/<stem>.json`, `peaks/<stem>.json`). */
 fun clipStem(clip: String): String = clip.substringBeforeLast('.')

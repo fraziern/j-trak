@@ -50,14 +50,30 @@ class LabelsTest {
         val l = emptyLabels("a.mp4", 1920.0, 1080.0).upsertFrame(FrameLabel(1.0, listOf(box)))
         assertEquals(l, parseLabels(serializeLabels(l)))
         val json = labelsJson(l)
+
         fun with(
             key: String,
             v: JsonElement,
         ) = JsonObject(json + (key to v))
 
         fun frameWith(boxJson: JsonObject) =
-            with("frames", JsonArray(listOf(JsonObject(mapOf("tSec" to JsonPrimitive(1), "boxes" to JsonArray(listOf(boxJson)))))))
-        val boxJson = ((json["frames"] as JsonArray)[0] as JsonObject)["boxes"].let { (it as JsonArray)[0] as JsonObject }
+            with(
+                "frames",
+                JsonArray(
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "tSec" to JsonPrimitive(1),
+                                "boxes" to JsonArray(listOf(boxJson)),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        val boxJson =
+            ((json["frames"] as JsonArray)[0] as JsonObject)["boxes"].let {
+                (it as JsonArray)[0] as JsonObject
+            }
         assertMessage("version") { parseLabels(with("version", JsonPrimitive(2))) }
         assertMessage("ball") { parseLabels(frameWith(JsonObject(boxJson + ("ball" to JsonPrimitive("pink"))))) }
         assertMessage("ball") { parseLabels(frameWith(JsonObject(boxJson + ("ball" to JsonPrimitive("light blue"))))) }

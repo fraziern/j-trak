@@ -68,7 +68,10 @@ private fun need(
 ): Mp4Box = box ?: throw IllegalArgumentException("MP4 has no $what")
 
 /** The timescale field of an mvhd or mdhd box (its offset depends on the version). */
-private fun ByteBuffer.timescale(box: Mp4Box): Long = u32(box.start + if (u8(box.start) == 1) V1_TIMESCALE_AT else V0_TIMESCALE_AT)
+private fun ByteBuffer.timescale(box: Mp4Box): Long =
+    u32(
+        box.start + if (u8(box.start) == 1) V1_TIMESCALE_AT else V0_TIMESCALE_AT,
+    )
 
 /**
  * Frame presentation times (seconds, ascending) of the first video track, from the bytes of a `moov` box (header
@@ -116,7 +119,8 @@ fun frameTimesFromMoov(moovBytes: ByteArray): List<Double> {
             }
         }
 
-        // Edit list: leading empty edits delay the start; the first real edit's media_time is the media time shown there.
+        // Edit list: leading empty edits delay the start; the first real edit's media_time is the media time shown
+        // at that point.
         var startDelaySec = 0.0
         var mediaStart = 0L
         var editEndSec = Double.POSITIVE_INFINITY
@@ -140,14 +144,17 @@ fun frameTimesFromMoov(moovBytes: ByteArray): List<Double> {
             }
         }
 
-        val times = decodeTimes.mapIndexed { i, d -> (d + offsets[i] - mediaStart) / timescale + startDelaySec }.sorted()
+        val times =
+            decodeTimes
+                .mapIndexed { i, d -> (d + offsets[i] - mediaStart) / timescale + startDelaySec }
+                .sorted()
         // Frames before the edit's start (e.g. B-frame lead-in) or after its end aren't shown.
         return times.filter { it >= -EPS && it < editEndSec - EPS }.map { maxOf(0.0, it) }
     }
     throw IllegalArgumentException("MP4 has no video track")
 }
 
-/** Finds the top-level moov box and returns its bytes, reading only box headers and moov ([read] gets offset, length). */
+/** Finds the top-level moov box and returns its bytes, reading only box headers and moov ([read]: offset, length). */
 fun readMoov(
     fileSize: Long,
     read: (offset: Long, length: Int) -> ByteArray,

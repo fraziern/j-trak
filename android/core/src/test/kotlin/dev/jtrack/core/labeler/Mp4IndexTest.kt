@@ -37,12 +37,16 @@ class Mp4IndexTest {
         elst: List<Pair<Long, Int>>? = null,
     ): List<Byte> {
         val sttsBox = box("stts", u32(0), u32(stts.size.toLong()), stts.flatMap { (c, d) -> u32(c) + u32(d) })
-        val cttsBox = ctts?.let { box("ctts", u32(0), u32(it.size.toLong()), it.flatMap { (c, o) -> u32(c) + i32(o) }) } ?: emptyList()
-        val edts =
-            elst?.let {
-                box("edts", box("elst", u32(0), u32(it.size.toLong()), it.flatMap { (dur, mt) -> u32(dur) + i32(mt) + u32(0x10000) }))
-            } ?: emptyList()
-        return box("trak", edts, box("mdia", header("mdhd", timescale), hdlr(handler), box("minf", box("stbl", sttsBox, cttsBox))))
+        val cttsEntries = ctts.orEmpty().flatMap { (c, o) -> u32(c) + i32(o) }
+        val cttsBox = if (ctts == null) emptyList() else box("ctts", u32(0), u32(ctts.size.toLong()), cttsEntries)
+        val elstEntries = elst.orEmpty().flatMap { (dur, mt) -> u32(dur) + i32(mt) + u32(0x10000) }
+        val elstBox = if (elst == null) emptyList() else box("elst", u32(0), u32(elst.size.toLong()), elstEntries)
+        val edts = if (elst == null) emptyList() else box("edts", elstBox)
+        return box(
+            "trak",
+            edts,
+            box("mdia", header("mdhd", timescale), hdlr(handler), box("minf", box("stbl", sttsBox, cttsBox))),
+        )
     }
 
     private fun moov(vararg traks: List<Byte>): ByteArray = box("moov", header("mvhd", 1000), *traks).toByteArray()
@@ -71,7 +75,17 @@ class Mp4IndexTest {
     fun appliesBFrameCompositionOffsetsAndTheEditListStart() {
         val times =
             frameTimesFromMoov(
-                moov(trak("vide", 1000, listOf(4L to 100L), listOf(1L to 100, 1L to 400, 1L to 100, 1L to 100), listOf(500L to 100))),
+                moov(
+                    trak(
+                        "vide",
+                        1000,
+                        listOf(4L to 100L),
+                        listOf(1L to 100, 1L to 400, 1L to 100, 1L to 100),
+                        listOf(
+                            500L to 100,
+                        ),
+                    ),
+                ),
             )
         assertTimes(listOf(0.0, 0.2, 0.3, 0.4), times)
     }
@@ -87,16 +101,30 @@ class Mp4IndexTest {
     fun dropsFramesAfterTheEditEndsAndNegativeOffsetsWork() {
         val times =
             frameTimesFromMoov(
-                moov(trak("vide", 1000, listOf(4L to 100L), listOf(1L to 0, 1L to 200, 1L to -100, 1L to -100), listOf(300L to 0))),
+                moov(
+                    trak(
+                        "vide",
+                        1000,
+                        listOf(4L to 100L),
+                        listOf(1L to 0, 1L to 200, 1L to -100, 1L to -100),
+                        listOf(
+                            300L to 0,
+                        ),
+                    ),
+                ),
             )
         assertTimes(listOf(0.0, 0.1, 0.2), times)
     }
 
     @Test
     fun rejectsFilesWithoutAVideoTrackOrAMoov() {
-        val noVideo = assertThrows(IllegalArgumentException::class.java) { frameTimesFromMoov(moov(trak("soun", 1, emptyList()))) }
+        val noVideo =
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { frameTimesFromMoov(moov(trak("soun", 1, emptyList()))) }
         assertTrue(noVideo.message.orEmpty().contains("no video track"))
-        val noMoov = assertThrows(IllegalArgumentException::class.java) { frameTimesFromMoov(box("free", u32(0)).toByteArray()) }
+        val noMoov =
+            assertThrows(IllegalArgumentException::class.java) { frameTimesFromMoov(box("free", u32(0)).toByteArray()) }
         assertTrue(noMoov.message.orEmpty().contains("moov"))
     }
 

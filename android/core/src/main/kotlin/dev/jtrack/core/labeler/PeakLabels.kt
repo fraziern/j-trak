@@ -58,7 +58,8 @@ private fun same(
 fun ClipPeaks.addPeak(label: PeakLabel): ClipPeaks {
     val kept =
         peaks.filter {
-            keyMicros(it.tSec) != keyMicros(label.tSec) || hypot(it.xPx - label.xPx, it.yPx - label.yPx) >= DUPLICATE_RADIUS_PX
+            keyMicros(it.tSec) != keyMicros(label.tSec) ||
+                hypot(it.xPx - label.xPx, it.yPx - label.yPx) >= DUPLICATE_RADIUS_PX
         }
     return copy(peaks = (kept + label).sortedWith(byTime))
 }
@@ -108,7 +109,13 @@ fun ClipPeaks.neighborPeak(
     direction: Int,
 ): PeakLabel? {
     val t = keyMicros(tSec)
-    return if (direction > 0) peaks.firstOrNull { keyMicros(it.tSec) > t } else peaks.lastOrNull { keyMicros(it.tSec) < t }
+    return if (direction >
+        0
+    ) {
+        peaks.firstOrNull { keyMicros(it.tSec) > t }
+    } else {
+        peaks.lastOrNull { keyMicros(it.tSec) < t }
+    }
 }
 
 /** Validates a parsed peaks file; throws [IllegalArgumentException] with the reason. Sorts the labels. */
@@ -144,14 +151,20 @@ fun peaksJson(data: ClipPeaks): JsonObject =
             "peaks" to
                 JsonArray(
                     data.peaks.map {
-                        JsonObject(mapOf("tSec" to jsonNumber(it.tSec), "xPx" to jsonNumber(it.xPx), "yPx" to jsonNumber(it.yPx)))
+                        JsonObject(
+                            mapOf(
+                                "tSec" to jsonNumber(it.tSec),
+                                "xPx" to jsonNumber(it.xPx),
+                                "yPx" to jsonNumber(it.yPx),
+                            ),
+                        )
                     },
                 ),
         ),
     )
 
 /** The file's text, laid out like the web's `JSON.stringify(data, null, 1)`. */
-fun serializePeaks(data: ClipPeaks): String = labelerJson.encodeToString(JsonElement.serializer(), peaksJson(data)) + "\n"
+fun serializePeaks(data: ClipPeaks): String = toFileText(peaksJson(data))
 
 /** "37 peaks, 3.0 s – 44.0 s": what the labeler's status line says. */
 fun peaksSummary(data: ClipPeaks): String {

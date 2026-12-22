@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: the ball and peak labelers (dev tools, like the web's labeler.html and peaks.html) get a launcher
+     entry of their own. Release builds have neither the activity nor its code. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".labeler.LabelerActivity"
+            android:exported="true"
+            android:label="J-Trak labelers"
+            android:taskAffinity="dev.jtrack.app.labeler"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

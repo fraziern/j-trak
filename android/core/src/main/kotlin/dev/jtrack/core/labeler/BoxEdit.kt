@@ -100,7 +100,8 @@ private fun handleAt(
     y: Double,
     tolPx: Double,
 ): Handle? {
-    if (x < box.x1 - tolPx || x > box.x2 + tolPx || y < box.y1 - tolPx || y > box.y2 + tolPx) return null
+    val inReach = x >= box.x1 - tolPx && x <= box.x2 + tolPx && y >= box.y1 - tolPx && y <= box.y2 + tolPx
+    if (!inReach) return null
     val n = abs(y - box.y1) <= tolPx
     val s = abs(y - box.y2) <= tolPx
     val w = abs(x - box.x1) <= tolPx
@@ -162,7 +163,8 @@ fun fillMissingColor(boxes: List<LabelBox>): List<LabelBox> {
     val unknown = boxes.count { it.ball == UNKNOWN_BALL_NAME }
     val colors = boxes.filter { it.ball != UNKNOWN_BALL_NAME }.map { it.ball }.toSet()
     val missing = trioColors.filter { it !in colors }
-    if (unknown != 1 || boxes.size != TRIO || colors.size != 2 || missing.size != 1) return boxes.toList()
+    val oneMissing = unknown == 1 && boxes.size == TRIO && colors.size == 2 && missing.size == 1
+    if (!oneMissing) return boxes.toList()
     return boxes.map { if (it.ball == UNKNOWN_BALL_NAME) it.copy(ball = missing[0]) else it }
 }
 
@@ -177,7 +179,10 @@ fun removeBox(
 }
 
 /** The identity for a new box: the first color (red, green, blue, purple, ...) not yet in the frame. */
-fun nextBallId(boxes: List<LabelBox>): String = identityColors.firstOrNull { id -> boxes.none { it.ball == id } } ?: UNKNOWN_BALL_NAME
+fun nextBallId(boxes: List<LabelBox>): String {
+    val used = boxes.map { it.ball }.toSet()
+    return identityColors.firstOrNull { it !in used } ?: UNKNOWN_BALL_NAME
+}
 
 /**
  * Suggested boxes for a new frame from the nearest accepted frames before it. With two frames, each ball keeps its
@@ -196,7 +201,14 @@ fun carryOver(
     if (tSec - a.tSec > maxGapSec || tSec <= a.tSec) return emptyList()
     return a.boxes
         .map { box ->
-            val earlier = if (b == null || box.ball == UNKNOWN_BALL_NAME) null else b.boxes.firstOrNull { it.ball == box.ball }
+            val earlier =
+                if (b == null ||
+                    box.ball == UNKNOWN_BALL_NAME
+                ) {
+                    null
+                } else {
+                    b.boxes.firstOrNull { it.ball == box.ball }
+                }
             if (b == null || earlier == null || a.tSec <= b.tSec) {
                 box
             } else {
@@ -275,7 +287,19 @@ fun mergeDetections(
                 if (det == null) {
                     box
                 } else {
-                    LabelBox(if (box.ball == UNKNOWN_BALL_NAME) colorFor(det.ball) else box.ball, det.x1, det.y1, det.x2, det.y2)
+                    LabelBox(
+                        if (box.ball ==
+                            UNKNOWN_BALL_NAME
+                        ) {
+                            colorFor(det.ball)
+                        } else {
+                            box.ball
+                        },
+                        det.x1,
+                        det.y1,
+                        det.x2,
+                        det.y2,
+                    )
                 }
             }.toMutableList()
     detected.forEachIndexed { j, det ->

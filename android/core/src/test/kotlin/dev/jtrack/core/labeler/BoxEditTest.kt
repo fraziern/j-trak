@@ -207,7 +207,10 @@ class BoxEditTest {
     fun mergeReachIsTwiceTheLargerSide() {
         val red = b("red", 0, 0, 100, 100)
         val green = b("green", 270, 40, 290, 60)
-        assertEquals(listOf(b("red", 190, 40, 210, 60), green), mergeDetections(listOf(red, green), listOf(det(190, 40, 210, 60)), j))
+        assertEquals(
+            listOf(b("red", 190, 40, 210, 60), green),
+            mergeDetections(listOf(red, green), listOf(det(190, 40, 210, 60)), j),
+        )
     }
 
     @Test
@@ -236,7 +239,10 @@ class BoxEditTest {
     @Test
     fun colorModelNeverMatchesDifferentKnownColors() {
         val red = b("red", 100, 100, 120, 120)
-        assertEquals(listOf(red, b("blue", 200, 100, 220, 120)), mergeDetections(listOf(red), listOf(det(200, 100, 220, 120, "blue")), j))
+        assertEquals(
+            listOf(red, b("blue", 200, 100, 220, 120)),
+            mergeDetections(listOf(red), listOf(det(200, 100, 220, 120, "blue")), j),
+        )
     }
 
     @Test
@@ -272,7 +278,11 @@ class BoxEditTest {
             listOf(b("red", 200, 100, 220, 120), b("unknown", 300, 100, 320, 120), b("unknown", 105, 100, 125, 120)),
             mergeDetections(
                 listOf(red),
-                listOf(det(300, 100, 320, 120, "red"), det(200, 100, 220, 120, "red"), det(105, 100, 125, 120, "unknown")),
+                listOf(
+                    det(300, 100, 320, 120, "red"),
+                    det(200, 100, 220, 120, "red"),
+                    det(105, 100, 125, 120, "unknown"),
+                ),
                 j,
             ),
         )
@@ -284,7 +294,11 @@ class BoxEditTest {
         val unknown = b("unknown", 150, 100, 170, 120)
         assertEquals(
             listOf(b("red", 152, 100, 172, 120), b("unknown", 102, 100, 122, 120)),
-            mergeDetections(listOf(red, unknown), listOf(det(102, 100, 122, 120, "unknown"), det(152, 100, 172, 120, "red")), j),
+            mergeDetections(
+                listOf(red, unknown),
+                listOf(det(102, 100, 122, 120, "unknown"), det(152, 100, 172, 120, "red")),
+                j,
+            ),
         )
     }
 
@@ -300,7 +314,10 @@ class BoxEditTest {
     @Test
     fun colorModelNeverGivesAColorToTwoBoxes() {
         val red = b("red", 100, 100, 120, 120)
-        assertEquals(listOf(red, b("unknown", 1500, 800, 1520, 820)), mergeDetections(listOf(red), listOf(det(1500, 800, 1520, 820, "red")), j))
+        assertEquals(
+            listOf(red, b("unknown", 1500, 800, 1520, 820)),
+            mergeDetections(listOf(red), listOf(det(1500, 800, 1520, 820, "red")), j),
+        )
         val unknown = b("unknown", 500, 100, 520, 120)
         assertEquals(
             listOf(red, b("unknown", 502, 100, 522, 120)),
@@ -314,19 +331,25 @@ class BoxEditTest {
 
     @Test
     fun colorModelAddsLeftoverDetectionsWithTheirColor() {
-        assertEquals(listOf(b("green", 1, 2, 11, 12)), mergeDetections(emptyList(), listOf(det(1, 2, 11, 12, "green")), j))
+        assertEquals(
+            listOf(b("green", 1, 2, 11, 12)),
+            mergeDetections(emptyList(), listOf(det(1, 2, 11, 12, "green")), j),
+        )
     }
 
     // --- fillMissingColor and removeBox ---
 
     @Test
     fun fillMissingColorNamesALoneUnknownBesideTwoColors() {
-        val out = fillMissingColor(listOf(b("red", 0, 0, 10, 10), b("unknown", 20, 0, 30, 10), b("blue", 40, 0, 50, 10)))
+        val out =
+            fillMissingColor(listOf(b("red", 0, 0, 10, 10), b("unknown", 20, 0, 30, 10), b("blue", 40, 0, 50, 10)))
         assertEquals(listOf("red", "green", "blue"), out.map { it.ball })
         assertEquals(b("green", 20, 0, 30, 10), out[1])
-        val first = fillMissingColor(listOf(b("unknown", 0, 0, 10, 10), b("green", 20, 0, 30, 10), b("blue", 40, 0, 50, 10)))
+        val first =
+            fillMissingColor(listOf(b("unknown", 0, 0, 10, 10), b("green", 20, 0, 30, 10), b("blue", 40, 0, 50, 10)))
         assertEquals(listOf("red", "green", "blue"), first.map { it.ball })
-        val last = fillMissingColor(listOf(b("green", 0, 0, 10, 10), b("red", 20, 0, 30, 10), b("unknown", 40, 0, 50, 10)))
+        val last =
+            fillMissingColor(listOf(b("green", 0, 0, 10, 10), b("red", 20, 0, 30, 10), b("unknown", 40, 0, 50, 10)))
         assertEquals(listOf("green", "red", "blue"), last.map { it.ball })
     }
 
@@ -341,14 +364,24 @@ class BoxEditTest {
                 listOf(b("unknown", 0, 0, 10, 10)),
                 listOf(b("purple", 0, 0, 10, 10), b("unknown", 20, 0, 30, 10), b("white", 40, 0, 50, 10)),
                 listOf(b("red", 0, 0, 10, 10), b("unknown", 20, 0, 30, 10), b("lightblue", 40, 0, 50, 10)),
-                listOf(b("red", 0, 0, 10, 10), b("blue", 20, 0, 30, 10), b("red", 40, 0, 50, 10), b("unknown", 60, 0, 70, 10)),
+                listOf(
+                    b("red", 0, 0, 10, 10),
+                    b("blue", 20, 0, 30, 10),
+                    b("red", 40, 0, 50, 10),
+                    b("unknown", 60, 0, 70, 10),
+                ),
                 emptyList(),
             )
         for (boxes in cases) assertEquals(boxes, fillMissingColor(boxes))
     }
 
     private val four =
-        listOf(b("red", 0, 0, 10, 10), b("green", 20, 0, 30, 10), b("unknown", 40, 0, 50, 10), b("green", 60, 0, 70, 10))
+        listOf(
+            b("red", 0, 0, 10, 10),
+            b("green", 20, 0, 30, 10),
+            b("unknown", 40, 0, 50, 10),
+            b("green", 60, 0, 70, 10),
+        )
 
     @Test
     fun removeBoxNamesALoneUnknownOnAnUnacceptedFrame() {
