@@ -1,7 +1,16 @@
-"""Scores a live Android round against peaks marked on a SECOND camera's video of the same round.
+"""Scores a live Android round against peaks marked on a video of the same round.
 
-The phone's own video is not recorded (encoding would disturb the round), so a second camera films
-the juggler. Its audio hears the app's round tones, which gives the clock offset:
+The default video is the phone's own recording (Record the camera in rounds, under Advanced): the round folder
+holds `round-<start>.mp4` and `round-<start>.video.json`, whose `firstFrameLogSec` ties the video's clock to the
+log's exactly. The sidecar is looked up as `<video stem>.video.json` next to the video (rename it with the video),
+else next to the log when the video still has the name the log's `clip` gives. The video shows the frames the
+detector saw, so the marks' positions count too: matching gates on 0.15 s and 2.5 ball diameters, as eval:peaks
+does, and the position error is printed. The offset is not refined, so the timing line shows the app's own lag.
+
+  python tools/scoreLiveRound.py <round-log.json> <phone-video.mp4> [marks.json] [--sidecar FILE]
+
+Without a sidecar the video is taken to be a SECOND camera's. Its audio hears the app's round tones, which
+gives the clock offset:
 
   * the start of a round: 660 Hz (0.15 s) then 990 Hz (0.30 s); the round log's first frame is that moment;
   * the end: 880 Hz (0.4 s) then 440 Hz (0.8 s); 60.4 s later in a 1-minute round.
@@ -21,6 +30,7 @@ Every missed mark is attributed to a stage: no detection near it (detector), det
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -124,10 +134,34 @@ def align_by_peaks(
     return float(np.mean(tied)), float(scores[best]), second
 
 
-def match(marks: list[float], peaks: list[float], gate: float) -> list[tuple[float, float]]:
-    """Closest pairs first, each used once: (mark, peak)."""
+def find_sidecar(video: Path, log_path: Path, log_clip: str | None) -> Path | None:
+    """The phone recording's `.video.json`, or None for a second camera's video (see the module docstring)."""
+    beside_video = video.with_name(f"{video.stem}.video.json")
+    if beside_video.exists():
+        return beside_video
+    if log_clip and video.name == log_clip:
+        beside_log = log_path.with_name(f"{Path(log_clip).stem}.video.json")
+        if beside_log.exists():
+            return beside_log
+    return None
+
+
+def median_ball_diameter(records: list[dict], lo: float, hi: float) -> float:
+    """Median box size (mean of width and height) between `lo` and `hi`, px."""
+    sizes = [(b[2] - b[0] + b[3] - b[1]) / 2 for r in records if r["k"] == "d" and lo <= r["t"] <= hi for b in r["boxes"]]
+    return float(np.median(sizes)) if sizes else float("nan")
+
+
+def match(
+    marks: list[float],
+    peaks: list[float],
+    gate: float,
+    near: Callable[[float, float], bool] | None = None,
+) -> list[tuple[float, float]]:
+    """Closest pairs in time first, each used once: (mark, peak). `near(mark, peak)` adds a gate (position)."""
     pairs = sorted(
-        ((abs(m - p), m, p) for m in marks for p in peaks if abs(m - p) <= gate), key=lambda x: x[0]
+        ((abs(m - p), m, p) for m in marks for p in peaks if abs(m - p) <= gate and (near is None or near(m, p))),
+        key=lambda x: x[0],
     )
     used_m: set[float] = set()
     used_p: set[float] = set()
@@ -146,10 +180,12 @@ def main() -> None:
     ap.add_argument("log")
     ap.add_argument("video")
     ap.add_argument("marks", nargs="?")
-    ap.add_argument("--offset", type=float, help="video time minus log time, seconds")
+    ap.add_argument("--offset", type=float, help="video time minus log time, seconds (a second camera's video)")
+    ap.add_argument("--sidecar", help="the phone recording's .video.json, when it is not found by name")
     args = ap.parse_args()
 
-    log = json.loads(Path(args.log).read_text())
+    log_path = Path(args.log)
+    log = json.loads(log_path.read_text())
     records = log["records"]
     frame_t = [r["t"] for r in records if r["k"] == "f"]
     t0, t1 = frame_t[0], frame_t[-1]
@@ -161,14 +197,21 @@ def main() -> None:
         # the video is not in a fixtures-private/<folder>/: marks live in fixtures-private/peaks/ next to the repo
         marks_path = Path(__file__).resolve().parents[1] / "fixtures-private" / "peaks" / f"{video.stem}.json"
     if not marks_path.exists():
-        raise SystemExit(f"No marks at {marks_path}: mark the second camera's video in /peaks.html first")
-    marks_v = sorted(p["tSec"] for p in json.loads(marks_path.read_text())["peaks"])
+        raise SystemExit(f"No marks at {marks_path}: mark the video in /peaks.html first")
+    marks_file = json.loads(marks_path.read_text())
+    marks_v = sorted(p["tSec"] for p in marks_file["peaks"])
     if not marks_v:
         raise SystemExit("The marks file is empty")
 
+    sidecar_path = Path(args.sidecar) if args.sidecar else find_sidecar(video, log_path, log["meta"].get("clip"))
+    phone_video = sidecar_path is not None and args.offset is None
     span = t1 - t0
     audio = None
-    if args.offset is not None:
+    if phone_video:
+        sidecar = json.loads(sidecar_path.read_text())
+        offset = -float(sidecar["firstFrameLogSec"])
+        print(f"phone recording: offset {offset:.3f} s from {sidecar_path.name} (exact; not refined)")
+    elif args.offset is not None:
         offset = args.offset
         print(f"offset {offset:.3f} s (given)")
     else:
@@ -183,7 +226,7 @@ def main() -> None:
             )
             if best < 1.5 * second:
                 print("WARNING: the best offset is not clearly better than another: check it, or pass --offset")
-    if args.offset is None and audio is not None:
+    if not phone_video and args.offset is None and audio is not None:
         starts = find_pair(audio, START_HZ[0], START_HZ[1], 0.15)
         ends = find_pair(audio, END_HZ[0], END_HZ[1], 0.4)
         if not starts:
@@ -209,17 +252,41 @@ def main() -> None:
 
     marks = [m - offset for m in marks_v]  # in log time
     found = [p["t"] for p in peaks]
-    # Refine: the offset within +-0.12 s that minimizes the median |dt| of the matched pairs. Less than half the time
-    # between throws (about 0.3 s): a wider search can slip to the neighboring throw and match every mark to it.
-    best_shift, best_med = 0.0, 1e9
-    for shift in np.arange(-0.12, 0.1201, 0.005):
-        pairs = match([m + shift for m in marks], found, MATCH_GATE_SEC)
-        if len(pairs) >= 0.5 * len(marks):
-            med = float(np.median([abs(m - p) for m, p in pairs]))
-            if med < best_med:
-                best_shift, best_med = float(shift), med
-    marks = [m + best_shift for m in marks]
-    print(f"refined by {best_shift * 1000:+.0f} ms (audio output latency and frame timing); median |dt| {best_med * 1000:.0f} ms")
+    if not phone_video:
+        # Refine: the offset within +-0.12 s that minimizes the median |dt| of the matched pairs. Less than half the
+        # time between throws (about 0.3 s): a wider search can slip to the neighboring throw and match every mark to it.
+        best_shift, best_med = 0.0, 1e9
+        for shift in np.arange(-0.12, 0.1201, 0.005):
+            pairs = match([m + shift for m in marks], found, MATCH_GATE_SEC)
+            if len(pairs) >= 0.5 * len(marks):
+                med = float(np.median([abs(m - p) for m, p in pairs]))
+                if med < best_med:
+                    best_shift, best_med = float(shift), med
+        marks = [m + best_shift for m in marks]
+        print(f"refined by {best_shift * 1000:+.0f} ms (audio output latency and frame timing); median |dt| {best_med * 1000:.0f} ms")
+
+    # Positions count only on the phone's own video, and only when it is the log's frame size.
+    near = None
+    diameter_px = float("nan")
+    mark_xy: dict[float, list[tuple[float, float]]] = {}
+    peak_xy: dict[float, list[tuple[float, float]]] = {}
+    if phone_video:
+        size = (marks_file.get("videoWidthPx"), marks_file.get("videoHeightPx"))
+        if size != (log["meta"]["widthPx"], log["meta"]["heightPx"]):
+            print(f"marks are on a {size[0]}x{size[1]} video, the log is {log['meta']['widthPx']}x{log['meta']['heightPx']}: time only")
+        else:
+            for p in marks_file["peaks"]:
+                mark_xy.setdefault(p["tSec"] - offset, []).append((p["xPx"], p["yPx"]))
+            for p in peaks:
+                peak_xy.setdefault(p["t"], []).append((p["x"], p["y"]))
+            diameter_px = median_ball_diameter(records, min(marks), max(marks))
+            gate_px = 2.5 * diameter_px
+
+            def near(m: float, p: float) -> bool:
+                return dist_px(m, p) <= gate_px
+
+    def dist_px(m: float, p: float) -> float:
+        return min(float(np.hypot(a[0] - b[0], a[1] - b[1])) for a in mark_xy[m] for b in peak_xy[p])
 
     # Marks outside the round (the countdown, after the end tones) have no peaks to match: leave them out.
     outside = [m for m in marks if not (t0 - 0.1 <= m <= t1 + 0.1)]
@@ -231,7 +298,7 @@ def main() -> None:
     # Judge only the stretch the marks cover, as eval:peaks does.
     lo, hi = min(marks) - 0.05, max(marks) + 0.05
     inside = [p for p in peaks if lo <= p["t"] <= hi]
-    pairs = match(marks, [p["t"] for p in inside], MATCH_GATE_SEC)
+    pairs = match(marks, [p["t"] for p in inside], MATCH_GATE_SEC, near)
     matched_m = {m for m, _ in pairs}
     matched_p = {p for _, p in pairs}
     missed = [m for m in marks if m not in matched_m]
@@ -244,6 +311,12 @@ def main() -> None:
     print(f"extra      {len(extra)} ({len(extra) - len(counted_extra)} ignored as low passes, {len(counted_extra)} counted)")
     if dts:
         print(f"timing     median {np.median(dts) * 1000:+.0f} ms, spread (p5..p95) {np.percentile(dts, 5) * 1000:+.0f}..{np.percentile(dts, 95) * 1000:+.0f} ms")
+    if near is not None and pairs:
+        errs = np.array([dist_px(m, p) for m, p in pairs])
+        print(
+            f"position   mean {errs.mean():.1f} px = {errs.mean() / diameter_px:.2f} diameters "
+            f"(median {np.median(errs) / diameter_px:.2f}, p90 {np.percentile(errs, 90) / diameter_px:.2f}; ball {diameter_px:.0f} px)"
+        )
 
     det = [(r["t"], len(r["boxes"])) for r in records if r["k"] == "d"]
     tracks = [(r["t"], len(r["tracks"])) for r in records if r["k"] == "f"]
