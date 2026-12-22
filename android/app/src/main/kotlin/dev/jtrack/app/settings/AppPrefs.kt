@@ -1,5 +1,8 @@
 package dev.jtrack.app.settings
 
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
+import dev.jtrack.core.game.HistoryChartId
+
 /** The text sizes of the round clock, score and countdown: readable at 2 m. */
 enum class TextSize(
     val label: String,
@@ -36,6 +39,8 @@ data class AppPrefs(
      * blurs fast balls less; its ISO keeps the brightness auto exposure had as it was set.
      */
     val shutter: Int = 0,
+    /** The charts the history shows; may be empty. */
+    val historyCharts: Set<HistoryChartId> = DEFAULT_HISTORY_CHARTS,
 )
 
 /** The beep delay slider's range and step, in milliseconds. */

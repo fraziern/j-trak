@@ -5,9 +5,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.jtrack.app.capture.SHUTTER_CHOICES
 import dev.jtrack.app.pipeline.TOUCH_MAX_RADIUS_FRAC
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
+import dev.jtrack.core.game.HistoryChartId
 import dev.jtrack.core.game.Settings
 import dev.jtrack.core.game.parseSettings
 import dev.jtrack.core.game.serializeSettings
@@ -24,6 +27,11 @@ private val DOUBLE_TAP_KEY = booleanPreferencesKey("doubleTapStart")
 private val BEEP_DELAY_KEY = intPreferencesKey("beepDelayMs")
 private val RECORD_CAMERA_KEY = booleanPreferencesKey("recordCamera")
 private val SHUTTER_KEY = intPreferencesKey("shutter")
+private val HISTORY_CHARTS_KEY = stringSetPreferencesKey("historyCharts")
+
+/** The saved charts: the default ones when none were ever saved; a name this version does not know is left out. */
+internal fun historyChartsOf(names: Set<String>?): Set<HistoryChartId> =
+    if (names == null) DEFAULT_HISTORY_CHARTS else HistoryChartId.entries.filter { it.name in names }.toSet()
 
 /**
  * The saved setup, kept in a DataStore as the web app's settings JSON text (core `parseSettings` and
@@ -51,6 +59,7 @@ class SettingsStore(
             beepDelayMs = p[BEEP_DELAY_KEY]?.coerceIn(0, MAX_BEEP_DELAY_MS) ?: 0,
             recordCamera = p[RECORD_CAMERA_KEY] ?: false,
             shutter = p[SHUTTER_KEY]?.takeIf { it in SHUTTER_CHOICES } ?: 0,
+            historyCharts = historyChartsOf(p[HISTORY_CHARTS_KEY]),
         )
     }
 
@@ -64,6 +73,7 @@ class SettingsStore(
             it[BEEP_DELAY_KEY] = prefs.beepDelayMs
             it[RECORD_CAMERA_KEY] = prefs.recordCamera
             it[SHUTTER_KEY] = prefs.shutter
+            it[HISTORY_CHARTS_KEY] = prefs.historyCharts.map { c -> c.name }.toSet()
         }
     }
 

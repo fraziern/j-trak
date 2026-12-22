@@ -2,6 +2,8 @@ package dev.jtrack.app.settings
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
+import dev.jtrack.core.game.HistoryChartId
 import dev.jtrack.core.game.defaultSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,5 +37,16 @@ class SettingsStoreTest {
             val changed = AppPrefs(TextSize.HUGE, haptics = false, countdownSec = 10, spoken = false, doubleTapStart = true)
             store.savePrefs(changed)
             assertEquals(changed, store.loadPrefs())
+        }
+
+    @Test
+    fun theChosenHistoryChartsComeBackAsSaved() =
+        runBlocking {
+            for (charts in listOf(setOf(HistoryChartId.TEMPO, HistoryChartId.PRACTICE), emptySet())) {
+                store.savePrefs(AppPrefs(historyCharts = charts))
+                assertEquals(charts, store.loadPrefs().historyCharts)
+            }
+            assertEquals(DEFAULT_HISTORY_CHARTS, historyChartsOf(null))
+            assertEquals(setOf(HistoryChartId.DROPS), historyChartsOf(setOf("DROPS", "A_LATER_CHART")))
         }
 }

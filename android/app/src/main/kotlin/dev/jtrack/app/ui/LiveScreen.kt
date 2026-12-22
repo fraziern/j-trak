@@ -118,6 +118,7 @@ import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
+import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MISS_MARKER_SEC
@@ -427,6 +428,14 @@ fun LiveScreen(
                 pipeline::importHistory,
                 { historyOpen = false },
                 Modifier.fillMaxSize(),
+                charts = shown?.options?.prefs?.historyCharts ?: DEFAULT_HISTORY_CHARTS,
+                onChart = { id, on ->
+                    pipeline.game.changeOptions { c ->
+                        val charts = c.prefs.historyCharts
+                        c.copy(prefs = c.prefs.copy(historyCharts = if (on) charts + id else charts - id))
+                    }
+                    pipeline.refreshView() // also with the camera stopped
+                },
             )
         }
     }
@@ -1174,7 +1183,7 @@ private fun BeepDelayRow(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
