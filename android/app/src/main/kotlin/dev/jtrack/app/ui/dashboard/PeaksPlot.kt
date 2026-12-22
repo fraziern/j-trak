@@ -2,11 +2,15 @@ package dev.jtrack.app.ui.dashboard
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -61,6 +65,13 @@ private const val STROKE_FRAC = 0.004f
 private const val TARGET_STROKE_FRAC = 0.003f
 private const val SMOOTH_STEPS = 3
 private const val PICK_RADIUS_PX = 56f
+
+/** The peaks are added one by one, oldest first, one every this many ms (50 a second), as on the web. */
+private const val DOT_ADD_INTERVAL_MS = 20
+
+/** How long each added dot takes to pop in: from [DOT_POP_SCALE] times its size and clear to its own. */
+private const val DOT_POP_MS = 120
+private const val DOT_POP_SCALE = 1.8f
 
 /** The still of a round, decoded off the main thread; null while it loads or when the round has none. */
 @Composable
@@ -136,6 +147,14 @@ fun PeaksPlot(
         }
     val shown = displayCrop(crop, w, detail.mirrored)
     var size by remember { mutableStateOf(IntSize.Zero) }
+    // How many peaks have been added so far (fractional: the newest are still popping in). Read only in the draw
+    // phase, so the animation redraws the canvas without recomposing. Zero animator scale (Remove animations) skips it.
+    val added = remember(detail, view) { Animatable(0f) }
+    LaunchedEffect(added) {
+        val n = detail.throws.size
+        val lastPopsIn = n + DOT_POP_MS.toFloat() / DOT_ADD_INTERVAL_MS
+        added.animateTo(lastPopsIn, tween(n * DOT_ADD_INTERVAL_MS + DOT_POP_MS, easing = LinearEasing))
+    }
     Canvas(
         modifier
             .fillMaxWidth()
@@ -155,7 +174,7 @@ fun PeaksPlot(
                 scale(-1f, 1f, Offset.Zero)
             }
         }) {
-            drawFrame(detail, view, crop, still, picked)
+            drawFrame(detail, view, crop, still, picked, added.value)
         }
     }
 }
@@ -167,6 +186,7 @@ private fun DrawScope.drawFrame(
     crop: CropRect,
     still: ImageBitmap?,
     picked: Picked?,
+    added: Float,
 ) {
     val w = detail.frameWidthPx.toFloat()
     val h = detail.frameHeightPx.toFloat()
@@ -194,8 +214,12 @@ private fun DrawScope.drawFrame(
         for (arc in detail.arcs) drawArc(arc, arcColor(arc, detail.mirrored), unit * STROKE_FRAC)
     } else {
         val endSec = detail.endSec
-        for (t in detail.throws.sortedBy { it.tSec }) {
-            drawCircle(timeColor(t.tSec / endSec).toColor(), unit * DOT_FRAC, Offset(t.xPx.toFloat(), t.yPx.toFloat()))
+        val pop = DOT_POP_MS.toFloat() / DOT_ADD_INTERVAL_MS // a pop's length, in dots added meanwhile
+        for ((i, t) in detail.throws.sortedBy { it.tSec }.withIndex()) {
+            val grown = ((added - i) / pop).coerceIn(0f, 1f)
+            if (grown == 0f) break // the rest are later still
+            val radius = unit * DOT_FRAC * (DOT_POP_SCALE - (DOT_POP_SCALE - 1f) * grown)
+            drawCircle(timeColor(t.tSec / endSec).toColor(), radius, Offset(t.xPx.toFloat(), t.yPx.toFloat()), alpha = grown)
         }
     }
     detail.targets?.let { t ->
