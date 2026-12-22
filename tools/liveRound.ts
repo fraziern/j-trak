@@ -31,6 +31,8 @@
  *   frames when the clip runs at full speed, sees nearly every frame: use it for detection recall.
  *   The tracker then runs under easier conditions than live, so do not use it for peak scores.
  * - Clips are names in fixtures-private/ (train/ or test/).
+ * - The page's console errors and warnings are printed (`page error: ...`): a detector that fails
+ *   to start or stops leaves a run with no detections, and this says why.
  * Live-camera rounds need a person: use the app with `?autolog`, which stores the log
  * the same way when each round ends.
  */
@@ -137,6 +139,14 @@ ws.onmessage = (m) => {
   else if (d.method === 'Runtime.exceptionThrown') {
     const x = (d.params as { exceptionDetails: { text: string } }).exceptionDetails;
     console.log('  page exception:', x.text);
+  } else if (d.method === 'Runtime.consoleAPICalled') {
+    // The app reports a detector that failed to start or stopped (e.g. a lost WebGPU device)
+    // with console.error/warn and carries on without it, so a run can end with no detections.
+    const p = d.params as { type: string; args: { value?: unknown; description?: string }[] };
+    if (p.type === 'error' || p.type === 'warning') {
+      const text = p.args.map((a) => a.description ?? String(a.value)).join(' ');
+      console.log(`  page ${p.type}: ${text.split('\n').slice(0, 3).join(' | ')}`);
+    }
   }
 };
 const send = (method: string, params: object = {}): Promise<Record<string, unknown>> =>

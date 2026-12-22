@@ -8,9 +8,17 @@ blue (per color: found, named right, and what they were called), and writes both
 fixtures-private/runs/eval-<name>.json. Pretrained COCO models are limited
 to "sports ball", the class the app uses before fine-tuning.
 
+Which head is scored matters (2026-12-22): YOLO26 has a one-to-many head (needs NMS) and a
+one-to-one, NMS-free head, and on hard clips the one-to-one head finds far fewer balls. A
+`.pt` is scored with the one-to-many head plus NMS, which is what train.py exports since
+then (raw layout, NMS in the apps). To score exactly what an app ships, give the exported
+`.onnx`: an older end-to-end export (output [1, 300, 6]) runs the one-to-one head, as the
+apps do. Each model's line in the output names its head.
+
     python training/evaluate.py --clip A2=_A2_ --clip G3=_G3_ \\
         --model pretrained=training/weights/yolo26n.pt \\
-        --model ball=fixtures-private/runs/ball-color-h1-g4/weights/best.pt
+        --model ball=fixtures-private/runs/ball-color-h1-g4/weights/best.pt \\
+        --model shipped=public/models/ball-416.onnx
 """
 
 from __future__ import annotations
@@ -22,6 +30,7 @@ import sys
 from pathlib import Path
 
 os.environ["YOLO_OFFLINE"] = "1"  # before ultralytics is imported: no analytics, no downloads
+os.environ["YOLO_AUTOINSTALL"] = "false"  # loading an .onnx must not pip-install onnxruntime-gpu
 
 TRAINING = Path(__file__).resolve().parent
 sys.path.append(str(TRAINING / "experiments"))
@@ -39,6 +48,16 @@ class SportsBallOnly:
 
     def predict(self, *args, **kwargs):
         return self.model.predict(*args, classes=[COCO_SPORTS_BALL], **kwargs)
+
+
+def head_of(path: Path) -> str:
+    """Which detection head a model file is scored with (see the module docstring)."""
+    if path.suffix != ".onnx":
+        return "one-to-many head + NMS (.pt)"
+    import onnx
+
+    dims = [d.dim_value for d in onnx.load(path, load_external_data=False).graph.output[0].type.tensor_type.shape.dim]
+    return "one-to-one head, NMS-free (end-to-end .onnx)" if dims[-1] == 6 else "one-to-many head + NMS (raw .onnx)"
 
 
 def is_coco(names: dict[int, str]) -> bool:
@@ -116,7 +135,7 @@ def pair(text: str) -> tuple[str, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--clip", type=pair, action="append", required=True, help="name=clip-name substring")
-    parser.add_argument("--model", type=pair, action="append", required=True, help="name=path to a .pt")
+    parser.add_argument("--model", type=pair, action="append", required=True, help="name=path to a .pt or an exported .onnx")
     parser.add_argument(
         "--imgsz", type=int, default=416, help="input size for every --model; score models trained at other sizes in separate runs"
     )
@@ -128,9 +147,11 @@ def main() -> int:
 
     models = {}
     for name, path in args.model:
-        model = YOLO(str(Path(path).resolve()))
+        resolved = Path(path).resolve()
+        model = YOLO(str(resolved), task="detect")
         # Our ball models name colors; a COCO model is held to 'sports ball'.
         models[name] = SportsBallOnly(model) if is_coco(model.names) else model
+        print(f"model {name}: {resolved.name}, {head_of(resolved)}")
 
     results: dict[str, dict] = {}
     for clip_name, sub in args.clip:

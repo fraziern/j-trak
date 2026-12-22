@@ -6,7 +6,7 @@ exports the best weights in the browser's format. Everything is written inside
 fixtures-private/ because the weights are trained on private footage (SPEC D12):
 
     fixtures-private/runs/<name>/          Ultralytics run: weights/best.pt, plots, results.csv
-    fixtures-private/models/ball-<S>.onnx  latest model, input S x S, output [1, 300, 6]
+    fixtures-private/models/ball-<S>.onnx  latest model, input S x S, raw output [1, 4 + classes, N]
     fixtures-private/models/ball-<S>.json  its class names by id, for the labeler
 
 Ultralytics runs offline (YOLO_OFFLINE=1): no usage analytics and no weight downloads, so the
@@ -129,9 +129,10 @@ def main() -> int:
 
     trained = YOLO(str(best))
 
-    target = export_onnx(
-        trained, args.imgsz, args.opset, end2end=args.base.startswith("yolo26"), target=FIXTURES / "models" / f"ball-{args.imgsz}.onnx"
-    )
+    # The one-to-many head (raw layout, NMS in the apps), not YOLO26's NMS-free one-to-one head:
+    # on hard clips the one-to-one head finds far fewer balls (dark shirt 70% vs 95%, 2026-12-22),
+    # and evaluate.py scores a .pt with the one-to-many head, so its numbers now match the apps.
+    target = export_onnx(trained, args.imgsz, args.opset, end2end=False, target=FIXTURES / "models" / f"ball-{args.imgsz}.onnx")
     # The labeler reads the class names from here (ONNX Runtime Web doesn't expose the
     # model's metadata). Written after the export, so it never describes an older model.
     names = [trained.names[i] for i in sorted(trained.names)]

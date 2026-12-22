@@ -1096,7 +1096,18 @@ detection.onStatusChange = () => {
   // A paused clip presents no new frame, so detect the one on screen once the model is ready.
   const video = activeSource?.video;
   if (detection.isReady && video?.paused === true) {
-    detection.detectFrame(video, video.currentTime);
+    if (video.readyState >= 2 /* HAVE_CURRENT_DATA */) {
+      detection.detectFrame(video, video.currentTime);
+    } else {
+      // The model was ready before the clip's first frame: detect that frame when it arrives.
+      video.addEventListener(
+        'loadeddata',
+        () => {
+          if (video.paused) detection.detectFrame(video, video.currentTime);
+        },
+        { once: true },
+      );
+    }
   }
 };
 void detection.configure();

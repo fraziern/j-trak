@@ -29,8 +29,10 @@ def export_onnx(model, imgsz: int, opset: int, end2end: bool, target: Path) -> P
     """Exports a loaded Ultralytics model to ONNX in the browser's format and moves it to target.
 
     Static 1x3xSxS input, fp32: simplest for ORT Web; the browser letterboxes to S. With
-    end2end (YOLO26's NMS-free head) the output is final boxes [1, 300, 6]; YOLO11 has no
-    such head, and its raw [1, 4 + classes, N] output needs NMS.
+    end2end (YOLO26's NMS-free one-to-one head) the output is final boxes [1, 300, 6];
+    without it (and always for YOLO11) it is the raw [1, 4 + classes, N] one-to-many output,
+    which needs NMS. train.py exports the ball models raw: the one-to-one head finds far fewer
+    balls on hard clips.
     """
     exported = Path(
         model.export(

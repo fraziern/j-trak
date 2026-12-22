@@ -52,6 +52,9 @@ function message(err: unknown): string {
  *   dropped, but the detection still counts as in flight until it settles, so seeking can
  *   never queue a backlog of work in the worker.
  */
+/** HTMLMediaElement.HAVE_CURRENT_DATA: the frame at the current position is decoded. */
+const haveCurrentData = 2;
+
 export class DetectionController {
   private model: DetectorModel | null = null;
   private selectedModel: DetectorModel | null = null;
@@ -265,7 +268,13 @@ export class DetectionController {
     }
     const widthPx = video.videoWidth;
     const heightPx = video.videoHeight;
-    if (widthPx === 0 || heightPx === 0) return;
+    // No frame decoded yet (the size is known before the first frame is): createImageBitmap
+    // would throw "The image source is not usable", and a failed detection turns the model off.
+    // This happened when the model became ready while a freshly loaded clip had no frame yet;
+    // the clip's first presented frame (or a seek, when paused) asks again.
+    if (widthPx === 0 || heightPx === 0 || video.readyState < haveCurrentData) {
+      return;
+    }
     this.inFlight = true;
     this.cadence.started();
     const gen = this.configGen;

@@ -128,6 +128,10 @@ function setup(
   const video = document.createElement('video');
   Object.defineProperty(video, 'videoWidth', { value: 1920 });
   Object.defineProperty(video, 'videoHeight', { value: 1080 });
+  Object.defineProperty(video, 'readyState', {
+    value: 4 /* HAVE_ENOUGH_DATA */,
+    configurable: true,
+  });
   return { controller, detector, video, modelSelect, backendSelect, classSelect };
 }
 
@@ -140,6 +144,19 @@ async function readyController(): Promise<ReturnType<typeof setup>> {
 }
 
 describe('DetectionController', () => {
+  it('waits for a decoded frame: a video with only its size known is skipped, not failed', async () => {
+    const { controller, detector, video } = await readyController();
+    Object.defineProperty(video, 'readyState', { value: 1 /* HAVE_METADATA */ });
+    controller.detectFrame(video, 0);
+    await flush();
+    expect(detector.detects).toHaveLength(0);
+    expect(controller.isReady).toBe(true); // still on: the next frame will be detected
+    Object.defineProperty(video, 'readyState', { value: 2 /* HAVE_CURRENT_DATA */ });
+    controller.detectFrame(video, 0.02);
+    await flush();
+    expect(detector.detects).toHaveLength(1);
+  });
+
   it('keeps only sports balls by default; "All (debug)" re-inits keeping every class', async () => {
     const { detector, classSelect } = await readyController();
     expect(detector.configs[0]?.classIds).toEqual([32]);
