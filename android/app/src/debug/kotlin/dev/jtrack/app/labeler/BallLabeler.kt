@@ -110,6 +110,9 @@ class BallLabeler(
     private var drag: Drag? = null
     private var suggestSeq = 0
 
+    /** Set when the labeler closes: its video is being released, so nothing may decode any more. */
+    private var closed = false
+
     private sealed class Drag(
         val before: List<LabelBox>,
         val selectedBefore: Int?,
@@ -130,9 +133,20 @@ class BallLabeler(
         ) : Drag(before, selectedBefore)
     }
 
+    /** Shows the first frame. Saved labels for another video size are refused, as on the web. */
     fun open(labelsOnDisk: ClipLabels?) {
-        if (labelsOnDisk != null) labels = labelsOnDisk.copy(videoWidthPx = widthPx, videoHeightPx = heightPx)
+        if (labelsOnDisk != null) {
+            checkSameSize("labels", labelsOnDisk.videoWidthPx, labelsOnDisk.videoHeightPx, widthPx, heightPx)
+            labels = labelsOnDisk
+        }
         go(0)
+    }
+
+    /** Stops all decoding before the video is released; saves already queued still land. */
+    fun close() {
+        closed = true
+        navigation?.cancel()
+        suggestSeq++
     }
 
     val frameCount get() = frames.times.size
@@ -145,7 +159,7 @@ class BallLabeler(
 
     fun go(target: Int) {
         val i = target.coerceIn(0, frames.times.lastIndex)
-        if (busy) return
+        if (busy || closed) return
         leaveFrame()
         index = i
         navigation?.cancel()
@@ -275,6 +289,7 @@ class BallLabeler(
             pendingBall = if (pendingBall == ball) null else ball
             return
         }
+        if (!canEdit()) return
         boxes = boxes.mapIndexed { j, b -> if (j == i) b.copy(ball = ball) else b }
         edited()
     }
@@ -337,7 +352,12 @@ class BallLabeler(
         val d = drag ?: return
         drag = null
         when (d) {
-            is Drag.Edit -> if (moved && boxes != d.before) edited()
+            is Drag.Edit ->
+                if (!moved) {
+                    boxes = d.before // a tap: wiggles under the touch slop are not an edit
+                } else if (boxes != d.before) {
+                    edited()
+                }
             is Drag.Draw -> {
                 val drawn = drawing
                 drawing = null

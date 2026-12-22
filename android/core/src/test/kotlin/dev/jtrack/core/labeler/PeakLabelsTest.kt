@@ -141,4 +141,20 @@ class PeakLabelsTest {
         val e = assertThrows(IllegalArgumentException::class.java) { block() }
         assertTrue("'${e.message}' should mention $part", e.message.orEmpty().contains(part))
     }
+
+    @Test
+    fun serializedTextIsTheWebsByteForByte() {
+        // From Node: `${JSON.stringify(data, null, 1)}\n`, as src/peaks/api.ts saves it
+        val one = emptyPeaks("a.mp4", 1280.0, 720.0).addPeak(PeakLabel(1.5, 100.0, 50.75))
+        assertEquals(
+            "{\n \"version\": 1,\n \"clip\": \"a.mp4\",\n \"videoWidthPx\": 1280,\n \"videoHeightPx\": 720,\n" +
+                " \"peaks\": [\n  {\n   \"tSec\": 1.5,\n   \"xPx\": 100,\n   \"yPx\": 50.75\n  }\n ]\n}\n",
+            serializePeaks(one),
+        )
+        assertEquals(
+            "{\n \"version\": 1,\n \"clip\": \"b.mp4\",\n \"videoWidthPx\": 1280,\n \"videoHeightPx\": 720,\n" +
+                " \"peaks\": []\n}\n",
+            serializePeaks(emptyPeaks("b.mp4", 1280.0, 720.0)),
+        )
+    }
 }

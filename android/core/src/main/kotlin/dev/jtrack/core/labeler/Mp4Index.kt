@@ -165,6 +165,7 @@ fun readMoov(
         var size = header.u32(0)
         val type = header.type(FOURCC)
         if (size == 1L) {
+            require(header.limit() >= LARGE_HEADER) { "Truncated MP4 box '$type'" }
             size = header.getLong(HEADER)
         } else if (size == 0L) {
             size = fileSize - at

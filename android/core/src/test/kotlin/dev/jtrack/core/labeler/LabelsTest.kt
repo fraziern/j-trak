@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -22,6 +23,39 @@ class LabelsTest {
         assertTrue(frameKey(0.0170001) < frameKey(0.034))
         // A 90 kHz frame time, as phone MP4s have: 1500 / 90000 s rounds to 16667 us, as JavaScript's Math.round does
         assertEquals("0000016667", frameKey(1500.0 / 90000))
+    }
+
+    @Test
+    fun keyMicrosRoundsHalvesUpAsJavaScriptMathRound() {
+        // Expected values from Node: Math.round(t * 1e6)
+        assertEquals(1L, keyMicros(0.0000005))
+        assertEquals(2L, keyMicros(0.0000015))
+        assertEquals(3L, keyMicros(0.0000025))
+        assertEquals(1_000_001L, keyMicros(1.0000005))
+        assertEquals(16_667L, keyMicros(0.0166665))
+        assertEquals(0L, keyMicros(-0.0000005))
+    }
+
+    @Test
+    fun sameFrameComparesWholeMicroseconds() {
+        assertTrue(sameFrame(1500.0 / 90000, 0.016667))
+        assertTrue(sameFrame(2.0, 2.0000004))
+        assertFalse(sameFrame(2.0, 2.000001))
+    }
+
+    @Test
+    fun serializedTextIsTheWebsByteForByte() {
+        val l =
+            emptyLabels("a.mp4", 1280.0, 720.0)
+                .upsertFrame(FrameLabel(0.016667, listOf(LabelBox("red", 10.0, 20.5, 30.25, 40.0))))
+                .upsertFrame(FrameLabel(2.0, emptyList()))
+        // From Node: `${JSON.stringify(labels, null, 1)}\n`, as src/labeler/api.ts saves it
+        val web =
+            "{\n \"version\": 1,\n \"clip\": \"a.mp4\",\n \"videoWidthPx\": 1280,\n \"videoHeightPx\": 720,\n" +
+                " \"frames\": [\n  {\n   \"tSec\": 0.016667,\n   \"boxes\": [\n    {\n     \"ball\": \"red\",\n" +
+                "     \"x1\": 10,\n     \"y1\": 20.5,\n     \"x2\": 30.25,\n     \"y2\": 40\n    }\n   ]\n  },\n" +
+                "  {\n   \"tSec\": 2,\n   \"boxes\": []\n  }\n ]\n}\n"
+        assertEquals(web, serializeLabels(l))
     }
 
     @Test

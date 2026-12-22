@@ -157,7 +157,10 @@ class LabelerViewModel(
 
     fun close() {
         val s = session ?: return
-        if (s is LabelerSession.Peaks) s.labeler.pause()
+        when (s) {
+            is LabelerSession.Balls -> s.labeler.close()
+            is LabelerSession.Peaks -> s.labeler.close()
+        }
         session = null
         viewModelScope.launch {
             withContext(decode) { s.frames.close() }

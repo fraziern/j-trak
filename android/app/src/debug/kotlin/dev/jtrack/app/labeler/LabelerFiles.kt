@@ -109,3 +109,16 @@ class LabelerFiles(
         }
     }
 }
+
+/** The web labelers' check: a saved file for another video size would put every box or mark in the wrong place. */
+internal fun checkSameSize(
+    what: String,
+    savedWidthPx: Double,
+    savedHeightPx: Double,
+    widthPx: Double,
+    heightPx: Double,
+) {
+    check(savedWidthPx == widthPx && savedHeightPx == heightPx) {
+        "Saved $what are for ${savedWidthPx.toLong()}×${savedHeightPx.toLong()}, the clip is ${widthPx.toLong()}×${heightPx.toLong()}"
+    }
+}

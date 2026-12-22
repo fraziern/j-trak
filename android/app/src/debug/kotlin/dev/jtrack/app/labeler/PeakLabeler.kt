@@ -59,19 +59,33 @@ class PeakLabeler(
     var saveStatus by mutableStateOf("–")
         private set
 
-    /** Marks in the order they were added, for undo. */
-    private var added: List<PeakLabel> = emptyList()
+    /** Marks in the order they were added, for undo (Compose state: it enables the Undo button). */
+    private var added by mutableStateOf<List<PeakLabel>>(emptyList())
     private var shownIndex = -1
     private var navigation: Job? = null
     private var player: Job? = null
+
+    /** Set when the labeler closes: its video is being released, so nothing may decode any more. */
+    private var closed = false
 
     val frameCount get() = frames.times.size
 
     fun tSec(i: Int = index) = frames.times[i.coerceIn(0, frames.times.lastIndex)]
 
+    /** Shows the first frame. Saved marks for another video size are refused, as on the web. */
     fun open(onDisk: ClipPeaks?) {
-        if (onDisk != null) data = onDisk.copy(videoWidthPx = widthPx, videoHeightPx = heightPx)
+        if (onDisk != null) {
+            checkSameSize("peaks", onDisk.videoWidthPx, onDisk.videoHeightPx, widthPx, heightPx)
+            data = onDisk
+        }
         go(0)
+    }
+
+    /** Stops playback and decoding before the video is released; saves already queued still land. */
+    fun close() {
+        closed = true
+        pause()
+        navigation?.cancel()
     }
 
     // --- navigation and playback ---
@@ -87,6 +101,7 @@ class PeakLabeler(
     }
 
     private fun go(target: Int) {
+        if (closed) return
         val i = target.coerceIn(0, frames.times.lastIndex)
         index = i
         shownIndex = -1
@@ -113,7 +128,7 @@ class PeakLabeler(
 
     /** Plays at [speed] from the frame on screen, skipping frames the decoder cannot keep up with. */
     private fun play() {
-        if (index >= frames.times.lastIndex) return
+        if (closed || index >= frames.times.lastIndex) return
         navigation?.cancel()
         playing = true
         val t0 = tSec()

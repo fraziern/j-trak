@@ -25,6 +25,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -127,28 +128,33 @@ fun VideoStage(
                     var moved = false
                     var last = down.position
                     current.onPress(view.toVideo(down.position))
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pressed = event.changes.filter { it.pressed }
-                        if (pressed.isEmpty()) {
-                            if (!multi) {
-                                val up = event.changes.firstOrNull()
-                                current.onRelease(view.toVideo(up?.position ?: last), moved, (up?.uptimeMillis ?: downAt) - downAt)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) {
+                                if (!multi) {
+                                    val up = event.changes.firstOrNull()
+                                    current.onRelease(view.toVideo(up?.position ?: last), moved, (up?.uptimeMillis ?: downAt) - downAt)
+                                }
+                                break
                             }
-                            break
+                            if (pressed.size >= 2) {
+                                if (!multi) current.onCancel()
+                                multi = true
+                                view.transform(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
+                                event.changes.forEach { it.consume() }
+                            } else if (!multi) {
+                                val p = pressed[0].position
+                                if ((p - down.position).getDistance() > slop) moved = true
+                                last = p
+                                current.onMove(view.toVideo(p))
+                                pressed[0].consume()
+                            }
                         }
-                        if (pressed.size >= 2) {
-                            if (!multi) current.onCancel()
-                            multi = true
-                            view.transform(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
-                            event.changes.forEach { it.consume() }
-                        } else if (!multi) {
-                            val p = pressed[0].position
-                            if ((p - down.position).getDistance() > slop) moved = true
-                            last = p
-                            current.onMove(view.toVideo(p))
-                            pressed[0].consume()
-                        }
+                    } catch (e: CancellationException) {
+                        if (!multi) current.onCancel() // the gesture was taken away (e.g. the screen changed)
+                        throw e
                     }
                 }
             },

@@ -50,7 +50,11 @@ class VideoFrames(
 
     private val extractor = MediaExtractor()
     private val decoder: MediaCodec
-    private val cache = LinkedHashMap<Int, DecodedFrame>(CACHE_FRAMES, LOAD_FACTOR, true)
+    private val cache = LinkedHashMap<Int, DecodedFrame>(MAX_CACHE_FRAMES, LOAD_FACTOR, true)
+
+    /** Frames kept: up to [MAX_CACHE_FRAMES], fewer for big videos so the cache stays near [CACHE_BYTES]. */
+    private var cacheFrames = MAX_CACHE_FRAMES
+    private var keepBehind = MAX_CACHE_FRAMES * KEEP_BEHIND_SHARE / 100
 
     /** Index of the frame the decoder outputs next, or -1 when it must seek first. */
     private var nextIndex = -1
@@ -90,6 +94,9 @@ class VideoFrames(
         uprightWidthPx = uprightWidth(w, h, rotationDeg)
         uprightHeightPx = uprightHeight(w, h, rotationDeg)
         colorSpace = colorSpaceOf(format)
+        val frameBytes = w.toLong() * h * YUV_BYTES_PER_PIXEL
+        cacheFrames = (CACHE_BYTES / frameBytes).toInt().coerceIn(MIN_CACHE_FRAMES, MAX_CACHE_FRAMES)
+        keepBehind = cacheFrames * KEEP_BEHIND_SHARE / 100
         // CPU output buffers, as VideoFileSource: the decoder's surface buffers are not readable as YUV on every phone.
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
         decoder = MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))
@@ -116,7 +123,7 @@ class VideoFrames(
         decodeWhile { ptsUs, image ->
             val i = indexOfPts(ptsUs)
             nextIndex = i + 1
-            if (i >= target - KEEP_BEHIND) remember(DecodedFrame(i, times[i], copyYuv(image), rotationDeg))
+            if (i >= target - keepBehind) remember(DecodedFrame(i, times[i], copyYuv(image), rotationDeg))
             if (i >= target) found = cache[i]
             i < target
         }
@@ -150,7 +157,7 @@ class VideoFrames(
 
     private fun remember(frame: DecodedFrame) {
         cache[frame.index] = frame
-        while (cache.size > CACHE_FRAMES) cache.remove(cache.keys.first())
+        while (cache.size > cacheFrames) cache.remove(cache.keys.first())
     }
 
     /** The frame whose sample-table time is nearest the decoder's presentation time. */
@@ -213,8 +220,13 @@ class VideoFrames(
 
     private companion object {
         /** About a second at 60 fps: a whole GOP of the app's recordings (1 s between sync frames). */
-        const val CACHE_FRAMES = 64
-        const val KEEP_BEHIND = 40
+        const val MAX_CACHE_FRAMES = 64
+        const val MIN_CACHE_FRAMES = 8
+
+        /** Share of the cache kept behind the frame asked for (percent), for stepping back without a seek. */
+        const val KEEP_BEHIND_SHARE = 62
+        const val CACHE_BYTES = 96L * 1024 * 1024
+        const val YUV_BYTES_PER_PIXEL = 1.5
         const val MAX_DECODE_AHEAD = 90
         const val LOAD_FACTOR = 0.75f
         const val TIMEOUT_US = 10_000L
