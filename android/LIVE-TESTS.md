@@ -274,3 +274,40 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 10. **Bluetooth (measure).** Connect Bluetooth audio, run a round at 120 BPM and watch the trail pulse against the sound. [ ] Write down whether the light comes **before**, with or **after** the tick, and by about how many tenths of a second. (The pulse uses the system's own timing; if Bluetooth delay is not in it, this is the limit to write down in SPEC.)
 
 **Result:** (write here)
+
+## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
+
+Menu button, scroll to **Advanced**.
+
+1. **Slider.** [ ] **Advanced** has **Tracker details** and **Beep delay**, reading "Off". Drag the slider: [ ] it moves in 10 ms steps up to 250 ms and the value follows.
+2. **Steady tones.** Set about 150 ms and juggle between rounds, then in a round. [ ] The hit tones come a little after the top of each throw, at about the same time each throw, without the odd extra-late one. The hit flash still comes at once.
+3. **Buzz and miss.** With **Buzz on hit and miss** and **Sound on a miss** on: [ ] the buzz and the miss sound come with the delayed tone, not before.
+4. **Off.** Set it back to Off. [ ] Tones come as soon as each peak is found, as before.
+5. **Saved.** Set 120 ms, close the app completely and reopen. [ ] It still reads 120 ms.
+
+**Result:** (write here)
+
+## Record the camera in rounds (branch `exp/android-tracker-rise`, built, not yet tested)
+
+Menu button, scroll to **Advanced**. Tracker details on.
+
+1. **Switch.** [ ] **Record the camera in rounds** is off. Turn it on: [ ] the picture blinks as the camera restarts, the size note appears under it, and the HUD's camera line ends in "records rounds" (or "cannot record": report that). [ ] During a round the switch is grayed out.
+2. **Cost.** Note the HUD's capture fps and detections per second between rounds, then during a 1-minute round. [ ] About the same as with the switch off (about 55-60 fps and 13-15 detections a second in room 1).
+3. **Files.** After the round: `adb shell ls -l /sdcard/Android/data/dev.jtrack.app/files/rounds/`. [ ] A new `round-<start>.mp4` (about 120 MB for a minute), `round-<start>.video.json` and the round's `.log.json`.
+4. **Video.** Pull the folder and play the MP4 on the computer. [ ] Upright, not mirrored, smooth, the whole round from the first counted frame to the end, sharp enough to see the balls.
+5. **Background.** Start a round, then press Home mid-round. [ ] On return the files for that round are there and the MP4 plays (it ended cleanly).
+6. **Off.** Turn it off. [ ] The camera restarts, the HUD line no longer says "records rounds", and the next round makes no MP4.
+
+**Result:** (write here)
+
+## Shutter (branch `exp/android-tracker-rise`, built, not yet tested)
+
+Menu button, scroll to **Advanced**. Tracker details on.
+
+1. **Auto.** [ ] **Shutter** reads Auto; the panel's last line reads "exposure 1/.. s ISO .. auto". Note the numbers in room 1.
+2. **1/100.** Step it to 1/100 and wait a second. [ ] The panel reads "exposure 1/100 s ISO .. fixed" with a higher ISO (about the auto ISO times the auto exposure over 1/100 s), and the picture is about as bright, a bit grainier. If it adds "this camera has no manual shutter", report that.
+3. **Sharper.** Juggle. [ ] The balls blur less than at Auto. Try 1/250 too: [ ] sharper still; note whether the picture gets darker (ISO at its top).
+4. **Round.** Play a round at 1/100 with **Record the camera in rounds** on. [ ] Capture fps stays near 60. The round log's `meta.camera` says 1/100.
+5. **Saved and back.** Close the app and reopen. [ ] It still reads 1/100 and the panel says fixed within about a second. Set Auto: [ ] the panel says auto again.
+
+**Result:** (write here)

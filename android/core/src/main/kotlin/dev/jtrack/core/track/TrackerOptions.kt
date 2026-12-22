@@ -56,6 +56,8 @@ data class TrackManagerOptions(
     val gravityWindowSec: Double = 0.35,
     val gravityEverySec: Double = 0.1,
     val gravityEstimate: GravityEstimatorOptions = GravityEstimatorOptions(),
+    /** Android only (the web app has no such option): null turns the rise seed off. See [RiseSeedOptions]. */
+    val riseSeed: RiseSeedOptions? = null,
 )
 
 private val defaults = TrackManagerOptions()
@@ -144,6 +146,19 @@ sealed interface TrackEvent {
         val xPx: Double,
         val yPx: Double,
         val offPathPx: Double,
+    ) : TrackEvent
+
+    /** Android only: track [id] was put on the rising parabola of its color's last [boxes] boxes (`riseSeed`). */
+    data class RiseSeed(
+        val nowSec: Double,
+        /** The frame of the newest box. */
+        val tSec: Double,
+        val id: Int,
+        val classId: Int,
+        val boxes: Int,
+        val apexSec: Double,
+        /** True when the seed confirmed a new track, false when it moved a confirmed one. */
+        val newTrack: Boolean,
     ) : TrackEvent
 
     data class Birth(
@@ -259,5 +274,13 @@ fun trackerOptionsJson(o: TrackManagerOptions): String {
         """"maxRmsPx":${jsNumberToString(o.gravityFit.maxRmsPx)}}"""
     put("gravityWindowSec", o.gravityWindowSec)
     put("gravityEverySec", o.gravityEverySec)
+    // Android only: written only when on, so a log of the web app's options stays the same.
+    o.riseSeed?.let { r ->
+        fields["riseSeed"] =
+            """{"windowSec":${jsNumberToString(r.windowSec)},"minBoxes":${r.minBoxes},""" +
+            """"minSpanSec":${jsNumberToString(r.minSpanSec)},"maxRmsPx":${jsNumberToString(r.maxRmsPx)},""" +
+            """"maxRmsBallFrac":${jsNumberToString(r.maxRmsBallFrac)},"minLeadSec":${jsNumberToString(r.minLeadSec)},""" +
+            """"velocitySigmaPxPerS":${jsNumberToString(r.velocitySigmaPxPerS)}}"""
+    }
     return fields.entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
 }

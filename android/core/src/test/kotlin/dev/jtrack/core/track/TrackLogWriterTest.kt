@@ -4,6 +4,7 @@ import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.ColorSample
 import dev.jtrack.core.detect.Detection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackLogWriterTest {
@@ -35,11 +36,43 @@ class TrackLogWriterTest {
     }
 
     @Test
+    fun writesAPeakRejectionAsAnEventRecordTheWebToolsIgnore() {
+        val w = TrackLogWriter()
+        w.peakRejected(PeakRejection(PeakRejectReason.TOO_LATE, 7, 12.34567, apexSec = 12.0, ageSec = 0.34567))
+        w.peakRejected(PeakRejection(PeakRejectReason.FITS_LOST, 8, 13.0, rmsPx = 6.04, limitPx = 4.0, stale = false))
+        val json = w.toJson(meta)
+        assertEquals(
+            """"records":[{"k":"e","kind":"peakRejected","reason":"tooLate","nowSec":12.346,"id":7,""" +
+                """"apexSec":12,"ageSec":0.346},""" +
+                """{"k":"e","kind":"peakRejected","reason":"fitsLost","nowSec":13,"id":8,"apexSec":null,""" +
+                """"rmsPx":6,"limitPx":4,"stale":false}]}""",
+            json.substring(json.indexOf("\"records\"")),
+        )
+    }
+
+    @Test
     fun printsNumbersLikeJavaScript() {
         val w = TrackLogWriter()
         // -0.0004 rounds to "-0" in a C format, JSON.stringify prints 0; 0.5 box edges round half up
         w.detections(-0.0004, 0.0, listOf(Detection(Box(0.5, 1.5, -0.5, 2.5), 0.5, 1)))
         val json = w.toJson(meta)
         assertEquals(true, json.contains(""""now":0,"t":0,"boxes":[[1,2,0,3,0.5]]"""))
+    }
+
+    @Test
+    fun writesAPeakTheBoxesGaveAsAnEventRecord() {
+        val log = TrackLogWriter()
+        log.peakFromBoxes(Peak(3, 2, 1.2345, 600.0, 320.0, 1.35, 1.5, 4))
+        assertTrue(
+            log
+                .toJson(TrackLogMeta("x", 640, 480, "test", "ball-416", 416, "android-cpu"))
+                .contains("""{"k":"e","kind":"peakFromBoxes","nowSec":1.35,"id":3,"apexSec":1.235,"classId":2,"boxes":4}"""),
+        )
+        log.peakTooLow(Peak(5, 4, 2.5, 610.25, 455.5, 2.6, 2.0, 9))
+        assertTrue(
+            log
+                .toJson(TrackLogMeta("x", 640, 480, "test", "ball-416", 416, "android-cpu"))
+                .contains("""{"k":"e","kind":"peakTooLow","nowSec":2.6,"id":5,"apexSec":2.5,"classId":4,"x":610.3,"y":455.5}"""),
+        )
     }
 }

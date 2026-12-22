@@ -32,7 +32,8 @@ class TrackingPipeline(
 
     private var expected = expectedBalls
     private var manager = newTracker(TrackManagerOptions(expectedBalls = expectedBalls))
-    private var peaks = PeakDetector()
+    private var peaks = PeakDetector(onRejected = { log.peakRejected(it) }, isTooLow = { boxPeaks.trailTooLow(it) })
+    private var boxPeaks = BoxPeakFinder(onAdded = { log.peakFromBoxes(it) }, onTooLow = { log.peakTooLow(it) })
     private var ringErrorMeter = LiveErrorMeter(RING_FAR_PX_AT_ZERO)
     private var heightPx = 0.0
 
@@ -66,7 +67,8 @@ class TrackingPipeline(
         log.frame(tSec, tracks)
         val rings = tracks.filter { it.status == TrackStatus.ACTIVE }.map { RingPosition(it.xPx, it.yPx) }
         ringErrorMeter.record(tSec, rings)
-        return peaks.update(tSec, tracks, manager.gravityPxPerS2)
+        val g = manager.gravityPxPerS2
+        return boxPeaks.update(tSec, peaks.update(tSec, tracks, g), tracks, g)
     }
 
     /** The detector's balls in the frame at [tSec], which may be a few frames ago. */
@@ -77,6 +79,7 @@ class TrackingPipeline(
         val balls = detectionsInZone(zoneNow(), detections)
         zoneDroppedBoxes += detections.size - balls.size
         manager.ingest(tSec, balls)
+        boxPeaks.detections(tSec, balls)
         log.detections(frameSec, tSec, detections)
         ringErrorMeter.compare(
             tSec,
@@ -145,11 +148,15 @@ class TrackingPipeline(
     private fun forget() {
         manager.reset()
         peaks.reset()
+        boxPeaks.reset()
         ringErrorMeter.reset()
     }
 
     private fun frameOptions(heightPx: Double): TrackManagerOptions =
-        adjustTrackerOptions(trackerOptionsForFrame(heightPx).copy(expectedBalls = expected))
+        adjustTrackerOptions(
+            // The rise seed is the app's own (Android only), so it is added here, not in trackerOptionsForFrame.
+            trackerOptionsForFrame(heightPx).copy(expectedBalls = expected, riseSeed = riseSeedOptionsForFrame(heightPx)),
+        )
 
     /** Frames of another size: pixel gates and gravity scale with the frame. */
     private fun resize(newHeightPx: Double) {
@@ -159,7 +166,18 @@ class TrackingPipeline(
                 RING_FAR_FRACTION * newHeightPx,
                 LiveErrorOptions(maxPairPx = RING_PAIR_FRACTION * newHeightPx),
             )
-        peaks = PeakDetector(peakOptionsForFrame(newHeightPx))
+        peaks =
+            PeakDetector(
+                peakOptionsForFrame(newHeightPx),
+                onRejected = { log.peakRejected(it) },
+                isTooLow = { boxPeaks.trailTooLow(it) },
+            )
+        boxPeaks =
+            BoxPeakFinder(
+                boxPeakOptionsForFrame(newHeightPx),
+                onAdded = { log.peakFromBoxes(it) },
+                onTooLow = { log.peakTooLow(it) },
+            )
         manager = newTracker(frameOptions(newHeightPx).copy(firstId = manager.nextTrackId))
     }
 

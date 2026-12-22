@@ -8,12 +8,15 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.util.Range
+import android.view.Surface
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -40,12 +43,45 @@ data class CameraInfo(
 class Camera2Source(
     private val context: Context,
     private val onLost: (String) -> Unit,
+    /** A second output (a [FrameRecorder]'s), made part of the session but only fed during [setRecording]. */
+    private val recordSurface: Surface? = null,
     private val onImage: (Image) -> Unit,
 ) {
     private var thread: HandlerThread? = null
     private var camera: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
+    private var handler: Handler? = null
+    private var fpsRange: Range<Int>? = null
+
+    @Volatile private var recordOn = false
+
+    /** The sensor's ISO range, when the app may set the exposure itself (manual sensor control); else null. */
+    private var isoRange: Range<Int>? = null
+    private var exposureRange: Range<Long>? = null
+
+    /** The fixed exposure time wanted, or null for auto exposure (set by [setShutter]). */
+    @Volatile private var wantedShutterNs: Long? = null
+
+    /** The exposure and ISO in use now, null while auto exposure is still settling for a fixed shutter. */
+    @Volatile private var appliedShutter: Exposure? = null
+
+    /** The last auto exposure result, what a fixed shutter's ISO is matched to; and how many in a row. */
+    private var lastAuto: Exposure? = null
+    private var autoFrames = 0
+
+    /** The exposure of the latest frame, for the HUD and the round log. */
+    @Volatile
+    var exposure: Exposure? = null
+        private set
+
+    /** The app may set the shutter (the camera offers manual sensor control). */
+    val canSetShutter: Boolean get() = isoRange != null
+
+    /** The session took [recordSurface] (some cameras cannot stream two outputs at once). */
+    @Volatile
+    var canRecord = false
+        private set
 
     private val lock = Any()
     private var opening = false
@@ -98,6 +134,14 @@ class Camera2Source(
         val t = HandlerThread("camera").also { it.start() }
         thread = t
         val handler = Handler(t.looper)
+        this.handler = handler
+        fpsRange = fps
+        val manual =
+            chars
+                .get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                ?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+        isoRange = if (manual) chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) else null
+        exposureRange = if (manual) chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE) else null
         val imageReader = ImageReader.newInstance(WIDTH_PX, HEIGHT_PX, ImageFormat.YUV_420_888, READER_IMAGES)
         reader = imageReader
         imageReader.setOnImageAvailableListener({ r ->
@@ -134,29 +178,15 @@ class Camera2Source(
         )
         check(opened.tryAcquire(OPEN_TIMEOUT_S, TimeUnit.SECONDS) && camera != null) { "the camera did not open" }
         val device = checkNotNull(camera)
-        val configured = Semaphore(0)
-        device.createCaptureSession(
-            listOf(imageReader.surface),
-            object : CameraCaptureSession.StateCallback() {
-                override fun onConfigured(s: CameraCaptureSession) {
-                    session = s
-                    configured.release()
-                }
-
-                override fun onConfigureFailed(s: CameraCaptureSession) {
-                    Log.w(TAG, "camera session configure failed")
-                    configured.release()
-                }
-            },
-            handler,
-        )
-        check(configured.tryAcquire(OPEN_TIMEOUT_S, TimeUnit.SECONDS) && session != null) {
-            "the camera session did not start"
+        val extra = recordSurface
+        if (extra != null) {
+            canRecord = configure(device, listOf(imageReader.surface, extra), handler)
+            if (!canRecord) Log.w(TAG, "the camera cannot also record; recording is off")
         }
-        val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
-        request.addTarget(imageReader.surface)
-        request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps)
-        checkNotNull(session).setRepeatingRequest(request.build(), null, handler)
+        if (session == null) {
+            check(configure(device, listOf(imageReader.surface), handler)) { "the camera session did not start" }
+        }
+        repeat(false)
         val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
         val source =
             when (chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE)) {
@@ -171,6 +201,118 @@ class Camera2Source(
         Log.i(TAG, "camera $id streaming ${WIDTH_PX}x$HEIGHT_PX @ $fps, sensor orientation $sensor, timestamps $source")
     }
 
+    /** Makes a capture session with [outputs]; false if it failed or timed out. */
+    private fun configure(
+        device: CameraDevice,
+        outputs: List<Surface>,
+        handler: Handler,
+    ): Boolean {
+        val configured = Semaphore(0)
+        device.createCaptureSession(
+            outputs,
+            object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(s: CameraCaptureSession) {
+                    session = s
+                    configured.release()
+                }
+
+                override fun onConfigureFailed(s: CameraCaptureSession) {
+                    Log.w(TAG, "camera session configure failed (${outputs.size} outputs)")
+                    configured.release()
+                }
+            },
+            handler,
+        )
+        return configured.tryAcquire(OPEN_TIMEOUT_S, TimeUnit.SECONDS) && session != null
+    }
+
+    /**
+     * The repeating request: the detector's reader, and [recordSurface] too when [record]; auto exposure, or
+     * [appliedShutter] with auto exposure off.
+     */
+    private fun repeat(record: Boolean) {
+        recordOn = record
+        val device = checkNotNull(camera)
+        val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+        request.addTarget(checkNotNull(reader).surface)
+        if (record) request.addTarget(checkNotNull(recordSurface))
+        request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange)
+        val fixed = appliedShutter
+        if (fixed != null) {
+            request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+            request.set(CaptureRequest.SENSOR_EXPOSURE_TIME, fixed.exposureNs)
+            request.set(CaptureRequest.SENSOR_SENSITIVITY, fixed.iso)
+            request.set(CaptureRequest.SENSOR_FRAME_DURATION, NS_PER_SEC / (fpsRange?.upper ?: FPS_HIGH))
+        }
+        checkNotNull(session).setRepeatingRequest(request.build(), results, handler)
+    }
+
+    /** Camera thread: keeps [exposure] current, and fixes the shutter once auto exposure has settled. */
+    private val results =
+        object : CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureCompleted(
+                s: CameraCaptureSession,
+                request: CaptureRequest,
+                result: TotalCaptureResult,
+            ) {
+                val ns = result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return
+                val iso = result.get(CaptureResult.SENSOR_SENSITIVITY) ?: return
+                val auto = result.get(CaptureResult.CONTROL_AE_MODE) != CaptureResult.CONTROL_AE_MODE_OFF
+                exposure = Exposure(ns, iso, auto)
+                if (!auto) return
+                lastAuto = Exposure(ns, iso, true)
+                autoFrames++
+                val wanted = wantedShutterNs ?: return
+                if (appliedShutter == null && autoFrames >= AE_SETTLE_FRAMES) applyShutter(wanted)
+            }
+        }
+
+    /** Fixes the exposure at [ns] with the ISO matched to the last auto exposure (camera thread or under [lock]). */
+    private fun applyShutter(ns: Long) {
+        val auto = lastAuto ?: return
+        val isos = isoRange ?: return
+        val clampedNs = exposureRange?.clamp(ns) ?: ns
+        appliedShutter = Exposure(clampedNs, matchedIso(auto.exposureNs, auto.iso, clampedNs, isos.lower, isos.upper), false)
+        synchronized(lock) {
+            if (streaming || opening) runCatching { repeat(recordOn) }.onFailure { Log.w(TAG, "shutter not set", it) }
+        }
+        Log.i(TAG, "shutter fixed: ${appliedShutter?.text()} (auto was ${auto.text()})")
+    }
+
+    /**
+     * Sets a fixed exposure time ([ns]) or auto exposure (null). The fixed shutter's ISO keeps the brightness auto
+     * exposure had just before (re-measured each time it is set); ignored if the camera has no manual control.
+     */
+    fun setShutter(ns: Long?) {
+        val h = handler ?: return
+        h.post {
+            wantedShutterNs = ns
+            if (!canSetShutter) return@post
+            if (ns == null) {
+                if (appliedShutter != null) {
+                    appliedShutter = null
+                    autoFrames = 0
+                    synchronized(lock) { if (streaming) runCatching { repeat(recordOn) } }
+                }
+            } else if (appliedShutter != null) {
+                // Back to auto for a moment so the ISO is matched to the light now.
+                appliedShutter = null
+                autoFrames = 0
+                synchronized(lock) { if (streaming) runCatching { repeat(recordOn) } }
+            } else if (autoFrames >= AE_SETTLE_FRAMES) {
+                applyShutter(ns)
+            }
+        }
+    }
+
+    /** Starts or stops feeding [recordSurface]; false (nothing changed) if the camera cannot or is not streaming. */
+    fun setRecording(on: Boolean): Boolean {
+        synchronized(lock) {
+            if (!streaming || !canRecord) return false
+            return runCatching { repeat(on) }.onFailure { Log.w(TAG, "recording switch failed", it) }.isSuccess
+        }
+    }
+
     fun stop() {
         synchronized(lock) {
             stopped = true
@@ -183,6 +325,7 @@ class Camera2Source(
         session = null
         camera = null
         reader = null
+        handler = null
         thread?.quitSafely()
         thread = null
     }
@@ -213,5 +356,9 @@ class Camera2Source(
         private const val FPS_HIGH = 60
         private const val FPS_LOW = 30
         private const val RANGE_WEIGHT = 1000
+        private const val NS_PER_SEC = 1_000_000_000L
+
+        /** Auto exposure results before a fixed shutter takes over (about half a second at 60 fps). */
+        private const val AE_SETTLE_FRAMES = 30
     }
 }

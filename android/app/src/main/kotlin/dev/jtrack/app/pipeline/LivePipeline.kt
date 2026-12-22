@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import dev.jtrack.app.audio.BeatMetronome
@@ -11,7 +13,12 @@ import dev.jtrack.app.audio.Haptics
 import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
+import dev.jtrack.app.capture.Exposure
+import dev.jtrack.app.capture.FrameRecorder
 import dev.jtrack.app.capture.FrameSlot
+import dev.jtrack.app.capture.firstFrameLogSec
+import dev.jtrack.app.capture.shutterNs
+import dev.jtrack.app.capture.shutterText
 import dev.jtrack.app.data.ImportResult
 import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
@@ -56,6 +63,8 @@ data class HudState(
     val detectionsPerSec: Double = 0.0,
     val boxes: Int = 0,
     val thermal: String = "-",
+    /** The latest frame's exposure ("1/100 s ISO 1250 fixed"). */
+    val exposure: String = "-",
     val warning: String? = null,
     val error: String? = null,
 )
@@ -105,6 +114,9 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
+
+    /** Plays the delayed hit and miss sounds (the beep delay). */
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val speech = Speech(appContext)
     val game =
         LiveGame().also {
@@ -112,9 +124,15 @@ class LivePipeline(
             it.metronome = BeatMetronome()
             it.speech = speech
             it.haptics = Haptics(appContext)
+            it.schedule = { ms, action -> mainHandler.postDelayed(action, ms) }
             it.onRoundLog = ::saveRoundLog
-            it.onRoundBegan = ::takeStill
+            it.onRoundBegan = {
+                roundStartExposure = current?.camera?.exposure
+                takeStill()
+                beginRecording()
+            }
             it.onRoundFinished = ::saveRound
+            it.onRoundCanceled = { current?.let { r -> finishRecording(r, release = false) } }
         }
 
     val history = RoundRepository(RoundDatabase.get(appContext))
@@ -224,10 +242,25 @@ class LivePipeline(
     /** The summary's line about the last finished round's track log (saved under the app's files folder), or null. */
     val savedRound: StateFlow<String?> get() = savedRoundFlow
 
-    private fun saveRoundLog(json: String) {
+    private fun roundsDir() = File(appContext.getExternalFilesDir(null), "rounds").also { it.mkdirs() }
+
+    /** The camera's exposure as the round began, for the round log. */
+    @Volatile private var roundStartExposure: Exposure? = null
+
+    /** The log's `meta.camera`: the shutter setting and the exposure at the round's start and end. */
+    private fun cameraMeta(): String {
+        fun e(x: Exposure?) = if (x == null) "null" else "{\"exposureNs\":${x.exposureNs},\"iso\":${x.iso},\"auto\":${x.auto}}"
+        val shutter = shutterText(game.options().prefs.shutter)
+        return "{\"shutter\":\"$shutter\",\"start\":${e(roundStartExposure)},\"end\":${e(current?.camera?.exposure)}}"
+    }
+
+    private fun saveRoundLog(logJson: String) {
         savedRoundFlow.value = null
+        current?.let { finishRecording(it, release = false) }
+        // Android only: the camera's exposure, put first in the meta (the log is too big to parse again here).
+        val json = logJson.replaceFirst("\"meta\":{", "\"meta\":{\"camera\":${cameraMeta()},")
         saver.execute {
-            val dir = File(appContext.getExternalFilesDir(null), "rounds").also { it.mkdirs() }
+            val dir = roundsDir()
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val file = File(dir, "round-$stamp.log.json")
             savedRoundFlow.value =
@@ -250,7 +283,135 @@ class LivePipeline(
         @Volatile var camera: Camera2Source? = null
         val threads = ArrayList<Thread>()
 
+        /** The camera recorder, when "Record the camera in rounds" was on as the run started. */
+        @Volatile var recorder: FrameRecorder? = null
+
+        /** The round being recorded; read and written on [recorderJobs] only. */
+        var recording: Recording? = null
+
         @Volatile var alive = true
+    }
+
+    /** A round's video: its file name and the rotation that turns it upright. */
+    private class Recording(
+        val name: String,
+        val rotationDeg: Int,
+        val logStartSensorNs: Long?,
+        /** Added to the video's timestamps to put them on the camera's clock (see [encoderClockOffsetNs]). */
+        val clockOffsetNs: Long,
+    )
+
+    /**
+     * The camera gives the encoder its frames on the monotonic clock (no time asleep) even when the camera's own
+     * timestamps, and so the track log, are on the boot clock ("realtime" source); measured on the Fold, the two were
+     * 10 days apart. Their difference now (stable while the phone is awake) puts the video back on the log's clock.
+     */
+    private fun encoderClockOffsetNs(timestampSource: String): Long =
+        if (timestampSource == "realtime") android.os.SystemClock.elapsedRealtimeNanos() - System.nanoTime() else 0L
+
+    /** Starts and ends recordings off the camera thread (making and finishing an MP4 takes a while). */
+    private val recorderJobs = Executors.newSingleThreadExecutor()
+
+    /**
+     * Round start: if this run records, names the round's video (the track log's clip) and starts writing it. Called on
+     * the camera thread.
+     */
+    private fun beginRecording() {
+        val run = current
+        val camera = run?.camera
+        val recorder = run?.recorder
+        val info = camera?.info
+        if (run == null || recorder == null || info == null || !camera.canRecord) {
+            game.roundClip = null
+            return
+        }
+        val name = "round-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.mp4"
+        val rotation = uprightRotationDeg(info.sensorOrientationDeg, displayRotationDeg, info.isFront)
+        val logStart = game.logStartSensorNs()
+        game.roundClip = name
+        recorderJobs.execute {
+            if (!run.alive || run.recording != null) return@execute
+            val file = File(roundsDir(), name)
+            try {
+                recorder.start(file, rotation)
+                if (camera.setRecording(true)) {
+                    run.recording = Recording(name, rotation, logStart, encoderClockOffsetNs(info.timestampSource))
+                    Log.i(TAG, "RECORDING ${file.absolutePath}")
+                } else {
+                    recorder.stop()
+                    file.delete()
+                    game.roundClip = null
+                }
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                // A failed recording must not stop the round.
+                Log.w(TAG, "recording did not start", e)
+                runCatching { recorder.stop() }
+                file.delete()
+                game.roundClip = null
+            }
+        }
+    }
+
+    /**
+     * Ends [run]'s recording, if one is going, and writes its sidecar `round-....video.json` (what ties the video to
+     * the track log's clock); with [release], frees the recorder too (the run is over).
+     */
+    private fun finishRecording(
+        run: Run,
+        release: Boolean,
+    ) {
+        recorderJobs.execute {
+            val rec = run.recording
+            run.recording = null
+            val recorder = run.recorder
+            if (rec != null && recorder != null) {
+                run.camera?.setRecording(false)
+                runCatching { recorder.stop() }.onFailure { Log.w(TAG, "recording not finished", it) }
+                writeVideoSidecar(rec, recorder.firstFrameSensorNs?.let { it + rec.clockOffsetNs }, recorder.measuredFps())
+            }
+            if (release) {
+                runCatching { recorder?.release() }
+                run.recorder = null
+            }
+        }
+    }
+
+    private fun writeVideoSidecar(
+        rec: Recording,
+        firstFrameSensorNs: Long?,
+        fps: Double?,
+    ) {
+        val firstLogSec = firstFrameLogSec(firstFrameSensorNs, rec.logStartSensorNs)
+        val json =
+            org.json
+                .JSONObject()
+                .put("video", rec.name)
+                .put("rotationDeg", rec.rotationDeg)
+                .put("fps", fps ?: org.json.JSONObject.NULL)
+                .put("firstFrameSensorNs", firstFrameSensorNs ?: org.json.JSONObject.NULL)
+                .put("logStartSensorNs", rec.logStartSensorNs ?: org.json.JSONObject.NULL)
+                .put("encoderClockOffsetNs", rec.clockOffsetNs)
+                // The track log's time of the video's first frame: log time = video time + this.
+                .put("firstFrameLogSec", firstLogSec ?: org.json.JSONObject.NULL)
+        val file = File(roundsDir(), rec.name.removeSuffix(".mp4") + ".video.json")
+        try {
+            file.writeText(json.toString(2))
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "video sidecar not saved", e)
+        }
+    }
+
+    /** "Record the camera in rounds" changed: the camera restarts (idle only) so its session has the recorder or not. */
+    fun restartCamera() {
+        val run =
+            synchronized(lifecycle) {
+                if (!wanted || clipActive) return
+                current.also { current = null }
+            } ?: return
+        shutdown(run)
+        startIfWanted()
     }
 
     private val lifecycle = Any()
@@ -312,7 +473,17 @@ class LivePipeline(
                         detector.close()
                         return
                     }
-                    Camera2Source(appContext, { onCameraLost(run, it) }) { onImage(run, it) }.also {
+                    // An encoder that cannot be made only costs the recording, never the camera.
+                    val recorder =
+                        if (game.options().prefs.recordCamera) {
+                            runCatching { FrameRecorder(Camera2Source.WIDTH_PX, Camera2Source.HEIGHT_PX, RECORD_FPS) }
+                                .onFailure { Log.w(TAG, "no camera recorder", it) }
+                                .getOrNull()
+                        } else {
+                            null
+                        }
+                    run.recorder = recorder
+                    Camera2Source(appContext, { onCameraLost(run, it) }, recorder?.surface) { onImage(run, it) }.also {
                         opening = it
                         run.camera = it
                         run.threads.add(Thread({ detectLoop(run, detector) }, "detect").also(Thread::start))
@@ -329,7 +500,9 @@ class LivePipeline(
             failures = 0
             hudFlow.update {
                 it.copy(
-                    camera = "${info.cameraId} ${info.facing} ${info.widthPx}x${info.heightPx} ${info.fpsRange} ts ${info.timestampSource}",
+                    camera =
+                        "${info.cameraId} ${info.facing} ${info.widthPx}x${info.heightPx} ${info.fpsRange} ts ${info.timestampSource}" +
+                            recordText(run, source),
                     error = null, // the last camera's
                 )
             }
@@ -340,6 +513,16 @@ class LivePipeline(
             cameraGone(run, "the camera or detector did not start (${t.message})")
         }
     }
+
+    private fun recordText(
+        run: Run,
+        source: Camera2Source,
+    ): String =
+        when {
+            run.recorder == null -> ""
+            source.canRecord -> " | records rounds"
+            else -> " | cannot record"
+        }
 
     /** The camera stopped by itself: another app took it, or it failed (camera thread). */
     private fun onCameraLost(
@@ -431,6 +614,8 @@ class LivePipeline(
         run.previewSlot.close()
         run.camera?.stop()
         run.camera = null
+        mainHandler.removeCallbacksAndMessages(null) // delayed hit and miss sounds of a screen that is gone
+        finishRecording(run, release = true)
         run.threads.filter { it !== Thread.currentThread() }.forEach { runCatching { it.join(JOIN_MS) } }
         run.threads.clear()
     }
@@ -552,8 +737,19 @@ class LivePipeline(
 
     private fun hudLoop(run: Run) {
         var lastLogNs = System.nanoTime()
+        var shutterSent: Int? = null
         while (run.alive) {
             Thread.sleep(HUD_PERIOD_MS)
+            // The shutter setting reaches the camera from here: at the start, once the saved prefs load, and on a change.
+            val camera = run.camera
+            val shutter = game.options().prefs.shutter
+            if (camera != null && camera.info != null && shutter != shutterSent) {
+                camera.setShutter(shutterNs(shutter))
+                shutterSent = shutter
+            }
+            val exposureText =
+                (camera?.exposure?.text() ?: "-") +
+                    (if (shutter != 0 && camera?.canSetShutter == false) " (this camera has no manual shutter)" else "")
             val nowNs = System.nanoTime()
             val numbers: (HudState) -> HudState
             synchronized(stats) {
@@ -582,6 +778,7 @@ class LivePipeline(
                         boxes = boxes,
                         thermal = thermal,
                         warning = warning,
+                        exposure = exposureText,
                     )
                 }
             }
@@ -637,5 +834,6 @@ class LivePipeline(
         private const val HUD_PERIOD_MS = 500L
         private const val LOG_PERIOD_NS = 5_000_000_000L
         private const val FPS_WINDOW_FRAMES = 600L
+        private const val RECORD_FPS = 60
     }
 }

@@ -55,6 +55,8 @@ import dev.jtrack.core.track.Peak
 import dev.jtrack.core.track.TrackLogMeta
 import dev.jtrack.core.track.TrackStatus
 import dev.jtrack.core.track.TrackingPipeline
+import kotlin.math.max
+import kotlin.math.roundToLong
 
 /** A tracked ball as the screen draws it (unmirrored upright pixels). */
 class TrackDot(
@@ -71,6 +73,17 @@ enum class EditMode { OFF, TARGETS }
 
 /** The largest circle radius a touch can make, in box widths: lets the two circles overlap by half a diameter. */
 const val TOUCH_MAX_RADIUS_FRAC = 0.8
+
+/**
+ * How long to hold a peak's sound so it plays [delayMs] after the apex at [apexSec]: what is left of the delay once
+ * the peak was found at [detectedSec] (media seconds); 0 when it was found later than that, or the delay is off. A
+ * peak found before its apex (a predicted one) waits for the apex too, but only when the delay is on.
+ */
+fun beepWaitMs(
+    delayMs: Int,
+    apexSec: Double,
+    detectedSec: Double,
+): Long = if (delayMs <= 0) 0L else max(0L, delayMs - ((detectedSec - apexSec) * 1000).roundToLong())
 
 /** The Beat mode metronome (made by the app; a fake in tests). */
 interface GameMetronome {
@@ -261,6 +274,12 @@ class LiveGame(
     /** The app's sounds; null for none. */
     @Volatile var sounds: GameSounds? = null
 
+    /**
+     * Runs an action after a delay in milliseconds (the app posts it to the main thread), for the beep delay; null
+     * runs it at once (tests).
+     */
+    @Volatile var schedule: ((Long, () -> Unit) -> Unit)? = null
+
     /** Called with a finished round's track log (the web's JSON text), on the thread that ended it. */
     @Volatile var onRoundLog: ((String) -> Unit)? = null
 
@@ -320,6 +339,15 @@ class LiveGame(
     /** Seconds since the first frame, from the camera's sensor timestamp. */
     private fun timeOf(sensorTimestampNs: Long): Double = (sensorTimestampNs - firstTsNs) / NS_PER_SEC
 
+    /** The sensor timestamp of the track log's time 0 (its first frame), or null before one. */
+    fun logStartSensorNs(): Long? = synchronized(lock) { firstTsNs.takeIf { it != Long.MIN_VALUE } }
+
+    /** The video the current round is recorded to (the log's `clip`), or null when it is not recorded. */
+    @Volatile var roundClip: String? = null
+
+    /** A round that had begun was dropped without closing (no log, no summary). */
+    var onRoundCanceled: (() -> Unit)? = null
+
     /** A new frame (camera thread): moves the tracks to it and judges the peaks found. */
     fun onFrame(
         sensorTimestampNs: Long,
@@ -372,15 +400,17 @@ class LiveGame(
         val ticking = metronome?.running == true
         if (ticking) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
         feedback.add(result, onTempo = result.hit && tempo == TempoClass.ON_TEMPO, showScore = inRound)
-        if (result.hit && !ticking) sounds?.hit(result.score) // the ticks are the sound
-        if (!result.hit && options.missSound) sounds?.miss()
-        if (options.prefs.haptics) {
-            if (result.hit) {
-                haptics?.hit()
-            } else {
-                haptics?.miss()
-            }
+        val sound = sounds
+        val buzz = haptics.takeIf { options.prefs.haptics }
+        val missSound = options.missSound
+        val cue: () -> Unit = {
+            if (result.hit && !ticking) sound?.hit(result.score) // the ticks are the sound
+            if (!result.hit && missSound) sound?.miss()
+            if (result.hit) buzz?.hit() else buzz?.miss()
         }
+        val waitMs = beepWaitMs(options.prefs.beepDelayMs, peak.tSec, peak.detectedSec)
+        val later = schedule
+        if (waitMs > 0 && later != null) later(waitMs, cue) else cue()
     }
 
     private fun scoreInRound(
@@ -581,6 +611,11 @@ class LiveGame(
     }
 
     private fun cancelRound() {
+        if (flow.phase == RoundPhase.RUNNING || flow.phase == RoundPhase.ENDING) {
+            // Ended without its log (e.g. target editing opened mid-round): the recording must end too.
+            roundClip = null
+            onRoundCanceled?.invoke()
+        }
         stopMetronome()
         popupQueue.clear()
         flow.cancel()
@@ -721,7 +756,7 @@ class LiveGame(
         metronome?.stop()
     }
 
-    private fun logMeta() = trackLogMeta("live round", frameWidthPx.toInt(), frameHeightPx.toInt())
+    private fun logMeta() = trackLogMeta(roundClip ?: "live round", frameWidthPx.toInt(), frameHeightPx.toInt())
 
     /** Early in a round, once: moves the targets to fit the throws (SPEC 5.9). */
     private fun autoCorrectTargets(tSec: Double) {

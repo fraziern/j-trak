@@ -128,6 +128,42 @@ class TrackLogWriter(
         add('e', eventJson(e))
     }
 
+    /**
+     * A throw the peak detector did not report, and why. Written as an `e` record of kind `peakRejected`, which the
+     * web tools ignore (they pick `e` records by kind).
+     */
+    fun peakRejected(r: PeakRejection) {
+        val fields = StringBuilder()
+        fields.append(""","apexSec":${r.apexSec?.let { sec(it) } ?: "null"}""")
+        r.ageSec?.let { fields.append(""","ageSec":${sec(it)}""") }
+        r.rmsPx?.let { fields.append(""","rmsPx":${num(it, 1)}""") }
+        r.limitPx?.let { fields.append(""","limitPx":${num(it, 1)}""") }
+        r.stale?.let { fields.append(""","stale":$it""") }
+        r.pointsSinceGap?.let { fields.append(""","pointsSinceGap":$it""") }
+        add(
+            'e',
+            """{"k":"e","kind":"peakRejected","reason":"${r.reason.json}","nowSec":${sec(r.nowSec)},"id":${r.trackId}$fields}""",
+        )
+    }
+
+    /** A peak that the trail missed and the detector's boxes gave ([BoxPeakFinder]); its `p` record follows. */
+    fun peakFromBoxes(p: Peak) {
+        add(
+            'e',
+            """{"k":"e","kind":"peakFromBoxes","nowSec":${sec(p.detectedSec)},"id":${p.trackId},""" +
+                """"apexSec":${sec(p.tSec)},"classId":${p.classId},"boxes":${p.samples}}""",
+        )
+    }
+
+    /** A trail peak the app dropped for being too low to be a throw's apex (`BoxPeakFinder`). */
+    fun peakTooLow(p: Peak) {
+        add(
+            'e',
+            """{"k":"e","kind":"peakTooLow","nowSec":${sec(p.detectedSec)},"id":${p.trackId},""" +
+                """"apexSec":${sec(p.tSec)},"classId":${p.classId},"x":${num(p.xPx, 1)},"y":${num(p.yPx, 1)}}""",
+        )
+    }
+
     /** A peak and its outcome; [target] is the circle it was scored against, if it was. */
     fun peak(
         peak: Peak,
@@ -215,6 +251,9 @@ class TrackLogWriter(
                 """{"k":"e","kind":"blobIgnored","reason":"${e.reason.name.lowercase()}","nowSec":${sec(e.nowSec)},""" +
                     """"tSec":${sec(e.tSec)},"id":${e.id},"xPx":${num(e.xPx, 0)},"yPx":${num(e.yPx, 0)},""" +
                     """"offPathPx":${num(e.offPathPx, 0)}}"""
+            is TrackEvent.RiseSeed ->
+                """{"k":"e","kind":"riseSeed","nowSec":${sec(e.nowSec)},"tSec":${sec(e.tSec)},"id":${e.id},""" +
+                    """"classId":${e.classId},"boxes":${e.boxes},"apexSec":${sec(e.apexSec)},"newTrack":${e.newTrack}}"""
             is TrackEvent.Birth ->
                 """{"k":"e","kind":"birth","nowSec":${sec(e.nowSec)},"xPx":${num(e.xPx, 0)},"yPx":${num(e.yPx, 0)},""" +
                     """"classId":${e.classId}}"""
