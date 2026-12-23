@@ -59,13 +59,12 @@ class TrailDrawTest {
         xs.flatMap { x -> (0 until height).map { this[x, it] } }.filter { it != Color(0xFF202020) }
 
     @Test
-    fun everyLookDrawsAndOnlyTheWildOneCoversTheBall() {
+    fun everyLookDrawsAndLeavesTheBallVisible() {
         assertEquals(0, drawn(TrailStyle.OFF).changed(0..399).size)
         for (style in TrailStyle.entries - TrailStyle.OFF) {
             val pixels = drawn(style)
             assertTrue("$style draws too little", pixels.changed(0..399).size > 200)
-            val onTheBall = pixels.changed(345..355).isNotEmpty()
-            assertEquals("$style on the ball", style == TrailStyle.PSYCHEDELIC, onTheBall)
+            assertEquals("$style on the ball", 0, pixels.changed(345..355).size)
         }
     }
 
@@ -74,8 +73,5 @@ class TrailDrawTest {
         for (style in listOf(TrailStyle.BALL_COLOR, TrailStyle.BEADS, TrailStyle.NEON)) {
             assertTrue("$style is not blue", drawn(style).changed(250..320).count { it.blue > it.red + 0.2f } > 50)
         }
-        val wild = drawn(TrailStyle.PSYCHEDELIC).changed(200..350)
-        assertTrue("no red", wild.any { it.red > it.blue + 0.2f })
-        assertTrue("no blue", wild.any { it.blue > it.red + 0.2f })
     }
 }

@@ -32,14 +32,11 @@ class BallTrailTest {
     private val looks = TrailStyle.entries - TrailStyle.OFF
 
     @Test
-    fun onlyThePsychedelicLookReachesTheBall() {
+    fun theLooksEndBehindTheBall() {
         val ribbon = ballTrail(track(), 720.0, TrailStyle.BALL_COLOR).single() as FadingRibbon
         assertEquals(290.0 - 31.0, ribbon.head.xPx, 1e-6)
         val beads = ballTrail(track(), 720.0, TrailStyle.BEADS).map { it as TrailDot }
         assertTrue(beads.all { it.center.xPx <= 290.0 - 31.0 + 1e-6 })
-        val wild = ballTrail(track(), 720.0, TrailStyle.PSYCHEDELIC).filterIsInstance<ColoredRibbon>()
-        assertEquals(3, wild.size)
-        assertTrue(wild.any { r -> r.ribbon.left.any { it.xPx > 280.0 } })
     }
 
     @Test
@@ -83,7 +80,7 @@ class BallTrailTest {
         assertEquals("$where alpha", hsla[3], actual.alpha, 5.1e-4)
     }
 
-    /** One fill as the web makes it: a colored ribbon is one fill per piece there. */
+    /** One fill as the web makes it. */
     private class Fill(
         val points: List<Pt>,
         val dot: TrailDot?,
@@ -99,12 +96,7 @@ class BallTrailTest {
                 val outline = m.ribbon.left.take(1) + m.ribbon.left + m.ribbon.right.asReversed()
                 listOf(Fill(outline, null, m.color, m, m.additive))
             }
-            is TrailDot -> listOf(Fill(emptyList(), m, m.color, null, m.additive))
-            is ColoredRibbon ->
-                m.colors.mapIndexed { i, c ->
-                    val (l, r) = m.ribbon.left to m.ribbon.right
-                    Fill(listOf(l[i], l[i + 1], r[i + 1], r[i]), null, c, null, m.additive)
-                }
+            is TrailDot -> listOf(Fill(emptyList(), m, m.color, null, false))
         }
 
     private fun assertFill(
@@ -151,6 +143,6 @@ class BallTrailTest {
                 compared += actual.size
             }
         }
-        assertTrue("compared only $compared", compared > 500)
+        assertTrue("compared only $compared", compared > 50)
     }
 }

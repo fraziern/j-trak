@@ -205,6 +205,7 @@ class SettingsTest {
         eq(TrailStyle.NEON, parseSettings(serializeSettings(full)).trailStyle)
         eq(TrailStyle.OFF, parseSettings(saved("trailStyle" to num(0.0))).trailStyle)
         eq(TrailStyle.BALL_COLOR, parseSettings(saved("trailStyle" to num(1.0))).trailStyle) // the web's Comet
+        eq(TrailStyle.BALL_COLOR, parseSettings(saved("trailStyle" to num(5.0))).trailStyle) // its Psychedelic
         eq(TrailStyle.BALL_COLOR, parseSettings(saved("trailStyle" to num(9.0))).trailStyle)
         eq(TrailStyle.BALL_COLOR, parseSettings(saved("trailStyle" to str("3"))).trailStyle)
         eq(TrailStyle.BALL_COLOR, parseSettings(saved("trailStyle" to null)).trailStyle)

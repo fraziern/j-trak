@@ -292,12 +292,12 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ## N8 slice 4: trail looks (built, not yet tested)
 
-1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet (the web has it). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Psychedelic: three rainbow ribbons with sparks. [ ] Off: none.
-2. **The ball stays visible.** [ ] All but Psychedelic end just behind the ball.
+1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet or Psychedelic (the web has them). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Off: none.
+2. **The ball stays visible.** [ ] They all end just behind the ball.
 3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
 4. **Beat.** In a Beat round, [ ] the trails stay the same with each tick; only the circles pulse.
 5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
-6. **Frame time.** With the phone on USB, once with Ball color and once with Psychedelic: start a 1-minute round of 3 balls, and in it run `adb shell dumpsys gfxinfo dev.jtrack.app reset`, wait 30 s, then run `adb shell dumpsys gfxinfo dev.jtrack.app` and note the lines "Janky frames", "90th percentile" and "95th percentile". The budget is 16 ms a frame. A debug build is slower than the release build N9 will measure, so compare the two looks as well.
+6. **Frame time.** Measured 2026-12-23 in a debug build: over the 16 ms budget (numbers in SPEC.md, N8). To be measured again in a release build.
 
 **Result:** (write here)
 
