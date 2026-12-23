@@ -1,11 +1,13 @@
 package dev.jtrack.app.data
 
+import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import dev.jtrack.core.game.MAX_RECORDS
 import dev.jtrack.core.game.RoundDetail
 import dev.jtrack.core.game.RoundEdit
 import dev.jtrack.core.game.RoundRecord
 import dev.jtrack.core.game.StoredRound
+import dev.jtrack.core.game.ThumbDot
 import dev.jtrack.core.game.detailText
 import dev.jtrack.core.game.editRound
 import dev.jtrack.core.game.exportEntryText
@@ -14,6 +16,9 @@ import dev.jtrack.core.game.exportRounds
 import dev.jtrack.core.game.parseDetailText
 import dev.jtrack.core.game.parseRecordText
 import dev.jtrack.core.game.recordText
+import dev.jtrack.core.game.thumbDots
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.Reader
 import java.io.StringReader
 import java.io.Writer
@@ -65,6 +70,19 @@ class RoundRepository(
 
     /** The detail of a round, or null if it has none (or it cannot be read). */
     suspend fun detail(endedAtMs: Long): RoundDetail? = dao.detailJson(endedAtMs)?.let { parseDetailText(it) }
+
+    /**
+     * The peaks of a round for its card's plot, or null if they cannot be read. Read off the main thread: a detail
+     * holds the still and every arc, and the history asks for one as each card scrolls in.
+     */
+    suspend fun thumb(endedAtMs: Long): List<ThumbDot>? =
+        withContext(Dispatchers.Default) {
+            try {
+                detail(endedAtMs)?.let { thumbDots(it.throws, it.mirrored) }
+            } catch (_: SQLiteException) {
+                null // a row too big to read must not close the history
+            }
+        }
 
     /** When the rounds that have a detail ended (an imported round may have none, and then it cannot be opened). */
     suspend fun withDetail(): Set<Long> = dao.detailEndTimes().toHashSet()

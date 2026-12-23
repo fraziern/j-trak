@@ -155,16 +155,3 @@ fun minutesText(minutes: Double): String {
     val short = minutes > 0 && minutes < 1
     return if (short) "under 1 min" else "${jsToFixed(minutes, 0)} min"
 }
-
-/**
- * A history round card's numbers, from [historyRowCells]: points, the share of hits, drops a minute and the spread
- * about their own center; those the round has.
- */
-fun roundCardNumbers(cells: List<String>): String =
-    listOf(
-        "${cells[3]} pts",
-        // The hit cell is "17/20 85%": the card keeps the share only.
-        cells[4].substringAfterLast(' ').takeIf { it != "–" }?.let { "$it hit" },
-        cells[8].takeIf { it != "–" }?.let { "$it drops/min" },
-        cells[11].takeIf { it != "–" }?.let { "spread $it" },
-    ).filterNotNull().joinToString(" · ")

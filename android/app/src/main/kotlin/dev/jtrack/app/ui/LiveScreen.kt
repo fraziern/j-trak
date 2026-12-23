@@ -429,11 +429,16 @@ fun LiveScreen(
                 { historyOpen = false },
                 Modifier.fillMaxSize(),
                 charts = shown?.options?.prefs?.historyCharts ?: DEFAULT_HISTORY_CHARTS,
+                thumbnails = shown?.options?.prefs?.historyThumbnails ?: true,
                 onChart = { id, on ->
                     pipeline.game.changeOptions { c ->
                         val charts = c.prefs.historyCharts
                         c.copy(prefs = c.prefs.copy(historyCharts = if (on) charts + id else charts - id))
                     }
+                    pipeline.refreshView() // also with the camera stopped
+                },
+                onThumbnails = { on ->
+                    pipeline.game.changeOptions { c -> c.copy(prefs = c.prefs.copy(historyThumbnails = on)) }
                     pipeline.refreshView() // also with the camera stopped
                 },
             )
