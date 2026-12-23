@@ -445,6 +445,10 @@ class LivePipeline(
     private val runMs = Ema(EMA_ALPHA)
     private val postMs = Ema(EMA_ALPHA)
     private val roundTripMs = Ema(EMA_ALPHA)
+
+    /** The preview pictures' conversion time, and how many were shown since the last log line (guarded by [stats]). */
+    private val previewMs = Ema(EMA_ALPHA)
+    private var previewsShown = 0
     private var rounds = 0
     private var boxCount = 0
     private var windowDetections = 0L
@@ -633,7 +637,7 @@ class LivePipeline(
             firstTsNs = -1
             detected = 0
             rounds = 0
-            listOf(preMs, runMs, postMs, roundTripMs).forEach { it.reset() }
+            listOf(preMs, runMs, postMs, roundTripMs, previewMs).forEach { it.reset() }
             windowDetections = 0
             windowStartNs = System.nanoTime()
         }
@@ -708,6 +712,7 @@ class LivePipeline(
         var sequence = 0L
         while (run.alive) {
             val frame = run.previewSlot.take(TAKE_TIMEOUT_MS) ?: continue
+            val startNs = System.nanoTime()
             try {
                 val uw = uprightWidth(frame.yuv.widthPx, frame.yuv.heightPx, frame.rotationDeg)
                 val uh = uprightHeight(frame.yuv.widthPx, frame.yuv.heightPx, frame.rotationDeg)
@@ -722,6 +727,11 @@ class LivePipeline(
                     ring[slot] = bmp
                 }
                 bmp.setPixels(argb, 0, w, 0, 0, w, h)
+                val convertMs = (System.nanoTime() - startNs) / 1e6
+                synchronized(stats) {
+                    previewMs.add(convertMs)
+                    previewsShown++
+                }
                 val dets = latestDetections
                 viewFlow.value =
                     LiveView(
@@ -792,17 +802,25 @@ class LivePipeline(
             hudFlow.update(numbers)
             val state = hudFlow.value
             if (nowNs - lastLogNs > LOG_PERIOD_NS) {
+                val (previewsPerSec, convertMs) =
+                    synchronized(stats) {
+                        val shown = previewsShown
+                        previewsShown = 0
+                        shown / ((nowNs - lastLogNs) / 1e9) to previewMs.value
+                    }
                 lastLogNs = nowNs
                 Log.i(
                     TAG,
                     String.format(
                         Locale.US,
-                        "capture %.1f fps | detect %.1f/s %s | %s | boxes %d | thermal %s",
+                        "capture %.1f fps | detect %.1f/s %s | %s | boxes %d | preview %.1f/s convert %.1f ms | thermal %s",
                         state.captureFps,
                         state.detectionsPerSec,
                         state.cadence,
                         state.detectMs,
                         state.boxes,
+                        previewsPerSec,
+                        convertMs,
                         state.thermal,
                     ),
                 )
