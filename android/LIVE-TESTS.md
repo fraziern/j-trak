@@ -297,7 +297,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
 4. **Beat.** In a Beat round, [ ] the trails stay the same with each tick; only the circles pulse.
 5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
-6. **Frame time.** Measured 2026-12-23 in a debug build: over the 16 ms budget (numbers in SPEC.md, N8). To be measured again in a release build.
+6. **Frame time.** [x] Measured 2026-12-23 in a release build: within the 16 ms budget (numbers in SPEC.md, N8).
 
 **Result:** (write here)
 
