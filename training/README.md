@@ -246,9 +246,28 @@ Peaks (headless `live:round --eval peaks`, 3-6 runs per clip on the same day, ma
 
 Losses: 52 of the 55 false boxes on `M1_05` are a static yellow object at the bottom-left edge called green (0.32-0.43), and G3 has 2 more extra peaks per run (at 12.06 and 14.82 s); labeling frames from those rooms' training clips should fix both. Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new) and the second-camera clip (2 frames with 4 boxes, at 11.83 and 15.83 s).
 
-### Default `ball-416`: white balls, exported with the one-to-many head (2026-12-22)
+### Default `ball-416`: white on a dark shirt, and light blue (2026-12-23)
 
-The shipped `ball-416` is now `white2-s1` (`runs/white2-s1`), exported raw (`ball-416-raw.onnx` in the run; see **Which head ships** above). The `phone1` recipe plus the labeled frames of two rounds of three white balls recorded by the Android app: `20261221_android-room1_phonecam_white_3b_01.mp4` (room 1, 50 frames) and `20261222_android-breakfast_phonecam_white_3b_01.mp4` (the breakfast table, 50 frames). 1297 training frames, A2 as val, `--exclude "18-30-27"`; three seeds trained (`white2-s0`, `-s1`, `-s2`), `-s1` chosen as the most even on the older clips. The previous model is `fixtures-private/models/backup/pre-white2-ball-416.onnx`. Same 7 classes. `ball-320` was not retrained. Before it, `phone1` named no white ball white (they were called purple, red or unknown), and a first retrain with one white round named white with one seed of two only.
+The shipped `ball-416` is now `white3-s0` (`runs/white3-s0`, exported raw). The `white2-s1` recipe plus four rounds recorded by the Android app: `20261222_android-room1-darkshirt_phonecam_white_3b_02.mp4` (three white balls, dark shirt, room 1), `20261222_android-breakfast_phonecam_4b_01.mp4` (4 balls at the breakfast table, blue and light blue together), and two empty rooms (`20261222_android-room1_phonecam_empty_01.mp4`, `20261222_android-breakfast_phonecam_empty_01.mp4`, 40 frames each). The light-blue ball had been labeled `blue` in four earlier rounds (the room-1 4-ball, low-light and checked-shirt rounds and the second-camera clip `2026-12-20 18-30-27`); those boxes are now `lightblue` (the webcam clips' blue LED ball stays `blue`). 1528 training frames, A2 as val, `--exclude "18-30-27"`, `--base yolo26n-m1draft`; three seeds trained, `-s0` chosen: the fewest false boxes and the most even on the older clips. `-s1` stopped early, naming light blue right only 36% of the time on the 4-ball breakfast round; `-s2` had the most false boxes. The previous model is `fixtures-private/models/backup/pre-white3-ball-416.onnx`. Same 7 classes.
+
+Recall / precision, exported ONNX as the apps decode it (`runs/eval-white3.json`):
+
+| Clip                                    | `white2-s1`    | `white3-s0`    |
+| --------------------------------------- | -------------- | -------------- |
+| Dark shirt, room 1, white (test only)   | 95.3 / 98.6    | 100 / 100      |
+| Breakfast table, white (test only)      | 95.8 / 100     | 97.9 / 100     |
+| Breakfast table, 4 balls (trained on)   | 52.2 / 94.1    | 96.2 / 100     |
+| Room 1, 4 balls (trained on, relabeled) | 98.4 / 97.4    | 99.5 / 99.5    |
+| `M1_552_02`                             | 89.8 / 96.0    | 88.2 / 97.0    |
+| `M1_552_06`                             | 87.3 / 96.9    | 85.6 / 94.5    |
+| `M1_05`                                 | 97.4 / 98.9    | 96.4 / 97.9    |
+| Test clips and A2 (tp / fp / fn)        | 1832 / 67 / 83 | 1835 / 54 / 80 |
+
+White balls found on the dark shirt are named white 100% of the time (77% before). False boxes on the empty dim clip H1: 38 → 26. The other clips are within about a point. On the Fold (clip mode, every frame detected) the numbers agree within a point: dark shirt 93.2 → 100%, breakfast white 96.5 → 97.9%, `M1_552_06` 5 → 10 false boxes; every marked peak matched on all 9 clips with peak marks, with both models. Web app, `live:round --eval peaks --runs 3` on L2, K1, J1, G3 and A1 in the same session: 743 of 753 peaks matched and 12 extra with both models (all 12 on G3). Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new).
+
+### Earlier default `ball-416`: white balls, exported with the one-to-many head (2026-12-22)
+
+The shipped `ball-416` was then `white2-s1` (`runs/white2-s1`), exported raw (`ball-416-raw.onnx` in the run; see **Which head ships** above). The `phone1` recipe plus the labeled frames of two rounds of three white balls recorded by the Android app: `20261221_android-room1_phonecam_white_3b_01.mp4` (room 1, 50 frames) and `20261222_android-breakfast_phonecam_white_3b_01.mp4` (the breakfast table, 50 frames). 1297 training frames, A2 as val, `--exclude "18-30-27"`; three seeds trained (`white2-s0`, `-s1`, `-s2`), `-s1` chosen as the most even on the older clips. The previous model is `fixtures-private/models/backup/pre-white2-ball-416.onnx`. Same 7 classes. `ball-320` was not retrained. Before it, `phone1` named no white ball white (they were called purple, red or unknown), and a first retrain with one white round named white with one seed of two only.
 
 Recall / precision, exported ONNX scored the way the apps decode it (19 clips; `phone1` as shipped, end-to-end):
 
