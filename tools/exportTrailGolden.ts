@@ -67,11 +67,11 @@ function throwTrail(frames: number, endSec: number, gapAt = -1): TrailPoint[] {
 }
 
 const cases = [
-  { name: 'red', hueDeg: 4, sizePx: 41, pulse: 0, trail: throwTrail(40, 12.35) },
-  { name: 'pulsing', hueDeg: 275, sizePx: 33, pulse: 0.6, trail: throwTrail(34, 61.2) },
-  { name: 'no color or size', hueDeg: null, sizePx: 0, pulse: 0.3, trail: throwTrail(50, 3.1) },
-  { name: 'restarted', hueDeg: 220, sizePx: 25, pulse: 0, trail: throwTrail(40, 7.7, 30) },
-  { name: 'too short', hueDeg: 120, sizePx: 60, pulse: 0, trail: throwTrail(40, 5, 39) },
+  { name: 'red', hueDeg: 4, sizePx: 41, trail: throwTrail(40, 12.35) },
+  { name: 'purple', hueDeg: 275, sizePx: 33, trail: throwTrail(34, 61.2) },
+  { name: 'no color or size', hueDeg: null, sizePx: 0, trail: throwTrail(50, 3.1) },
+  { name: 'restarted', hueDeg: 220, sizePx: 25, trail: throwTrail(40, 7.7, 30) },
+  { name: 'too short', hueDeg: 120, sizePx: 60, trail: throwTrail(40, 5, 39) },
 ];
 
 const out = cases.map((c) => {
@@ -86,7 +86,6 @@ const out = cases.map((c) => {
         { widthPx: 1280, heightPx: 720, mirrored: false },
         [track as unknown as Track],
         style,
-        c.pulse,
       );
       return { style, shapes: ctx.shapes };
     });

@@ -279,7 +279,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 1. **Beat settings.** Tap **Beat**. [ ] **Tempo** (BPM), **Match my throws** and the Pulse, Ripple and Tail switches appear. Tap the tempo **+** and **-** buttons. [ ] The tempo moves by 5 BPM (40 to 420).
 2. **Match my throws.** Throw one ball (or three) for about 10 seconds between rounds, then tap **Match my throws**. [ ] The picture says "Tempo set to N BPM from your throws" and N is about your throw rate (for a 3-ball cascade 150 to 250). With almost no throws it says to throw a few more.
-3. **A round.** Pick 60 s, set the tempo to your rate, and play. [ ] No ticks during the countdown; they start with "Go", even, with no stutter. [ ] The trails (ball tails) lighten and the target circles light up and swell a little with each tick, once per tick from the first one on. [ ] Hits make no tone (the ticks are the sound); misses still do their thing.
+3. **A round.** Pick 60 s, set the tempo to your rate, and play. [ ] No ticks during the countdown; they start with "Go", even, with no stutter. [ ] The target circles light up and swell a little with each tick, once per tick from the first one on. [ ] Hits make no tone (the ticks are the sound); misses still do their thing.
 4. **On tempo.** Throw steadily at the tempo. [ ] After a few throws the ticks get a soft tail (a little echo), and a hit shows a light-blue ring growing out of the circle. Slow down or drop. [ ] The tail stops within about 3 seconds.
 5. **Switches.** Turn off **Pulse**, **Ripple**, **Tail**, one at a time. [ ] Each effect is gone and the others stay.
 6. **Fast tempo.** Tempo 240. [ ] The ticks stay even.
@@ -295,7 +295,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet (the web has it). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Psychedelic: three rainbow ribbons with sparks. [ ] Off: none.
 2. **The ball stays visible.** [ ] All but Psychedelic end just behind the ball.
 3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
-4. **Beat.** In a Beat round, [ ] the trails lighten with each tick.
+4. **Beat.** In a Beat round, [ ] the trails stay the same with each tick; only the circles pulse.
 5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
 6. **Frame time.** With the phone on USB, once with Ball color and once with Psychedelic: start a 1-minute round of 3 balls, and in it run `adb shell dumpsys gfxinfo dev.jtrack.app reset`, wait 30 s, then run `adb shell dumpsys gfxinfo dev.jtrack.app` and note the lines "Janky frames", "90th percentile" and "95th percentile". The budget is 16 ms a frame. A debug build is slower than the release build N9 will measure, so compare the two looks as well.
 

@@ -145,7 +145,7 @@ class BallTrailTest {
                 val style = checkNotNull(TrailStyle.fromValue(num(look["style"])))
                 val where = "${case["name"]} $style"
                 val expected = look["shapes"] as JsonArray
-                val actual = ballTrail(ball, 720.0, style, num(case["pulse"])).flatMap { fills(it) }
+                val actual = ballTrail(ball, 720.0, style).flatMap { fills(it) }
                 assertEquals("$where fills", expected.size, actual.size)
                 expected.zip(actual).forEachIndexed { i, (e, a) -> assertFill("$where #$i", e as JsonObject, a) }
                 compared += actual.size

@@ -89,7 +89,7 @@ data class Settings(
     /** Basic, beat (the metronome) or sniper (shrinking targets). */
     val roundMode: RoundMode = RoundMode.BASIC,
     val bpm: Double = DEFAULT_BPM,
-    /** Targets and trails pulse with each tick. */
+    /** The targets pulse with each tick (on the web the trails do too). */
     val metronomePulse: Boolean = true,
     /** A ripple on hits scored on tempo. */
     val metronomeRipple: Boolean = true,

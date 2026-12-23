@@ -67,25 +67,24 @@ class TrailDot(
 
 /**
  * What to draw behind a ball in the look [style], in drawing order. Port of the web's `drawFeedbackTrails`
- * (`src/ui/feedbackTrail.ts`) without the drawing; [pulse] (0 to 1, the metronome's) only lightens the colors. Empty
- * for a ball that is not in flight or whose path is still shorter than the gap behind it.
+ * (`src/ui/feedbackTrail.ts`) without the drawing, and without the web's lightening with the metronome's ticks.
+ * Empty for a ball that is not in flight or whose path is still shorter than the gap behind it.
  */
 fun ballTrail(
     track: Track,
     frameHeightPx: Double,
     style: TrailStyle,
-    pulse: Double = 0.0,
 ): List<TrailMark> {
     val inFlight = track.status == TrackStatus.ACTIVE && track.coastSec <= MAX_COAST_SEC
     if (style == TrailStyle.OFF || !inFlight) return emptyList()
     val sizePx = if (track.sizePx > 0) track.sizePx else frameHeightPx * UNKNOWN_SIZE_FRAC
     val samples = track.trail.map { TrailSample(it.tSec, it.xPx, it.yPx, it.gap) }
-    if (style == TrailStyle.PSYCHEDELIC) return psychedelic(samples, sizePx, pulse)
+    if (style == TrailStyle.PSYCHEDELIC) return psychedelic(samples, sizePx)
     val raw = trailPath(samples, TRAIL_WINDOW_SEC, sizePx * GAP_SIZES).map { Pt(it.xPx, it.yPx) }
     if (raw.size < 2) return emptyList()
     val path = smoothPath(raw, SMOOTH_STEPS)
     val hue = track.color?.hueDeg
-    val color = if (hue == null) Hsl(0.0, 0.0, 1.0) else Hsl(hue, 1.0, 0.58 + 0.34 * pulse)
+    val color = if (hue == null) Hsl(0.0, 0.0, 1.0) else Hsl(hue, 1.0, 0.58)
 
     fun ribbon(
         headWidthSizes: Double,
@@ -124,7 +123,6 @@ private fun beads(
 private fun psychedelic(
     samples: List<TrailSample>,
     sizePx: Double,
-    pulse: Double,
 ): List<TrailMark> {
     val raw = trailPath(samples, WILD_WINDOW_SEC, 0.0)
     if (raw.size < 2) return emptyList()
@@ -146,7 +144,7 @@ private fun psychedelic(
             val colors =
                 List(last) { i ->
                     val hue = (nowSec * 220 + i * 18 + layer * 120) % FULL_TURN_DEG
-                    Hsl(hue, 1.0, 0.55 + 0.35 * pulse, 0.3 * i / last + 0.03)
+                    Hsl(hue, 1.0, 0.55, 0.3 * i / last + 0.03)
                 }
             ColoredRibbon(ribbonEdges(wavy, 0.0, sizePx * (0.95 - layer * 0.2)), colors)
         }
@@ -161,7 +159,7 @@ private fun psychedelic(
             TrailDot(
                 Pt(p.xPx + cos(angle) * r, p.yPx + sin(angle) * r),
                 sizePx * 0.07 * (0.4 + u),
-                Hsl(hue, 1.0, 0.7 + 0.25 * pulse, 0.8 * u),
+                Hsl(hue, 1.0, 0.7, 0.8 * u),
                 additive = true,
             )
         }

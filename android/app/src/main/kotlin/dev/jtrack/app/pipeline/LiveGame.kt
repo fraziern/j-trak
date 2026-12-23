@@ -158,7 +158,7 @@ data class GameOptions(
     val roundMode: RoundMode = RoundMode.BASIC,
     /** Beat mode's tempo, in beats per minute. */
     val bpm: Double = DEFAULT_BPM,
-    /** The targets and trails brighten with each tick, a hit on tempo sends out a ripple, and the ticks get a tail on tempo. */
+    /** The targets brighten with each tick, a hit on tempo sends out a ripple, and the ticks get a tail on tempo. */
     val metronomePulse: Boolean = true,
     val metronomeRipple: Boolean = true,
     val metronomeTail: Boolean = true,
@@ -205,7 +205,7 @@ class GameView(
     val options: GameOptions,
     /** The targets are the ones a saved setup came with, not made since. */
     val setupRestored: Boolean,
-    /** 0..1: how strongly the picture pulses with the metronome now. */
+    /** 0..1: how strongly the targets pulse with the metronome now. */
     val beatPulse: Double = 0.0,
     /** The arcade popups on the stage now. */
     val popups: List<ActivePopup> = emptyList(),
@@ -970,7 +970,7 @@ class LiveGame(
             GameView(
                 tSec = frameSec,
                 tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
-                trails = tracking.tracker.tracks.flatMap { ballTrail(it, frameHeightPx, options.trailStyle, beatPulse) },
+                trails = tracking.tracker.tracks.flatMap { ballTrail(it, frameHeightPx, options.trailStyle) },
                 targets = targetEditor.circles?.let { scalePair(it, flow.targetScale) },
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
