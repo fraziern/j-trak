@@ -305,7 +305,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ---
 
-## N9: release build and screen work (branch `feature/android-n9-performance`, built, not yet tested)
+## N9: release build and screen work (branch `feature/android-n9-performance`, benchmarked, live test open)
 
 Build and install the shrunk release build over your app (setup and history stay). From `android/`, in PowerShell:
 
