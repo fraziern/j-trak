@@ -13,7 +13,8 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N6 | Built for the cover screen. The live tests up to No Practice mode passed; the last part (camera permission, Back, split screen) still needs its live test. Everything for the inner screen and folding is deferred *(user, 2026-12-23)*, see N6. |
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
-> | N9 to N11 | Not started. |
+> | N9 | Started: the release build worth measuring and the lighter screen work are built, not yet run or measured on the phone. Heat, GPU/NPU and interruptions are not started. |
+> | N10, N11 | Not started. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
@@ -275,6 +276,15 @@ Psychedelic (removed since) cost about 4 ms more at the 90th percentile, but Bal
 
 ### N9 Performance, heat and robustness (L)
 **First, a build worth measuring** (best-practices review, 2026-12-19): a minified `release` build (R8 with the ONNX Runtime JNI kept) signed with the local debug key, because [debug builds are slower](https://developer.android.com/develop/ui/compose/performance) and every number so far comes from one; a Baseline Profile and a Macrobenchmark of startup and a round. **Then the screen's work per frame:** `LiveScreen` reads the camera picture's state at its top, so each new picture can recompose much of the screen. Measure it, then split the picture from the game state and [read it only while drawing](https://developer.android.com/develop/ui/compose/performance/bestpractices), and either move the preview to a `SurfaceView` or drop that from N2. Collect flows with `collectAsStateWithLifecycle`.
+
+*Built (2026-12-23), not yet run on a phone:*
+
+- **Release build:** R8 shrinks code and resources, and keeps ONNX Runtime's classes, which its native code finds by name. The APK went from 62.6 to 55.6 MB. A `benchmark` build type (the release build under its own application ID) and the module `android/benchmark` measure a cold start and the frames of a 15 s round, and can record a Baseline Profile. The profile itself is still to be made; it needs a phone.
+- **Screen work:** the controls recompose only when something they show changes (`ControlsView`), and the picture is read only while drawing. Flows are collected with `collectAsStateWithLifecycle`.
+- **Preview:** its color conversion takes 1.0 ms instead of 2.5 to 2.8 ms in a desktop Java test at 640x360 (no gain on pure noise), with every pixel the same as before. The fixed 8 ms pause after each picture is gone, so the preview may show more pictures per second; if that costs heat or detections, the pause comes back.
+- **Still open:** the preview stays a bitmap on the Compose canvas until it is measured; `SurfaceView` only if that is too slow.
+
+*To compare with (Fold 7, 30 s of a round, before these changes, release build without R8):* 1,134 frames, 1.06% janky, p90 8 ms, p95 9 ms; preview 37 to 38 per second, conversion 11 to 16 ms; detections 20 per second, falling to 14 as the phone warmed from "light" to "moderate".
 
 Turns the 9.2 measurements into guarantees. Thermal-aware cadence using `PowerManager.getCurrentThermalStatus` and the thermal headroom API (more frames per detection, or a fall back to `ball-320`, as the phone heats; the HUD says so), starting from the 13 detections per second measured at "moderate" in N5; headroom is read [at most every 10 seconds](https://developer.android.com/games/optimize/adpf/thermal), needs API 30 (the status API 29), and is used beside the status, which some phones always report as "none"; thread counts tuned (4 against 2); a time-boxed look at a GPU or NPU path (ONNX Runtime QNN on the Snapdragon NPU, or the LiteRT GPU delegate with the model converted), kept only if it beats 36 ms cold and does not slow when hot; frame-drop and camera-error handling; interruption flows (a call, backgrounding, another app taking the camera); a heat notice before a long session; JankStats for the UI.
 

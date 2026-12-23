@@ -2,7 +2,7 @@
 
 How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 
-> **Status (2026-12-19): the app builds and runs as a debug build** (N5 and N6 are built, their live tests are open); there is no release build, signing or distribution yet. Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
+> **Status (2026-12-23): the app builds and runs as a debug build** (N5 and N6 are built, their live tests are open); a release build shrunk by R8 exists for measuring (see [../docs/android.md](../docs/android.md), "Signing"), but there is no release signing or distribution yet. Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
 
 ## 1. What ships
 

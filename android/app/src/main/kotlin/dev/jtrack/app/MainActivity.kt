@@ -14,7 +14,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
         val ask = { askCamera.launch(Manifest.permission.CAMERA) }
         setContent {
             val cameraRequest = CameraRequest(cameraAccess, ask, ::openAppSettings)
-            val layoutInfo by WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).collectAsState(initial = null)
+            val layoutInfo by WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).collectAsStateWithLifecycle(initialValue = null)
             val config = LocalConfiguration.current
             val posture = postureOf(config.screenWidthDp, config.screenHeightDp, layoutInfo)
             MaterialTheme {

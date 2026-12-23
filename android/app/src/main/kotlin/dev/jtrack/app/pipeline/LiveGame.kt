@@ -172,7 +172,7 @@ data class GameOptions(
 )
 
 /** Where a round is, for the screen. */
-class RoundView(
+data class RoundView(
     val phase: RoundPhase,
     /** The Start countdown's number; 0 outside it. */
     val startSecondsLeft: Int,
@@ -209,6 +209,25 @@ class GameView(
     val beatPulse: Double = 0.0,
     /** The arcade popups on the stage now. */
     val popups: List<ActivePopup> = emptyList(),
+) {
+    /** What the controls and texts show: equal to the one before unless one of them has to change. */
+    fun controls() = ControlsView(targets != null, marks.size, summary, editMode, message, round, options, setupRestored)
+}
+
+/**
+ * The part of a [GameView] that the controls and texts around the picture need. It changes a few times a second at most,
+ * where the picture and what is drawn on it change with every frame, so the screen composes again only when this does.
+ */
+data class ControlsView(
+    val hasTargets: Boolean,
+    /** How many dots the throws between rounds have left. */
+    val markCount: Int,
+    val summary: StatsSummary,
+    val editMode: EditMode,
+    val message: String?,
+    val round: RoundView,
+    val options: GameOptions,
+    val setupRestored: Boolean,
 )
 
 /**

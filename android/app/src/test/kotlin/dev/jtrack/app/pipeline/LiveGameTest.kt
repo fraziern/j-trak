@@ -513,6 +513,26 @@ class LiveGameTest {
     }
 
     @Test
+    fun theControlsStayEqualWhileOnlyThePictureChanges() {
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        frameAt(8.0)
+        var changes = 0
+        var before = game.snapshot().controls()
+        for (frame in 8 * FPS until 14 * FPS) {
+            juggleFrame(frame)
+            val now = game.snapshot().controls()
+            if (now != before) changes++
+            before = now
+        }
+        val throws = game.snapshot().summary.scored
+        assertTrue(throws >= 4)
+        assertTrue("$changes changes in 360 frames with $throws throws", changes in throws..throws * 3 + 12)
+    }
+
+    @Test
     fun aMetronomeWithoutSoundLeavesTheHitTones() {
         val m = FakeMetronome().apply { hasSound = false }
         countHitTones()

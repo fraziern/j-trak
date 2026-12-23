@@ -61,13 +61,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,9 +103,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
+import dev.jtrack.app.pipeline.ControlsView
 import dev.jtrack.app.pipeline.EditMode
 import dev.jtrack.app.pipeline.GameView
 import dev.jtrack.app.pipeline.HudState
@@ -271,20 +272,20 @@ fun LiveScreen(
     camera: CameraRequest,
     posture: Posture,
 ) {
-    val view by pipeline.view.collectAsState()
-    val hud by pipeline.hud.collectAsState()
-    val latest = rememberUpdatedState(view)
-    val savedRound by pipeline.savedRound.collectAsState()
-    val shownRound by pipeline.shownRound.collectAsState()
+    // A new one with every camera picture: read it only while drawing, or the whole screen composes again each time.
+    val view = pipeline.view.collectAsStateWithLifecycle()
+    val shown = remember { derivedStateOf { view.value?.game?.controls() } }.value
+    val hud by pipeline.hud.collectAsStateWithLifecycle()
+    val savedRound by pipeline.savedRound.collectAsStateWithLifecycle()
+    val shownRound by pipeline.shownRound.collectAsStateWithLifecycle()
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
-    val historyNote by pipeline.historyNote.collectAsState()
-    val shown = view?.game
+    val historyNote by pipeline.historyNote.collectAsStateWithLifecycle()
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
     var wizardOn by remember { mutableStateOf<Boolean?>(null) }
     var propped by remember { mutableStateOf(false) } // kept here, so a fold does not repeat the step
-    if (wizardOn == null && shown != null) wizardOn = shown.targets == null
+    if (wizardOn == null && shown != null) wizardOn = !shown.hasTargets
     if (shown != null && shown.round.phase != RoundPhase.IDLE && wizardOn == true) wizardOn = false
     val editing = shown != null && shown.editMode != EditMode.OFF
     var edited by remember { mutableStateOf(false) } // Edit targets has been on during the tutorial
@@ -295,7 +296,7 @@ fun LiveScreen(
 
     // After a reset the tutorial starts again, once the screen's copy of the game has lost its targets too.
     var resetting by remember { mutableStateOf(false) }
-    if (resetting && shown != null && shown.targets == null) {
+    if (resetting && shown != null && !shown.hasTargets) {
         resetting = false
         propped = false
         edited = false
@@ -304,7 +305,7 @@ fun LiveScreen(
     val tutorialStep =
         shown
             ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE }
-            ?.let { wizardStep(it.targets != null, propped, it.marks.size, editing, edited) }
+            ?.let { wizardStep(it.hasTargets, propped, it.markCount, editing, edited) }
     // Where the button of each tutorial step is, in root pixels.
     val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
     val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }
@@ -328,7 +329,7 @@ fun LiveScreen(
         railClear: Dp,
     ) {
         Box(modifier.background(Color.Black)) {
-            VideoCanvas(pipeline, view, latest, Modifier)
+            VideoCanvas(pipeline, view, Modifier)
             Hud(
                 hud,
                 shown,
@@ -345,7 +346,7 @@ fun LiveScreen(
                     Tutorial(
                         pipeline.game,
                         step,
-                        it.marks.size,
+                        it.markCount,
                         textScale,
                         { propped = true },
                         { wizardOn = false },
@@ -484,7 +485,7 @@ private fun StepPointer(
 /** A round's clock, score, hits and streak, beside or under the picture when it has a panel; empty between rounds. */
 @Composable
 private fun StatsPanel(
-    g: GameView,
+    g: ControlsView,
     textScale: Float,
     modifier: Modifier,
 ) {
@@ -502,16 +503,15 @@ private fun StatsPanel(
     }
 }
 
-/** The picture, with the pattern, targets and boxes drawn over it, and the touch editing of the setup. */
+/** The picture with what is drawn on it, and the touch editing of the setup. A new [view] only draws again. */
 @Composable
 private fun VideoCanvas(
     pipeline: LivePipeline,
-    view: LiveView?,
-    latest: State<LiveView?>,
+    view: State<LiveView?>,
     modifier: Modifier,
 ) {
-    val v = view
-    if (v == null) return
+    val hasPicture by remember { derivedStateOf { view.value != null } }
+    if (!hasPicture) return
     Canvas(
         modifier
             .fillMaxSize()
@@ -526,7 +526,7 @@ private fun VideoCanvas(
                 var lastTapPos = Offset.Zero
 
                 fun toVideo(p: Offset): Pair<Double, Double>? {
-                    val cur = latest.value ?: return null
+                    val cur = view.value ?: return null
                     val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
                     val drawW = cur.uprightWidthPx * scale
                     val left = (size.width - drawW) / 2
@@ -536,7 +536,7 @@ private fun VideoCanvas(
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val cur = latest.value
+                    val cur = view.value
                     val v2 = toVideo(down.position)
                     if (cur != null && v2 != null) {
                         val scale = minOf(size.width.toFloat() / cur.uprightWidthPx, size.height.toFloat() / cur.uprightHeightPx)
@@ -614,6 +614,7 @@ private fun VideoCanvas(
                 }
             },
     ) {
+        val v = view.value ?: return@Canvas
         val scale = minOf(size.width / v.uprightWidthPx, size.height / v.uprightHeightPx)
         val drawW = v.uprightWidthPx * scale
         val drawH = v.uprightHeightPx * scale
@@ -662,7 +663,7 @@ private enum class Rail { COLUMN, TWO_COLUMNS, ROW }
 @Composable
 private fun Controls(
     game: LiveGame,
-    g: GameView,
+    g: ControlsView,
     openMenu: () -> Unit,
     rail: Rail,
     onPlaced: (WizardStep, Rect) -> Unit,
@@ -749,7 +750,7 @@ private fun RailChip(
 @Composable
 private fun RoundOverlay(
     done: () -> Unit,
-    g: GameView,
+    g: ControlsView,
     savedRound: String?,
     shownRound: ShownRound?,
     textScale: Float,
@@ -902,7 +903,7 @@ private fun Message(
 @Composable
 private fun Hud(
     hud: HudState,
-    game: GameView?,
+    game: ControlsView?,
     details: Boolean,
     modifier: Modifier,
 ) {
@@ -971,7 +972,7 @@ internal val ROW_MIN = 56.dp
 @Composable
 private fun SettingsSheet(
     pipeline: LivePipeline,
-    g: GameView,
+    g: ControlsView,
     resetApp: () -> Unit,
     openHistory: () -> Unit,
     close: () -> Unit,
