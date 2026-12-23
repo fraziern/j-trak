@@ -290,6 +290,19 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 **Result:** (write here)
 
+## N8 slice 4: trail looks (built, not yet tested)
+
+1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] Comet: a white tail. [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Psychedelic: three rainbow ribbons with sparks. [ ] Off: none.
+2. **The ball stays visible.** [ ] All but Psychedelic end just behind the ball.
+3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
+4. **Beat.** In a Beat round, [ ] the trails lighten with each tick.
+5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
+6. **Frame time.** With the phone on USB, once with Ball color and once with Psychedelic: start a 1-minute round of 3 balls, and in it run `adb shell dumpsys gfxinfo dev.jtrack.app reset`, wait 30 s, then run `adb shell dumpsys gfxinfo dev.jtrack.app` and note the lines "Janky frames", "90th percentile" and "95th percentile". The budget is 16 ms a frame. A debug build is slower than the release build N9 will measure, so compare the two looks as well.
+
+**Result:** (write here)
+
+---
+
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 
 Menu button, scroll to **Advanced**.

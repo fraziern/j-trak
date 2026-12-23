@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -73,7 +75,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -122,7 +123,6 @@ import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
-import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MISS_MARKER_SEC
@@ -132,6 +132,7 @@ import dev.jtrack.core.game.RIPPLE_SEC
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.fadeAlpha
 import dev.jtrack.core.game.formatClock
@@ -152,7 +153,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     fun mx(x: Double): Float = if (mirrored) left + drawW - (x * scale).toFloat() else left + (x * scale).toFloat()
 
     fun my(y: Double): Float = top + (y * scale).toFloat()
-    for (t in g.trails) drawTrail(t, g.beatPulse.toFloat(), ::mx, ::my)
+    drawTrails(g.trails, scale) { Offset(mx(it.xPx), my(it.yPx)) }
     g.targets?.let { t ->
         for (c in listOf(t.left, t.right)) {
             drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
@@ -215,40 +216,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     }
 }
 
-/** A ball's tail: its own color (white before it is known), from clear at the end to nearly solid behind the ball. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTrail(
-    t: BallTrail,
-    pulse: Float,
-    mx: (Double) -> Float,
-    my: (Double) -> Float,
-) {
-    val outline = t.ribbon.left + t.ribbon.right.asReversed()
-    val path = Path()
-    outline.forEachIndexed { i, p -> if (i == 0) path.moveTo(mx(p.xPx), my(p.yPx)) else path.lineTo(mx(p.xPx), my(p.yPx)) }
-    path.close()
-    val color =
-        t.hueDeg?.let { Color.hsl(it.toFloat().coerceIn(0f, 360f), 1f, TRAIL_LIGHTNESS + TRAIL_PULSE_LIGHTER * pulse) } ?: Color.White
-
-    fun fade(headAlpha: Float) =
-        Brush.linearGradient(
-            listOf(color.copy(alpha = 0f), color.copy(alpha = headAlpha)),
-            start = Offset(mx(t.tail.xPx), my(t.tail.yPx)),
-            end = Offset(mx(t.head.xPx), my(t.head.yPx)),
-        )
-    // A soft edge stands in for the web's glow, which would need a blur per ball and frame.
-    drawPath(path, fade(TRAIL_GLOW_ALPHA), style = Stroke(width = 10f, join = StrokeJoin.Round))
-    drawPath(path, fade(TRAIL_ALPHA))
-}
-
-private const val TRAIL_LIGHTNESS = 0.58f
-
-/** The metronome's tick lightens a trail by this much at its peak (the web's 34 of 100). */
-private const val TRAIL_PULSE_LIGHTER = 0.34f
 private const val RIPPLE_STROKE_PX = 5f
 private const val RIPPLE_ALPHA = 0.8f
 private val RIPPLE_COLOR = Color(0xFF88CCFF)
-private const val TRAIL_ALPHA = 0.9f
-private const val TRAIL_GLOW_ALPHA = 0.3f
 
 private val scorePaint =
     android.graphics.Paint().apply {
@@ -1049,7 +1019,7 @@ private fun SettingsSheet(
             SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
             SwitchRow("Arcade popups and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
             SwitchRow("Sound on a miss", o.missSound) { game.changeOptions { c -> c.copy(missSound = it) } }
-            SwitchRow("Trails behind the balls", o.trails) { game.changeOptions { c -> c.copy(trails = it) } }
+            TrailRow(o.trailStyle) { game.changeOptions { c -> c.copy(trailStyle = it) } }
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
             Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = GAP))
@@ -1153,6 +1123,26 @@ private fun ModeRow(
                 enabled = enabled,
                 label = { Text(m.code.replaceFirstChar { it.uppercase() }, fontSize = 16.sp) },
                 modifier = Modifier.padding(start = GAP).heightIn(min = TOUCH_MIN),
+            )
+        }
+    }
+}
+
+/** The look of the trails behind the balls, the web's Trails menu without its numbers. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TrailRow(
+    style: TrailStyle,
+    pick: (TrailStyle) -> Unit,
+) {
+    FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text("Trails behind the balls", Modifier.padding(end = GAP), fontSize = 18.sp)
+        for (s in TrailStyle.entries) {
+            FilterChip(
+                selected = style == s,
+                onClick = { pick(s) },
+                label = { Text(s.label.substringAfter("\u00b7 "), fontSize = 16.sp) },
+                modifier = Modifier.padding(end = GAP).heightIn(min = TOUCH_MIN),
             )
         }
     }

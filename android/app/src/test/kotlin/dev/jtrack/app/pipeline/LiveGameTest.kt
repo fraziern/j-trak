@@ -340,14 +340,13 @@ class LiveGameTest {
     }
 
     @Test
-    fun trailsSwitchKeepsTheLookTheWebSaved() {
+    fun theTrailLookIsTheSavedOneAndCanBeChanged() {
         game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.NEON))
-        assertTrue(game.options().trails)
-        assertEquals(TrailStyle.NEON, game.settings().trailStyle)
-        game.changeOptions { it.copy(trails = false) }
-        assertEquals(TrailStyle.OFF, game.settings().trailStyle)
-        game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.OFF))
-        assertFalse(game.options().trails)
+        assertEquals(TrailStyle.NEON, game.options().trailStyle)
+        for (style in TrailStyle.entries) {
+            game.changeOptions { it.copy(trailStyle = style) }
+            assertEquals(style, game.settings().trailStyle)
+        }
     }
 
     @Test
