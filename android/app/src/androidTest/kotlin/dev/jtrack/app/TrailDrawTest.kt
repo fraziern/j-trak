@@ -74,7 +74,6 @@ class TrailDrawTest {
         for (style in listOf(TrailStyle.BALL_COLOR, TrailStyle.BEADS, TrailStyle.NEON)) {
             assertTrue("$style is not blue", drawn(style).changed(250..320).count { it.blue > it.red + 0.2f } > 50)
         }
-        assertTrue("the comet is not white", drawn(TrailStyle.COMET).changed(250..320).all { it.blue - it.red < 0.05f })
         val wild = drawn(TrailStyle.PSYCHEDELIC).changed(200..350)
         assertTrue("no red", wild.any { it.red > it.blue + 0.2f })
         assertTrue("no blue", wild.any { it.blue > it.red + 0.2f })

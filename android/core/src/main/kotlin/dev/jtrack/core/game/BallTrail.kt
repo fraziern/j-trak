@@ -94,7 +94,6 @@ fun ballTrail(
         glowPx: Double = 0.0,
     ) = FadingRibbon(ribbonEdges(path, 0.0, sizePx * headWidthSizes), path.first(), path.last(), c, additive, glowPx)
     return when (style) {
-        TrailStyle.COMET -> listOf(ribbon(0.42, Hsl(0.0, 0.0, 1.0, 0.75 + 0.25 * pulse)))
         TrailStyle.BEADS -> beads(path, sizePx, color)
         TrailStyle.NEON ->
             listOf(

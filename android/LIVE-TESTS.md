@@ -292,7 +292,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ## N8 slice 4: trail looks (built, not yet tested)
 
-1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] Comet: a white tail. [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Psychedelic: three rainbow ribbons with sparks. [ ] Off: none.
+1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet (the web has it). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Psychedelic: three rainbow ribbons with sparks. [ ] Off: none.
 2. **The ball stays visible.** [ ] All but Psychedelic end just behind the ball.
 3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
 4. **Beat.** In a Beat round, [ ] the trails lighten with each tick.

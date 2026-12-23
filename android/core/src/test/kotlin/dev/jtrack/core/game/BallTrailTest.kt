@@ -33,8 +33,8 @@ class BallTrailTest {
 
     @Test
     fun onlyThePsychedelicLookReachesTheBall() {
-        val comet = ballTrail(track(), 720.0, TrailStyle.COMET).single() as FadingRibbon
-        assertEquals(290.0 - 31.0, comet.head.xPx, 1e-6)
+        val ribbon = ballTrail(track(), 720.0, TrailStyle.BALL_COLOR).single() as FadingRibbon
+        assertEquals(290.0 - 31.0, ribbon.head.xPx, 1e-6)
         val beads = ballTrail(track(), 720.0, TrailStyle.BEADS).map { it as TrailDot }
         assertTrue(beads.all { it.center.xPx <= 290.0 - 31.0 + 1e-6 })
         val wild = ballTrail(track(), 720.0, TrailStyle.PSYCHEDELIC).filterIsInstance<ColoredRibbon>()

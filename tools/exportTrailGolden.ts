@@ -1,6 +1,6 @@
 /**
  * Writes `android/golden/trails.json`: every fill the web app's own `drawFeedbackTrails` makes for a few made-up
- * tracks, in each look, recorded by a stand-in for the canvas. The Kotlin test draws the same tracks and compares
+ * tracks, in each look the Android app has (all but Comet, 1), recorded by a stand-in for the canvas. The Kotlin test draws the same tracks and compares
  * (Android SPEC N8 slice 4). Run: `npx vite-node tools/exportTrailGolden.ts`.
  */
 import { writeFileSync } from 'node:fs';
@@ -77,17 +77,19 @@ const cases = [
 const out = cases.map((c) => {
   const color = c.hueDeg === null ? null : ({ hueDeg: c.hueDeg } as Track['color']);
   const track = { status: 'active', coastSec: 0, sizePx: c.sizePx, color, trail: c.trail };
-  const looks = trailStyles.map((style) => {
-    const ctx = new Recorder();
-    drawFeedbackTrails(
-      ctx as unknown as CanvasRenderingContext2D,
-      { widthPx: 1280, heightPx: 720, mirrored: false },
-      [track as unknown as Track],
-      style,
-      c.pulse,
-    );
-    return { style, shapes: ctx.shapes };
-  });
+  const looks = trailStyles
+    .filter((style) => style !== 1)
+    .map((style) => {
+      const ctx = new Recorder();
+      drawFeedbackTrails(
+        ctx as unknown as CanvasRenderingContext2D,
+        { widthPx: 1280, heightPx: 720, mirrored: false },
+        [track as unknown as Track],
+        style,
+        c.pulse,
+      );
+      return { style, shapes: ctx.shapes };
+    });
   return { ...c, looks };
 });
 
