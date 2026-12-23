@@ -25,6 +25,8 @@ dependencies {
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    // Findings from before CI ran check (2026-12-23), so only new ones fail; shrink these files, do not add to them.
+    baseline = rootProject.file("config/detekt/baseline.xml")
 }
 
 // UnsafeCast and UnsafeCallOnNullableType need type resolution, which only detektMain and detektTest have.

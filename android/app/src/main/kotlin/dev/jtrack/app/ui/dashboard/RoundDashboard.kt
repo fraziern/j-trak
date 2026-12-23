@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,8 +76,13 @@ fun RoundDashboard(
     val scope = rememberCoroutineScope()
     val record = shown.round.record
     Column(modifier.background(PANEL).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        // The tabs go under the title in a narrow window (split screen).
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
                 Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
                 Text(
                     "${record.points} points · ${record.hits}/${record.throws} hits",
@@ -85,20 +91,22 @@ fun RoundDashboard(
                 )
                 interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
             }
-            for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
-                TextButton(
-                    onClick = { scope.launch { pager.animateScrollToPage(i) } },
-                    modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
-                ) {
-                    Text(
-                        label,
-                        color = if (pager.currentPage == i) Color.White else MUTED,
-                        fontWeight = if (pager.currentPage == i) FontWeight.Bold else FontWeight.Normal,
-                        fontSize = 16.sp * textScale,
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
+                    TextButton(
+                        onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                        modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
+                    ) {
+                        Text(
+                            label,
+                            color = if (pager.currentPage == i) Color.White else MUTED,
+                            fontWeight = if (pager.currentPage == i) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 16.sp * textScale,
+                        )
+                    }
                 }
+                Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH_MIN_DP)) { Text("Done") }
             }
-            Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH_MIN_DP)) { Text("Done") }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             if (detail == null) {

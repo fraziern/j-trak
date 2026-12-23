@@ -2,6 +2,7 @@ package dev.jtrack.app.ui.history
 
 import android.net.Uri
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -170,6 +171,8 @@ fun HistoryScreen(
     val importFile =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImport) }
 
+    // Back closes a past round's dashboard first, then the history.
+    BackHandler { if (opened != null) opened = null else onClose() }
     opened?.let {
         RoundDashboard(it, null, textScale, { opened = null }, modifier, title = roundDate(it.round.record))
         return

@@ -1,5 +1,6 @@
-# Runs the Android app's instrumented tests (android/app/src/androidTest) on an emulator. See docs/android.md.
-name: Android instrumented tests
+# Checks the Android app: unit tests, lint and style in one job, the instrumented tests (android/app/src/androidTest) on an
+# emulator in another. See docs/android.md.
+name: Android tests
 
 on:
   push:
@@ -22,6 +23,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Unit tests of core and the app, Android lint, ktlint, detekt
+        run: ./gradlew check --parallel --continue
+
+      - name: Keep the reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-check-reports
+          path: |
+            android/app/build/reports/
+            android/core/build/reports/
+          retention-days: 14
+
   instrumented:
     runs-on: ubuntu-latest
     timeout-minutes: 45

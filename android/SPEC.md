@@ -4,7 +4,18 @@ A native Android app that watches a person juggling LED balls through the phone'
 
 The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior both apps share (the hit definition, the tracking design, the round and history features). **This file is the source of truth for the native app only**: what is different (platform, language, architecture, touch UI) and the plan to build it. [DEPLOYMENT.md](DEPLOYMENT.md) here covers building and distributing it; the web app's deployment is in [../DEPLOYMENT.md](../DEPLOYMENT.md).
 
-> **Status (2026-12-19): N1 to N4 done, except the golden traces (section 4); N5 and N6 built, not finished.** The app runs the whole core loop: the front camera at 60 fps, the detector, the tracker and peak detector, targets set by touch or by Suggest targets, timed and untimed rounds, sounds, haptics and a saved setup, in layouts for both Fold screens and tabletop. Still to do before N5 and N6 are done: the 1-minute round measured on the Fold (N5), and the live tests of N6 in [LIVE-TESTS.md](LIVE-TESTS.md), none of which has been run. N7 (round dashboard and history) is in five slices; slices 1 (data model and export file), 2 (storage) and 3 (the dashboard's picture and numbers) and 4 (the time-series charts) are built, and N8 to N11 are not started.
+> **Status (2026-12-23).** The app runs the whole core loop on the Fold: camera at 60 fps, detector, tracker, targets, rounds, sounds, saved setup, round dashboard, history and the three round modes.
+>
+> | Milestone | State |
+> | --- | --- |
+> | N1 to N4 | Done, except the golden traces (section 4). |
+> | N5 | Done; the live test passed, except a fold during a round (deferred, see N6). |
+> | N6 | Built for the cover screen. The live tests up to No Practice mode passed; the last part (camera permission, Back, split screen) still needs its live test. Everything for the inner screen and folding is deferred *(user, 2026-12-23)*, see N6. |
+> | N7 | All five slices built and reviewed; no live test run yet. |
+> | N8 | Slices 1 to 3 (modes, Beat, popups and sounds) built, no live test run yet; slice 4 (trail looks) not started; the review comes after it. |
+> | N9 to N11 | Not started. |
+>
+> Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
 > **N2 measurements, G3 test clip (`20261201_G3_lights-on_01.mp4`, 2,692 frames, every frame detected; Galaxy Z Fold 7, `ball-416` on the CPU, 4 threads).** The native log is scored like a web one: `npm run eval:detections` on the pulled log, and a frame-by-frame comparison against the web run `fixtures-private/logs/track-log-20261201_G3_lights-on_01-44.8s-045129.json` (boxes paired by nearest center within 20 px).
 >
@@ -211,15 +222,16 @@ The enhancement milestone. The earlier screens already follow section 5; this st
 
 *No Practice mode (2026-12-19, decided by the user; the web's SPEC 6.12 has the behavior, and the notes above that mention Practice are corrected).* Between rounds every throw leaves a dot and, with targets set, flashes hit or miss with its tone and buzz, without a score popup and without counting. The Practice button is gone, Suggest targets is always on, and it uses only the dots still visible (30 s), as the web does; before, it also used faded ones up to 2 minutes old. The side panel is empty until a round starts. The tutorial's second step just asks for a few throws. The rail has one button fewer, so its column now needs 376 dp and fits the cover screen's 411 dp; a shorter screen still gets two columns. The tracking zone is not wired up in this app yet; when it is, it is on only from Start to the end of a round. *Live test passed (2026-12-19, user).*
 
-*Still to build in N6 (best-practices review, 2026-12-19):*
+*Last part of N6 (2026-12-23, built, checked on an emulator the size of the cover screen; live test open).*
 
-- **Camera permission.** Today the system prompt appears at launch with no explanation, and a denial leaves one line of text. [Say why first, and keep the app usable after a denial](https://developer.android.com/docs/quality-guidelines/core-app-quality): a short card before the prompt ("J-Trak watches the balls through the camera; nothing leaves the phone"), and after a denial a button that asks again or opens the app's settings.
-- **Back gesture.** Define it: by default, Back closes an open sheet or the summary, ends a countdown or round as Stop does, and otherwise leaves the app (section 10).
-- **Multi-window.** Split screen must keep working (the layouts follow the window, the camera loss is handled): check it and fix what breaks. Google's [baseline for large screens](https://developer.android.com/docs/quality-guidelines/adaptive-app-quality) asks for it.
-- **A simulated fold test.** `WindowLayoutInfoPublisherRule` (`androidx.window:window-testing`) fakes a hinge on an emulator, so the tabletop and inner layouts and a fold during a round [can be tested](https://developer.android.com/training/testing/different-screens/tools) in CI. Which camera faces the player after a fold still needs the Fold.
-- **CI runs `./gradlew check`** (core and app unit tests, lint, ktlint, detekt) beside the instrumented tests.
+- **Camera permission.** A card says why before the system asks ("J-Trak watches the balls through the camera. Nothing leaves the phone."). After a refusal its button asks again, and once the system no longer asks it opens the app's settings page; coming back with the camera allowed starts it. **Round history** on the card works without the camera. The rules are in `CameraAccess.kt` (`CameraAccessTest`), the card in `CameraAccessCard.kt` (`CameraAccessCardTest`).
+- **Back** *(user, 2026-12-23: Back ends a round).* It closes what is open on top (the settings, a past round's dashboard, the history), then ends a round or cancels a countdown as Stop does, then closes the summary. Only between rounds does it leave the app. In the 0.4 s before the summary shows it does nothing, so a second press cannot leave by accident.
+- **Split screen.** The controls keep clear of the system bars, which stay in split screen; the tutorial card and the dashboard's tabs wrap in a narrow window. A camera lost to the app beside it is only opened again while J-Trak is the app in use (`onTopResumedActivityChanged`, Android 10 and up); before, the app took it back on a timer.
+- **CI** runs `./gradlew check` as a second job beside the instrumented tests. `core` already had 27 detekt findings (mostly long lines); they are recorded in `config/detekt/baseline*.xml`, so only new ones fail.
 
-*Done when:* a full setup and round is done with the phone propped, using only the on-screen controls, on both Fold screens and in tabletop posture; a touch-target audit finds none under 48 dp; a fold or unfold between rounds and during a round leaves the app working (a device test and by hand).
+*Deferred: the inner screen and folding (user, 2026-12-23).* Not needed for N6 to be done: the live tests of the inner and tabletop layouts and of a fold during a round (a fold back to the cover screen ends the round today, which the user accepts), the simulated fold test (`WindowLayoutInfoPublisherRule` from `androidx.window:window-testing`), book posture, which front camera to use after a fold, and tracking on the inner screen (N9).
+
+*Done when:* a full setup and round is done with the phone propped, using only the on-screen controls, on the cover screen; a touch-target audit finds none under 48 dp; the live test of the last part passes.
 
 ### N7 Round dashboard and history (XL, in five slices)
 
@@ -315,4 +327,3 @@ The first release (N5) and the full port (N11):
 4. **Camera choice** (back camera, wide lens): v1 is the front camera, as decided in web M9; revisit in v2.
 5. **GPU or NPU path** (N9): worth the conversion work, or is the CPU enough with thermal-aware cadence?
 6. **Detection rate:** 13 per second when warm seemed enough in play (N5). Does the 20 per second of section 9 stay, or does measured peak error at 13 replace it?
-7. **Back during a round:** ends it as Stop does (the default in N6), or leaves the app as today?

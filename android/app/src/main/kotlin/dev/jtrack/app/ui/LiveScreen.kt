@@ -1,5 +1,6 @@
 package dev.jtrack.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -99,6 +102,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
 import dev.jtrack.app.pipeline.EditMode
@@ -118,7 +122,6 @@ import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.BallTrail
-import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MISS_MARKER_SEC
@@ -275,11 +278,18 @@ private val classColors =
         Color(0xFF64DCFF),
     )
 
+/** Whether the app may use the camera, and the two ways to get it. */
+class CameraRequest(
+    val access: CameraAccess,
+    val ask: () -> Unit,
+    val openAppSettings: () -> Unit,
+)
+
 /** The live camera picture (mirrored like a selfie, display only), the overlays and the controls, in the posture's layout. */
 @Composable
 fun LiveScreen(
     pipeline: LivePipeline,
-    permissionDenied: Boolean,
+    camera: CameraRequest,
     posture: Posture,
 ) {
     val view by pipeline.view.collectAsState()
@@ -325,7 +335,19 @@ fun LiveScreen(
     val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
     val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }
 
-    /** The picture with what is drawn over it; [railClear] keeps the round clock out from under a rail on the picture. */
+    val closeSummary = {
+        pipeline.game.dismissRound()
+        pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
+    }
+    // Back ends a countdown or a round as Stop does and closes the summary; between rounds it leaves the app. What is
+    // open on top (the settings, the history) has its own Back, which comes first.
+    val phase = shown?.round?.phase ?: RoundPhase.IDLE
+    BackHandler(enabled = phase != RoundPhase.IDLE) {
+        // In the moment before the summary shows, Back does nothing: a second press must not leave the app.
+        if (phase == RoundPhase.OVER) closeSummary() else pipeline.game.stopRound()
+    }
+
+    /** The picture with what is drawn over it; [railClear] keeps the text on it out from under a rail on the picture. */
     @Composable
     fun Picture(
         modifier: Modifier,
@@ -333,16 +355,17 @@ fun LiveScreen(
     ) {
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, latest, Modifier)
-            Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
+            Hud(
+                hud,
+                shown,
+                shown?.options?.hudVisible ?: false,
+                Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp + railClear, bottom = 8.dp),
+            )
             shown?.let {
-                val done = {
-                    pipeline.game.dismissRound()
-                    pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
-                }
-                RoundOverlay(done, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
+                RoundOverlay(closeSummary, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
                 it.message?.let { m ->
                     val top = if (hud.warning != null || hud.error != null) 52.dp else 12.dp // clear of the warning's line
-                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp))
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp + railClear))
                 }
                 tutorialStep?.let { step ->
                     Tutorial(
@@ -360,8 +383,8 @@ fun LiveScreen(
     }
 
     val openMenu = { sheetOpen = true }
-    // Clear of the camera hole: nothing to press or read is under it.
-    val cutout = WindowInsets.displayCutout
+    // Clear of the camera hole and, in split screen (where they stay), the system bars: nothing to press or read is under them.
+    val cutout = WindowInsets.displayCutout.union(WindowInsets.systemBars)
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
         when (posture.layout) {
             Layout.COVER ->
@@ -419,7 +442,19 @@ fun LiveScreen(
                 SettingsSheet(pipeline, it, resetApp, { historyOpen = true }) { sheetOpen = false }
             }
         }
+        if (camera.access != CameraAccess.GRANTED) {
+            val place = Modifier.align(Alignment.Center).padding(RAIL_MARGIN)
+            CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, { historyOpen = true }, place)
+        }
         if (historyOpen) {
+            // Kept here too: without the camera there is no picture whose copy of the settings would change.
+            var charts by remember {
+                mutableStateOf(
+                    pipeline.game
+                        .options()
+                        .prefs.historyCharts,
+                )
+            }
             HistoryScreen(
                 pipeline.history,
                 historyNote,
@@ -428,12 +463,10 @@ fun LiveScreen(
                 pipeline::importHistory,
                 { historyOpen = false },
                 Modifier.fillMaxSize(),
-                charts = shown?.options?.prefs?.historyCharts ?: DEFAULT_HISTORY_CHARTS,
+                charts = charts,
                 onChart = { id, on ->
-                    pipeline.game.changeOptions { c ->
-                        val charts = c.prefs.historyCharts
-                        c.copy(prefs = c.prefs.copy(historyCharts = if (on) charts + id else charts - id))
-                    }
+                    charts = if (on) charts + id else charts - id
+                    pipeline.game.changeOptions { it.copy(prefs = it.prefs.copy(historyCharts = charts)) }
                     pipeline.refreshView() // also with the camera stopped
                 },
             )
@@ -881,17 +914,15 @@ private fun Message(
 private fun Hud(
     hud: HudState,
     game: GameView?,
-    permissionDenied: Boolean,
     details: Boolean,
     modifier: Modifier,
 ) {
     // The warnings always show; the numbers only when the tracker details are switched on.
     val warning = hud.warning
     val error = hud.error
-    if (!details && !permissionDenied && warning == null && error == null) return
+    if (!details && warning == null && error == null) return
     Column(modifier.background(Color(0x99000000)).padding(6.dp)) {
         val style = FontFamily.Monospace
-        if (permissionDenied) Text("The camera permission is needed to track the balls.", color = Color.Yellow, fontSize = 13.sp)
         if (!details) {
             warning?.let { Text(it, color = Color.Yellow, fontSize = 13.sp) }
             error?.let { Text("error: $it", color = Color.Red, fontSize = 13.sp) }

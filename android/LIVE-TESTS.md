@@ -139,6 +139,21 @@ The pin (Practice) button is gone. This replaces every Practice step in the sect
 
 ---
 
+## N6 last part: camera permission, Back, split screen (built, not yet tested)
+
+Cover screen only. Step 1 needs the app without its camera permission: in Android's Settings, Apps, J-Trak, Permissions, Camera, choose "Ask every time" or "Don't allow", then open J-Trak.
+
+1. **Permission.** [ ] A card says why the camera is needed before Android asks. Refuse: [ ] the card offers to ask again, or to open settings. **Round history** on the card: [ ] opens, and Back returns to the card. Allow the camera: [ ] the picture appears.
+2. **Back in a round.** Start a round and go Back after 10 seconds (swipe in from the side edge; the first swipe may only bring up the system bars). [ ] The round ends with its summary. [ ] Back again closes the summary. Note how many swipes it took, and whether that is all right.
+3. **Back in the countdown.** Press Start, then Back. [ ] The countdown stops and no round starts.
+4. **Back elsewhere.** [ ] It closes the settings sheet, a past round's dashboard (to the history) and the history (to the picture). [ ] Between rounds it leaves the app.
+5. **Split screen.** Put J-Trak beside a music or clock app. [ ] No button is under the system bars or cut off. Play a short round: [ ] it scores, and the summary and its tabs are readable.
+6. **Split screen with the Camera app.** Tap the Camera app and wait 20 seconds. [ ] It keeps the camera, and J-Trak says to touch it. Tap J-Trak: [ ] the picture comes back within a few seconds.
+
+**Result:** (write here)
+
+---
+
 ## Web app: no Practice mode (built, not yet tested)
 
 On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev`, then http://localhost:5173 with the camera as the source.

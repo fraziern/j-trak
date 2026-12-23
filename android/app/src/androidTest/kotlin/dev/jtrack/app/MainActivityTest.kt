@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -127,6 +128,38 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Start").performClick()
         waitFor(hasContentDescription("Stop"))
         compose.onNodeWithContentDescription("Stop").performClick()
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
+    fun backCancelsACountdown() {
+        launchWithTargets()
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasContentDescription("Stop"))
+        Espresso.pressBack()
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
+    fun backEndsARoundThenClosesItsSummary() {
+        launchWithTargets()
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasText("0 pts")) // the countdown is over
+        Espresso.pressBack()
+        waitFor(hasText("Round over"))
+        Espresso.pressBack()
+        waitFor(hasContentDescription("Start"))
+        waitUntilGone(hasText("Round over"))
+    }
+
+    @Test
+    fun backClosesTheHistoryAndStaysInTheApp() {
+        launchWithTargets()
+        openSettings()
+        compose.onNodeWithText("Round history").performScrollTo().performClick()
+        waitFor(hasText("Charts"))
+        Espresso.pressBack()
+        waitUntilGone(hasText("Charts"))
         waitFor(hasContentDescription("Start"))
     }
 
