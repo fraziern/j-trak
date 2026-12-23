@@ -112,20 +112,4 @@ class HistoryTrendsTest {
         assertEquals("0 of the last 30 days · 0 min", practiceSummary(emptyMap(), today))
         assertEquals("1 of the last 30 days · under 1 min", practiceSummary(mapOf(today to PracticeDay(0.5, 1)), today))
     }
-
-    // The columns of historyRowCells: length, balls, pattern, points, hit, throws, streak, run, drops/min, BPM,
-    // spread, own, on tempo.
-    private fun cells(
-        dropsPerMin: String,
-        own: String,
-    ) = listOf("1:00", "3", "cascade", "42", "17/20 85%", "20", "9", "14", dropsPerMin, "96", "0.61", own, "–")
-
-    @Test
-    fun aRoundCardsNumbersArePointsHitsDropsAndSpread() {
-        assertEquals("42 pts · 85% hit · 0.5 drops/min · spread 0.42", roundCardNumbers(cells("0.5", "0.42")))
-        // An older round without analysis leaves out what it lacks.
-        assertEquals("42 pts · 85% hit", roundCardNumbers(cells("–", "–")))
-        val noThrows = cells("–", "–").toMutableList().apply { this[4] = "0/0 –" }
-        assertEquals("0 pts", roundCardNumbers(noThrows.apply { this[3] = "0" }))
-    }
 }

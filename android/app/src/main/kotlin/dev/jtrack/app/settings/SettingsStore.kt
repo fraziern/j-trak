@@ -28,6 +28,7 @@ private val BEEP_DELAY_KEY = intPreferencesKey("beepDelayMs")
 private val RECORD_CAMERA_KEY = booleanPreferencesKey("recordCamera")
 private val SHUTTER_KEY = intPreferencesKey("shutter")
 private val HISTORY_CHARTS_KEY = stringSetPreferencesKey("historyCharts")
+private val HISTORY_THUMBNAILS_KEY = booleanPreferencesKey("historyThumbnails")
 
 /** The saved charts: the default ones when none were ever saved; a name this version does not know is left out. */
 internal fun historyChartsOf(names: Set<String>?): Set<HistoryChartId> =
@@ -60,6 +61,7 @@ class SettingsStore(
             recordCamera = p[RECORD_CAMERA_KEY] ?: false,
             shutter = p[SHUTTER_KEY]?.takeIf { it in SHUTTER_CHOICES } ?: 0,
             historyCharts = historyChartsOf(p[HISTORY_CHARTS_KEY]),
+            historyThumbnails = p[HISTORY_THUMBNAILS_KEY] ?: true,
         )
     }
 
@@ -74,6 +76,7 @@ class SettingsStore(
             it[RECORD_CAMERA_KEY] = prefs.recordCamera
             it[SHUTTER_KEY] = prefs.shutter
             it[HISTORY_CHARTS_KEY] = prefs.historyCharts.map { c -> c.name }.toSet()
+            it[HISTORY_THUMBNAILS_KEY] = prefs.historyThumbnails
         }
     }
 
