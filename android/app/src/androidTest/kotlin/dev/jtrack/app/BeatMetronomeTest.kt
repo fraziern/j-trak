@@ -39,6 +39,15 @@ class BeatMetronomeTest {
         assertEquals(0.0, metronome.pulse(), 0.0)
     }
 
+    /** From the very start: the first tick must pulse once, not from the clock and then again when it is heard. */
+    @Test
+    fun theFirstBeatPulsesOnce() {
+        metronome.start(60.0)
+        val beats = rises(1.0)
+        metronome.stop()
+        assertTrue("$beats pulses in the first second at 60 BPM", beats <= 1)
+    }
+
     @Test
     fun aNewTempoTakesEffectAndARestartIsClean() {
         metronome.start(60.0)

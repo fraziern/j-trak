@@ -155,8 +155,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     fun my(y: Double): Float = top + (y * scale).toFloat()
     drawTrails(g.trails, scale) { Offset(mx(it.xPx), my(it.yPx)) }
     g.targets?.let { t ->
+        // With the metronome's tick the circles light up and swell a little, as on the web (display only).
+        val pulse = g.beatPulse.toFloat()
         for (c in listOf(t.left, t.right)) {
-            drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
+            val center = Offset(mx(c.xPx), my(c.yPx))
+            val radius = (c.radiusPx * scale).toFloat() * (1 + PULSE_SWELL * pulse)
+            if (pulse > 0f) drawCircle(TARGET_COLOR.copy(alpha = PULSE_FILL_ALPHA * pulse), radius, center)
+            drawCircle(TARGET_COLOR, radius, center, style = Stroke(width = 3f))
         }
     }
     for (m in g.marks) {
@@ -216,6 +221,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     }
 }
 
+private val TARGET_COLOR = Color(0xFF00E0A0)
+private const val PULSE_FILL_ALPHA = 0.2f
+private const val PULSE_SWELL = 0.04f
 private const val RIPPLE_STROKE_PX = 5f
 private const val RIPPLE_ALPHA = 0.8f
 private val RIPPLE_COLOR = Color(0xFF88CCFF)
