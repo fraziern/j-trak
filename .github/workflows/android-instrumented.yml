@@ -108,7 +108,10 @@ jobs:
           # The app needs a front camera: the emulator's is a generated picture.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back none
           working-directory: android
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.${{ matrix.filter }}=$DASHBOARD_TESTS
+          # A new device explains full screen in a pop-up that takes the focus, so Back would not reach the app.
+          script: |
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.${{ matrix.filter }}=$DASHBOARD_TESTS
 
       - name: Keep the reports of a failed run
         if: failure()
