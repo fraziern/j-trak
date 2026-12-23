@@ -41,6 +41,8 @@ data class AppPrefs(
     val shutter: Int = 0,
     /** The charts the history shows; may be empty. */
     val historyCharts: Set<HistoryChartId> = DEFAULT_HISTORY_CHARTS,
+    /** Each round's card in the history has a small plot of its peaks. */
+    val historyThumbnails: Boolean = true,
 )
 
 /** The beep delay slider's range and step, in milliseconds. */

@@ -57,6 +57,8 @@ class RoundRepositoryTest {
             assertEquals("552", records[0].pattern)
             assertNotNull(repo.detail(records[0].endedAtMs))
             assertNull(repo.detail(records[1].endedAtMs))
+            assertEquals(repo.detail(records[0].endedAtMs)!!.throws.size, repo.thumb(records[0].endedAtMs)!!.size)
+            assertNull(repo.thumb(records[1].endedAtMs))
         }
 
     @Test

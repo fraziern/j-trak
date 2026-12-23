@@ -8,7 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
@@ -37,11 +39,15 @@ import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
 import dev.jtrack.app.pipeline.shownRoundOf
 import dev.jtrack.app.settings.TextSize
-import dev.jtrack.app.ui.history.CHARTS_SHEET
 import dev.jtrack.app.ui.history.HISTORY_LIST
+import dev.jtrack.app.ui.history.HISTORY_SETTINGS_SHEET
 import dev.jtrack.app.ui.history.HistoryScreen
+import dev.jtrack.app.ui.history.ROUND_CARD
+import dev.jtrack.app.ui.history.THUMB_DESCRIPTION
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
+import dev.jtrack.core.game.RoundThrow
+import dev.jtrack.core.game.Side
 import dev.jtrack.core.game.StoredRound
 import dev.jtrack.core.game.parseExport
 import dev.jtrack.core.game.parseHistory
@@ -55,6 +61,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.util.Random
+import kotlin.math.hypot
 
 /**
  * The history screen on a device, over a real (in-memory) database holding the web app's golden rounds: 40 rounds
@@ -98,6 +106,7 @@ class HistoryTest {
     private fun show(textScale: Float = 1f) {
         compose.setContent {
             var charts by remember { mutableStateOf(DEFAULT_HISTORY_CHARTS) }
+            var thumbnails by remember { mutableStateOf(true) }
             HistoryScreen(
                 repo,
                 null,
@@ -108,6 +117,8 @@ class HistoryTest {
                 Modifier.fillMaxSize(),
                 charts = charts,
                 onChart = { id, on -> charts = if (on) charts + id else charts - id },
+                thumbnails = thumbnails,
+                onThumbnails = { thumbnails = it },
                 // The golden rounds were played on 2023-11-14 to 16.
                 today = LocalDate.of(2023, 11, 20),
             )
@@ -120,9 +131,32 @@ class HistoryTest {
         compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText(text))
     }
 
-    /** Scrolls to a round card's icon button, found by what it says to TalkBack. */
-    private fun revealIcon(description: String) {
-        compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasContentDescription(description))
+    private fun revealCards() {
+        compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasTestTag(ROUND_CARD))
+    }
+
+    /** Picks an item of the newest round's menu. */
+    private fun pickInMenu(item: String) {
+        revealCards()
+        compose.onAllNodesWithContentDescription("Edit or delete").onFirst().performClick()
+        compose.onNodeWithText(item).performClick()
+    }
+
+    @Test
+    fun theThumbnailsCanBeSwitchedOff() {
+        show()
+        // The newest round has its peaks; the ones after it were saved without.
+        compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasContentDescription(THUMB_DESCRIPTION))
+        reveal("No plot")
+        compose.onNodeWithText("Settings").performClick()
+        inSheet("Peak thumbnails").performScrollTo().assertIsOn().performClick()
+        inSheet("Peak thumbnails").assertIsOff()
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(HISTORY_SETTINGS_SHEET).fetchSemanticsNodes().isEmpty() }
+        revealCards()
+        assertTrue(runCatching { reveal("No plot") }.isFailure)
+        revealCards()
+        compose.onAllNodesWithContentDescription(THUMB_DESCRIPTION).assertCountEquals(0)
     }
 
     @Test
@@ -142,19 +176,19 @@ class HistoryTest {
         compose.onNodeWithText("Show the newest 30 only").assertIsDisplayed()
     }
 
-    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(CHARTS_SHEET)))
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(HISTORY_SETTINGS_SHEET)))
 
     @Test
     fun showsFourChartsAndTheOthersWhenSwitchedOn() {
         show()
         for (id in DEFAULT_HISTORY_CHARTS) reveal(id.title)
         assertTrue(runCatching { reveal("Tempo") }.isFailure)
-        compose.onNodeWithText("Charts").performClick()
+        compose.onNodeWithText("Settings").performClick()
         inSheet("Tempo").performScrollTo().performClick()
         inSheet("Accuracy").performScrollTo().performClick()
         inSheet("Tempo").assertIsOn()
         Espresso.pressBack()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag(CHARTS_SHEET).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(HISTORY_SETTINGS_SHEET).fetchSemanticsNodes().isEmpty() }
         reveal("Tempo")
         assertTrue(runCatching { reveal("Accuracy") }.isFailure)
     }
@@ -173,8 +207,8 @@ class HistoryTest {
     @Test
     fun opensASavedRoundsDashboard() {
         show()
-        revealIcon("Open")
-        compose.onAllNodesWithContentDescription("Open").onFirst().performClick()
+        revealCards()
+        compose.onAllNodesWithTag(ROUND_CARD).onFirst().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Peaks").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Round history").assertIsDisplayed()
@@ -191,8 +225,7 @@ class HistoryTest {
     fun editsTheBallsAndPatternOfARound() {
         show()
         val before = runBlocking { repo.records() }
-        revealIcon("Edit")
-        compose.onAllNodesWithContentDescription("Edit").onFirst().performClick()
+        pickInMenu("Edit")
         reveal("Save")
         compose.onAllNodesWithText("9").onLast().performClick()
         compose.onNodeWithText("Save").performClick()
@@ -207,8 +240,7 @@ class HistoryTest {
     fun deletesARoundAfterAskingAndClearsEverything() {
         show()
         val before = runBlocking { repo.records().size }
-        revealIcon("Delete")
-        compose.onAllNodesWithContentDescription("Delete").onFirst().performClick()
+        pickInMenu("Delete")
         compose.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
         compose.waitUntil(5_000) { runBlocking { repo.records().size } == before - 1 }
         reveal("Delete all rounds")
@@ -225,10 +257,39 @@ class HistoryTest {
     @Test
     fun savesScreenshotsWithHugeText() = saveScreenshots("huge-", TextSize.HUGE.scale)
 
+    /** Newer rounds with as many peaks as real ones, from tight to loose, so the pictures show real plots. */
+    private fun seedPlayedRounds() =
+        runBlocking {
+            val golden = parseExport(asset("history-export.json")).first()
+            val random = Random(1)
+            for ((i, spread) in listOf(0.7, 0.5, 0.35, 0.25).withIndex()) {
+                val throws =
+                    List(80) { n ->
+                        val up = random.nextGaussian() * spread
+                        val out = random.nextGaussian() * spread
+                        val side = if (n % 2 == 0) Side.LEFT else Side.RIGHT
+                        RoundThrow(n * 0.7, 0, side, hypot(up, out) <= 1, 20, 0.0, 0.0, up, out)
+                    }
+                val hits = throws.count { it.hit }
+                val record =
+                    golden.record.copy(
+                        endedAtMs = 1_800_000_100_000 + i * 200_000,
+                        app = APP_ANDROID,
+                        points = hits * 21,
+                        hits = hits,
+                        throws = throws.size,
+                        balls = 3,
+                        pattern = "3",
+                    )
+                repo.save(StoredRound(record, golden.detail!!.copy(throws = throws)))
+            }
+        }
+
     private fun saveScreenshots(
         prefix: String,
         textScale: Float,
     ) {
+        seedPlayedRounds()
         show(textScale)
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return
 
@@ -244,7 +305,7 @@ class HistoryTest {
         shot("history-charts")
         reveal("Practice calendar")
         shot("history-calendar")
-        compose.onNodeWithText("Charts").performClick()
+        compose.onNodeWithText("Settings").performClick()
         inSheet("Tempo").assertExists()
         Thread.sleep(1_000) // the sheet slides and fades in
         // The sheet is a window of its own, so this is a picture of the whole screen.
@@ -253,9 +314,12 @@ class HistoryTest {
             panel.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         Espresso.pressBack()
-        revealIcon("Edit")
+        reveal("Show all 45 rounds") // so that the cards then come in from the top
+        reveal("1,680 pts") // the newest
+        compose.waitForIdle()
+        Thread.sleep(500) // the plots are read off the main thread
         shot("history-rounds")
-        compose.onAllNodesWithContentDescription("Edit").onFirst().performClick()
+        pickInMenu("Edit")
         reveal("Save")
         shot("history-edit")
     }

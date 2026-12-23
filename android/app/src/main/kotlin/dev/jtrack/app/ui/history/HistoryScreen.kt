@@ -1,7 +1,6 @@
 package dev.jtrack.app.ui.history
 
 import android.net.Uri
-import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -18,18 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,12 +45,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jtrack.app.data.RoundDatabase
@@ -70,17 +60,16 @@ import dev.jtrack.core.game.APP_WEB
 import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.HistoryChartId
 import dev.jtrack.core.game.HistoryFilter
-import dev.jtrack.core.game.RoundEdit
 import dev.jtrack.core.game.RoundRecord
 import dev.jtrack.core.game.SHOWN_ROUNDS
+import dev.jtrack.core.game.ThumbDot
+import dev.jtrack.core.game.bestRounds
 import dev.jtrack.core.game.choiceGroups
 import dev.jtrack.core.game.filterRounds
 import dev.jtrack.core.game.hasOlderRounds
 import dev.jtrack.core.game.historyKpis
-import dev.jtrack.core.game.historyRowCells
 import dev.jtrack.core.game.patternsOf
 import dev.jtrack.core.game.practiceDays
-import dev.jtrack.core.game.roundCardNumbers
 import dev.jtrack.core.game.roundsOf
 import dev.jtrack.core.game.trendCharts
 import dev.jtrack.core.game.usableFilter
@@ -90,13 +79,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 /** The test tag of the scrolling list. */
 const val HISTORY_LIST = "history-list"
 
-/** The test tag of the sheet that chooses the charts. */
-const val CHARTS_SHEET = "charts-sheet"
+/** The test tag of the sheet with what the history shows: the charts, and the plots on the round cards. */
+const val HISTORY_SETTINGS_SHEET = "history-settings-sheet"
 
 private val TOUCH_MIN = 48.dp
 private val LINK = Color(0xFFD0BCFF)
@@ -124,9 +112,9 @@ fun storageText(
     )} MB. They are not in Android's backup: Export keeps a copy."
 
 /**
- * The history (Android SPEC N7 slice 5): totals tiles, filters, the [charts] chosen, and the newest rounds, each
- * with Open (its dashboard), Edit (balls and pattern) and Delete; also Export, Import and Clear. What is shown is
- * made by the core `HistoryView` (the web app's history, ported and checked against it).
+ * The history (Android SPEC N7 slice 5): totals tiles, filters, the [charts] chosen, and the newest rounds, each a
+ * card (with a plot of its peaks when [thumbnails]) that opens its dashboard, with Edit and Delete in its menu; also
+ * Export, Import and Clear. What is shown is made by the core `HistoryView` (the web app's history, ported and checked against it).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -140,6 +128,8 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     charts: Set<HistoryChartId> = DEFAULT_HISTORY_CHARTS,
     onChart: (HistoryChartId, Boolean) -> Unit = { _, _ -> },
+    thumbnails: Boolean = true,
+    onThumbnails: (Boolean) -> Unit = {},
     today: LocalDate = LocalDate.now(),
 ) {
     val context = LocalContext.current
@@ -149,6 +139,8 @@ fun HistoryScreen(
     var reloads by remember { mutableIntStateOf(0) }
     var storage by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<Int?>(null) }
+    // The plots read so far; null for one that cannot be read. A saved round's peaks never change.
+    val thumbs = remember { mutableStateMapOf<Long, List<ThumbDot>?>() }
     var openNote by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reloads, note) {
         picked = null // an index into the rounds shown, which a reload may change
@@ -164,7 +156,7 @@ fun HistoryScreen(
     var opened by remember { mutableStateOf<ShownRound?>(null) }
     var deleting by remember { mutableStateOf<RoundRecord?>(null) }
     var clearing by remember { mutableStateOf(false) }
-    var choosingCharts by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     val exportFile =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(onExport) }
     val importFile =
@@ -186,6 +178,7 @@ fun HistoryScreen(
     val ofApp = roundsOf(records.orEmpty(), app)
     val usable = usableFilter(ofApp, filter)
     val shown = filterRounds(ofApp, usable)
+    val best = remember(records, app) { bestRounds(ofApp) }
     val practice = remember(records, app) { practiceDays(ofApp, ZoneId.systemDefault()) }
 
     Column(modifier.background(PANEL).padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -197,8 +190,8 @@ fun HistoryScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { choosingCharts = true }, modifier = Modifier.heightIn(min = TOUCH_MIN)) {
-                Text("Charts", color = LINK, fontSize = 15.sp * textScale)
+            TextButton(onClick = { choosing = true }, modifier = Modifier.heightIn(min = TOUCH_MIN)) {
+                Text("Settings", color = LINK, fontSize = 15.sp * textScale)
             }
             Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
         }
@@ -296,6 +289,13 @@ fun HistoryScreen(
                         r,
                         textScale,
                         highlighted = picked == index,
+                        best = r.endedAtMs in best,
+                        thumb =
+                            if (thumbnails) {
+                                { SavedPeakThumb(repo, r.endedAtMs, r.endedAtMs in detailed, thumbs) }
+                            } else {
+                                null
+                            },
                         canOpen = r.endedAtMs in detailed,
                         editing = editing == r.endedAtMs,
                         patterns = patternsOf(ofApp),
@@ -368,7 +368,7 @@ fun HistoryScreen(
             }
         }
     }
-    if (choosingCharts) ChartsSheet(charts, onChart) { choosingCharts = false }
+    if (choosing) SettingsSheet(charts, onChart, thumbnails, onThumbnails) { choosing = false }
     deleting?.let { r ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -433,84 +433,34 @@ fun HistoryScreen(
     }
 }
 
-/** Which charts the history shows: a switch for each, saved as it is changed. */
+/** The plot of a saved round, read into [thumbs] the first time its card is shown. */
+@Composable
+private fun SavedPeakThumb(
+    repo: RoundRepository,
+    endedAtMs: Long,
+    hasDetail: Boolean,
+    thumbs: MutableMap<Long, List<ThumbDot>?>,
+) {
+    if (hasDetail) LaunchedEffect(endedAtMs) { if (endedAtMs !in thumbs) thumbs[endedAtMs] = repo.thumb(endedAtMs) }
+    PeakThumb(thumbs[endedAtMs], missing = !hasDetail || (endedAtMs in thumbs && thumbs[endedAtMs] == null))
+}
+
+/** What the history shows: a switch for each chart and one for the plots on the cards, saved as they are changed. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChartsSheet(
+private fun SettingsSheet(
     charts: Set<HistoryChartId>,
     onChart: (HistoryChartId, Boolean) -> Unit,
+    thumbnails: Boolean,
+    onThumbnails: (Boolean) -> Unit,
     close: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = close) {
-        Column(Modifier.padding(horizontal = 24.dp).verticalScroll(rememberScrollState()).testTag(CHARTS_SHEET)) {
-            Text("Charts to show", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(horizontal = 24.dp).verticalScroll(rememberScrollState()).testTag(HISTORY_SETTINGS_SHEET)) {
+            Text("Round cards", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            SwitchRow("Peak thumbnails", thumbnails, onChange = onThumbnails)
+            Text("Charts to show", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
             for (id in HistoryChartId.entries) SwitchRow(id.title, id in charts) { onChart(id, it) }
-        }
-    }
-}
-
-/** When a card says a round ended: short, as "Dec 20, 2:32 PM" in the phone's language. */
-private val cardDateFormat: DateTimeFormatter =
-    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdjmm"))
-
-/**
- * One round in two lines, when and what, then the numbers, with icon buttons to open its dashboard, edit its balls
- * and pattern, and delete it. The other numbers are on its dashboard.
- */
-@Composable
-private fun RoundCard(
-    r: RoundRecord,
-    textScale: Float,
-    highlighted: Boolean,
-    canOpen: Boolean,
-    editing: Boolean,
-    patterns: List<String>,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onCancelEdit: () -> Unit,
-    onSave: (RoundEdit) -> Unit,
-    onDelete: () -> Unit,
-) {
-    val cells = historyRowCells(r)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(if (highlighted) Color(0xFF2C2C3C) else CARD, MaterialTheme.shapes.medium)
-            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 0.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                val ended = cardDateFormat.format(Instant.ofEpochMilli(r.endedAtMs).atZone(ZoneId.systemDefault()))
-                val what = listOf(cells[0], r.balls?.let { "$it balls" }, r.pattern).filterNotNull().joinToString(" · ")
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append(ended) }
-                        withStyle(SpanStyle(color = MUTED)) { append(" · $what") }
-                    },
-                    fontSize = 14.sp * textScale,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    roundCardNumbers(cells),
-                    color = Color.White,
-                    fontSize = 13.sp * textScale,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (canOpen) {
-                IconButton(onClick = onOpen) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open", tint = LINK)
-                }
-            }
-            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = LINK) }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-            }
-        }
-        if (editing) {
-            Column(Modifier.padding(end = 12.dp, bottom = 8.dp)) { EditRound(r, patterns, textScale, onSave, onCancelEdit) }
         }
     }
 }

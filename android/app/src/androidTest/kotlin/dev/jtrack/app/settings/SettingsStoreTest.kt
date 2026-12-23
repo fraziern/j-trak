@@ -49,4 +49,13 @@ class SettingsStoreTest {
             assertEquals(DEFAULT_HISTORY_CHARTS, historyChartsOf(null))
             assertEquals(setOf(HistoryChartId.DROPS), historyChartsOf(setOf("DROPS", "A_LATER_CHART")))
         }
+
+    @Test
+    fun theHistoryThumbnailsSwitchComesBackAsSaved() =
+        runBlocking {
+            for (on in listOf(false, true)) {
+                store.savePrefs(AppPrefs(historyThumbnails = on))
+                assertEquals(on, store.loadPrefs().historyThumbnails)
+            }
+        }
 }
