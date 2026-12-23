@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Bundle
 import android.util.Log
 import android.view.Surface
 import java.io.File
@@ -24,6 +25,28 @@ fun framesPerSec(
     lastNs: Long?,
 ): Double? =
     if (frames < 2 || firstNs == null || lastNs == null || lastNs <= firstNs) null else (frames - 1) * NS_PER_SEC / (lastNs - firstNs)
+
+/**
+ * Whether the encoder's sample at [sampleNs] goes in a file started at [startedNs] (both on the monotonic clock).
+ * The persistent input surface keeps a frame that reached it after the last file ended, and gives it to the next
+ * encoder first: a frame from before the start, often from the last round (seen 14 and 38 s old, 2026-12-22). Such a
+ * frame is dropped, and so is every sample after it until a key frame ([isKeyFrame]), which the first kept sample must
+ * be ([wroteAny]: one was kept already), since the samples between are predicted from the dropped one.
+ *
+ * Only the file's first [MAX_LEFTOVER_SAMPLES] samples ([samplesSeen] came before this one) are checked against the
+ * start: the leftover is one frame, and the samples' clock is the monotonic one on the Fold (the sidecar's sync
+ * proves it) but not known on every phone; on one whose clock ran behind, checking every sample would drop them all.
+ */
+fun keepsSample(
+    sampleNs: Long,
+    startedNs: Long,
+    isKeyFrame: Boolean,
+    wroteAny: Boolean,
+    samplesSeen: Int,
+): Boolean = (sampleNs >= startedNs || samplesSeen >= MAX_LEFTOVER_SAMPLES) && (wroteAny || isKeyFrame)
+
+/** How many of a file's first samples [keepsSample] checks for a leftover frame. */
+const val MAX_LEFTOVER_SAMPLES = 3
 
 private const val NS_PER_SEC = 1e9
 
@@ -63,6 +86,9 @@ class FrameRecorder(
     @Volatile private var lastFrameSensorNs: Long? = null
 
     @Volatile private var framesWritten = 0L
+
+    /** When the current file started (monotonic clock, as the samples' times). */
+    @Volatile private var startedNs = 0L
 
     /** The last file's measured frame rate (the camera may have fallen back to 30 fps), or null without 2 frames. */
     fun measuredFps(): Double? = framesPerSec(framesWritten, firstFrameSensorNs, lastFrameSensorNs)
@@ -104,6 +130,8 @@ class FrameRecorder(
             throw e
         }
         muxer = m
+        // Before the camera targets the surface (the caller's next step), so every frame of this round is later.
+        startedNs = System.nanoTime()
         firstFrameSensorNs = null
         lastFrameSensorNs = null
         framesWritten = 0
@@ -147,6 +175,9 @@ class FrameRecorder(
     ) {
         val info = MediaCodec.BufferInfo()
         var track = -1
+        var askedForKeyFrame = false
+        var samplesSeen = 0
+        var dropped = 0
         try {
             while (true) {
                 val i = c.dequeueOutputBuffer(info, TIMEOUT_US)
@@ -159,10 +190,27 @@ class FrameRecorder(
                         val codecConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                         if (track >= 0 && info.size > 0 && !codecConfig) {
                             val ns = info.presentationTimeUs * NS_PER_US
-                            if (firstFrameSensorNs == null) firstFrameSensorNs = ns
-                            m.writeSampleData(track, checkNotNull(c.getOutputBuffer(i)), info)
-                            lastFrameSensorNs = ns
-                            framesWritten++
+                            val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+                            if (keepsSample(ns, startedNs, key, firstFrameSensorNs != null, samplesSeen)) {
+                                if (firstFrameSensorNs == null) {
+                                    firstFrameSensorNs = ns
+                                    if (dropped > 0) Log.i(TAG, "recorder: dropped $dropped frames before the first key frame")
+                                }
+                                m.writeSampleData(track, checkNotNull(c.getOutputBuffer(i)), info)
+                                lastFrameSensorNs = ns
+                                framesWritten++
+                            } else {
+                                dropped++
+                                if (!askedForKeyFrame) {
+                                    // A leftover frame (see keepsSample): a key frame now, not at the next interval.
+                                    askedForKeyFrame = true
+                                    Log.i(TAG, "recorder: dropped a frame from ${(startedNs - ns) / NS_PER_MS} ms before the start")
+                                    runCatching {
+                                        c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+                                    }
+                                }
+                            }
+                            samplesSeen++
                         }
                         c.releaseOutputBuffer(i, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
@@ -183,5 +231,6 @@ class FrameRecorder(
         const val TIMEOUT_US = 10_000L
         const val STOP_WAIT_MS = 3000L
         const val NS_PER_US = 1000L
+        const val NS_PER_MS = 1_000_000L
     }
 }

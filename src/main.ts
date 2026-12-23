@@ -1098,18 +1098,25 @@ detection.onStatusChange = () => {
   if (detection.isReady && video?.paused === true) {
     if (video.readyState >= 2 /* HAVE_CURRENT_DATA */) {
       detection.detectFrame(video, video.currentTime);
-    } else {
-      // The model was ready before the clip's first frame: detect that frame when it arrives.
-      video.addEventListener(
-        'loadeddata',
-        () => {
-          if (video.paused) detection.detectFrame(video, video.currentTime);
-        },
-        { once: true },
-      );
+    } else if (videoAwaitingFrame !== video) {
+      // The model was ready before the clip's first frame (or while a seek is pending): detect the frame when it
+      // arrives. 'loadeddata' fires once per load, so a pending seek needs 'seeked'; one wait per video.
+      videoAwaitingFrame = video;
+      const onFrame = (): void => {
+        video.removeEventListener('loadeddata', onFrame);
+        video.removeEventListener('seeked', onFrame);
+        if (videoAwaitingFrame === video) videoAwaitingFrame = null;
+        if (detection.isReady && video.paused && video.readyState >= 2) {
+          detection.detectFrame(video, video.currentTime);
+        }
+      };
+      video.addEventListener('loadeddata', onFrame);
+      video.addEventListener('seeked', onFrame);
     }
   }
 };
+/** The paused video whose first decoded frame onStatusChange waits for, so it adds its listeners only once. */
+let videoAwaitingFrame: HTMLVideoElement | null = null;
 void detection.configure();
 
 scheduler.onFrame((frame) => {

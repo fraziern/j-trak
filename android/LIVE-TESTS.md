@@ -311,3 +311,16 @@ Menu button, scroll to **Advanced**. Tracker details on.
 5. **Saved and back.** Close the app and reopen. [ ] It still reads 1/100 and the panel says fixed within about a second. Set Auto: [ ] the panel says auto again.
 
 **Result:** (write here)
+
+## Recording: no leftover frame from the last round (branch `exp/android-tracker-rise`, tested 2026-12-22)
+
+A round's video used to begin with one frame of the round before it (see the 2026-12-22 note in `android/SPEC.md`). Menu button, **Advanced**: **Record the camera in rounds** on. Before you start, `adb logcat -c` (or skip it and tell Claude the time of the rounds); do not restart the phone until the log is read.
+
+1. **Two rounds.** Play a short round (juggling not needed), and start a second one soon after the first ends, pointed at something else if you can (turn the phone or step aside), so a leftover frame would show. [ ] Both rounds save as usual.
+2. **First frames.** Pull `/sdcard/Android/data/dev.jtrack.app/files/rounds/` and open each MP4 in `http://localhost:5173/labeler.html` (or any player that steps frames). [ ] The first frame of the second video shows its own round, not the end of the first, and the next frame follows about 1/60 s later (no jump to tens of seconds).
+3. **Sidecar.** [ ] Each `round-<start>.video.json` has an `fps` near 60 (a leftover frame made it far lower: 26 or 41).
+4. **Log.** `adb logcat -d | grep "recorder: dropped"`. [ ] At most one pair of lines per round: how many ms before the start the leftover frame was (seconds, after a short gap between rounds), then how many frames were dropped before the first key frame (a few); none is fine too.
+
+Claude can check 2-4 from the pulled files: tell it when the two rounds are saved.
+
+**Result:** (2026-12-22, checked by Claude from the pulled files) Three rounds back to back outdoors, 8 and 10 s apart: each video's first frame is its own scene, every gap is 1/60 s (at most 2/60), and the sidecars' `fps` are 59.6-59.9. Step 4 not checked: the phone's log was cleared before it was read, so whether a leftover came and was dropped is unknown (before the fix, 2 of 9 rounds had one: watch new recordings). Recorded with the first version of the fix (no cap on the samples checked), which drops the same frames whenever there is a leftover.
