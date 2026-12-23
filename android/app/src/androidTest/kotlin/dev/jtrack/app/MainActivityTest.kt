@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import dev.jtrack.app.settings.AppPrefs
 import dev.jtrack.app.settings.SettingsStore
+import dev.jtrack.app.ui.history.HISTORY_LIST
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.SavedBox
 import dev.jtrack.core.game.Settings
@@ -168,9 +170,9 @@ class MainActivityTest {
         launchWithTargets()
         openSettings()
         compose.onNodeWithText("Round history").performScrollTo().performClick()
-        waitFor(hasText("Charts"))
+        waitFor(hasTestTag(HISTORY_LIST))
         pressBack()
-        waitUntilGone(hasText("Charts"))
+        waitUntilGone(hasTestTag(HISTORY_LIST))
         waitFor(hasContentDescription("Start"))
     }
 
