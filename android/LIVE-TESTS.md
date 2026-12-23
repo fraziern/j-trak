@@ -206,7 +206,7 @@ On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall,
 
 ---
 
-## N7 slice 5: the history screen (built, not yet tested)
+## N7 slice 5: the history screen (round cards tested 2026-12-23; the rest not yet tested)
 
 On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it from the settings menu, **Round history**.
 
@@ -216,16 +216,16 @@ On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s)
    - **Practice calendar.** [ ] It is three rows of squares, about 40 to 50 days, and today is the outlined square at the bottom right; the days you played are blue, lighter for more minutes. Tap a day: [ ] the line under the title says the date, minutes and rounds, and they are right; tap it again for the summary. [ ] The right day is easy to hit with a finger.
    - **Choosing charts.** Tap **Settings** at the top, turn **Tempo** on and **Accuracy** off, swipe the sheet away. [ ] Tempo is there and Accuracy is gone. Close the app fully and open it again. [ ] The choice is kept.
 4. **Rounds.** [ ] The newest rounds are listed first, with date, length, balls, pattern, points, hits and the other numbers. [ ] With more than 30 rounds, **Show all** and **Show the newest 30 only** work.
-5. **Cards and Open.** [ ] Each round card has a small plot of its peaks around the two targets, orange on the left and cyan on the right, then points and % hit, then length, balls and pattern, then date and drops/min. [ ] The plot looks like the Picture on that round's dashboard (same sides, as tight or as loose). [ ] Scrolling the list stays smooth while the plots appear. Tap an older card: [ ] its dashboard opens with the round's date at the top (Picture, Numbers, Charts all work) and **Done** returns to the history. A round imported without a dashboard says "No plot" and does not open.
+5. **Cards and Open.** [x] Each round card has a small plot of its peaks around the two targets, orange on the left and cyan on the right, then points and % hit, then length, balls and pattern, then date and drops/min. [x] The plot looks like the Picture on that round's dashboard (same sides, as tight or as loose). [x] Scrolling the list stays smooth while the plots appear. Tap an older card: [x] its dashboard opens with the round's date at the top (Picture, Numbers, Charts all work) and **Done** returns to the history. A round imported without a dashboard says "No plot" and does not open.
    - **Best.** [ ] **★ Best** is on the round with the most points of its length, balls and pattern, once there are two such rounds; never on an untimed round.
-   - **Peak thumbnails off.** Tap **Settings** at the top, turn **Peak thumbnails** off, swipe the sheet away. [ ] The plots are gone and the text takes their place. Close the app fully and open it again. [ ] They are still off. Turn them on again.
+   - **Peak thumbnails off.** Tap **Settings** at the top, turn **Peak thumbnails** off, swipe the sheet away. [x] The plots are gone and the text takes their place. Close the app fully and open it again. [x] They are still off. Turn them on again.
 6. **Edit.** Tap **⋮** on a round, then **Edit**, tap another ball count, change the pattern (type 531). [ ] The count follows a siteswap you type once; a count you tap afterwards stays. **Save**. [ ] The card and the filters show the new values. **Cancel** leaves it as it was.
 7. **Delete.** [ ] **⋮**, then **Delete** asks first; **Keep it** does nothing; **Delete** removes the round and the totals update.
 8. **Delete all rounds.** Export first. [ ] **Delete all rounds** asks, then the screen says "No rounds yet". Import the file you exported. [ ] Everything is back.
 9. **Storage.** [ ] The line at the bottom gives the rounds and MB.
 10. **Inner screen, Huge text.** [ ] Nothing is cut off; every button is easy to hit.
 
-**Result:** (write here)
+**Result:** 2026-12-23, on the Fold: the peak thumbnail cards and the switch passed; scrolling was smooth. The unticked items are still to do.
 
 ---
 
@@ -306,13 +306,13 @@ Menu button, scroll to **Advanced**. Tracker details on.
 
 Menu button, scroll to **Advanced**. Tracker details on.
 
-1. **Auto.** [ ] **Shutter** reads Auto; the panel's last line reads "exposure 1/.. s ISO .. auto". Note the numbers in room 1.
-2. **1/100.** Step it to 1/100 and wait a second. [ ] The panel reads "exposure 1/100 s ISO .. fixed" with a higher ISO (about the auto ISO times the auto exposure over 1/100 s), and the picture is about as bright, a bit grainier. If it adds "this camera has no manual shutter", report that.
+1. **Auto.** [x] **Shutter** reads Auto; the panel's last line reads "exposure 1/.. s ISO .. auto". Note the numbers in room 1.
+2. **1/100.** Step it to 1/100 and wait a second. [ x] The panel reads "exposure 1/100 s ISO .. fixed" with a higher ISO (about the auto ISO times the auto exposure over 1/100 s), and the picture is about as bright, a bit grainier. If it adds "this camera has no manual shutter", report that.
 3. **Sharper.** Juggle. [ ] The balls blur less than at Auto. Try 1/250 too: [ ] sharper still; note whether the picture gets darker (ISO at its top).
 4. **Round.** Play a round at 1/100 with **Record the camera in rounds** on. [ ] Capture fps stays near 60. The round log's `meta.camera` says 1/100.
 5. **Saved and back.** Close the app and reopen. [ ] It still reads 1/100 and the panel says fixed within about a second. Set Auto: [ ] the panel says auto again.
 
-**Result:** (write here)
+**Result:** Room 1 shutter 1/120s, iso 3926 auto.
 
 ## Recording: no leftover frame from the last round (branch `exp/android-tracker-rise`, tested 2026-12-22)
 
