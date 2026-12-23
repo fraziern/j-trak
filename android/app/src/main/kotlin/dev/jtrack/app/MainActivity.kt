@@ -1,11 +1,14 @@
 package dev.jtrack.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +30,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.window.layout.WindowInfoTracker
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.settings.SettingsStore
+import dev.jtrack.app.ui.CameraRequest
 import dev.jtrack.app.ui.LiveScreen
 import dev.jtrack.app.ui.postureOf
 import dev.jtrack.core.detect.YuvColorSpace
@@ -65,7 +69,7 @@ class LiveViewModel(
 
 class MainActivity : ComponentActivity() {
     private lateinit var model: LiveViewModel
-    private var permissionDenied by mutableStateOf(false)
+    private var cameraAccess by mutableStateOf(CameraAccess.GRANTED) // until onStart has looked
 
     /** A half turn (landscape to the other landscape) changes no configuration, so only the display reports it. */
     private val displayListener =
@@ -79,9 +83,17 @@ class MainActivity : ComponentActivity() {
 
     private val askCamera =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            permissionDenied = !granted
+            cameraAccess = accessAfterAnswer(granted, canAskForCamera(), cameraAccess)
             if (granted) model.pipeline.start()
         }
+
+    private fun canAskForCamera() = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+
+    private fun openAppSettings() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        // Those settings may let the system ask again, which it does not say; asking finds out.
+        cameraAccess = CameraAccess.ASK
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,12 +103,14 @@ class MainActivity : ComponentActivity() {
         model = ViewModelProvider(this, factory)[LiveViewModel::class.java]
         updateDisplayRotation()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val ask = { askCamera.launch(Manifest.permission.CAMERA) }
         setContent {
+            val cameraRequest = CameraRequest(cameraAccess, ask, ::openAppSettings)
             val layoutInfo by WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).collectAsState(initial = null)
             val config = LocalConfiguration.current
             val posture = postureOf(config.screenWidthDp, config.screenHeightDp, layoutInfo)
             MaterialTheme {
-                LiveScreen(model.pipeline, permissionDenied, posture)
+                LiveScreen(model.pipeline, cameraRequest, posture)
             }
         }
     }
@@ -123,11 +137,15 @@ class MainActivity : ComponentActivity() {
             model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip), space ?: YuvColorSpace.BT601_FULL)
             return
         }
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            model.pipeline.start()
-        } else {
-            askCamera.launch(Manifest.permission.CAMERA)
-        }
+        val granted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        cameraAccess = accessOnStart(granted, canAskForCamera(), cameraAccess)
+        if (granted) model.pipeline.start()
+    }
+
+    /** In split screen the app in use changes without either one stopping (Android 10 and up). */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        model.pipeline.inUse = isTopResumedActivity
     }
 
     override fun onStop() {

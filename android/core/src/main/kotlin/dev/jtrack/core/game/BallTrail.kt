@@ -11,34 +11,87 @@ private const val MAX_COAST_SEC = 0.15
 
 /** The trail ends just behind the ball's edge, this many ball sizes from its center. */
 private const val GAP_SIZES = 0.62
-private const val HEAD_WIDTH_SIZES = 0.5
 private const val SMOOTH_STEPS = 4
 
 /** The ball size used before the tracker knows one: this share of the frame's height. */
 private const val UNKNOWN_SIZE_FRAC = 1.0 / 25
 
-/** A ball's tail as the screen draws it: a ribbon from nothing at [tail] to its full width at [head]. */
-class BallTrail(
+/** A color as the web writes it: hue in degrees, the rest 0 to 1. */
+data class Hsl(
+    val hueDeg: Double,
+    val saturation: Double,
+    val lightness: Double,
+    val alpha: Double = 1.0,
+)
+
+/** One thing to draw for a trail, in unmirrored video pixels. */
+sealed interface TrailMark
+
+/**
+ * A ribbon that fades from clear at [tail] to [color] at [head]; [additive]: its light is added to the picture's;
+ * [glowPx] is the reach of a soft glow around it.
+ */
+class FadingRibbon(
     val ribbon: Ribbon,
     val tail: Pt,
     val head: Pt,
-    /** The LED color's hue in degrees; null before it is known (drawn white). */
-    val hueDeg: Double?,
-)
+    val color: Hsl,
+    val additive: Boolean = false,
+    val glowPx: Double = 0.0,
+) : TrailMark
+
+class TrailDot(
+    val center: Pt,
+    val radiusPx: Double,
+    val color: Hsl,
+) : TrailMark
 
 /**
- * The "Ball color" look (2) of the web's `drawFeedbackTrails` (`src/ui/feedbackTrail.ts`), without the drawing. Null
- * for a ball that is not in flight or whose path is still shorter than the gap behind it.
+ * What to draw behind a ball in the look [style], in drawing order. Port of the web's `drawFeedbackTrails`
+ * (`src/ui/feedbackTrail.ts`) without the drawing, and without the web's lightening with the metronome's ticks.
+ * Empty for a ball that is not in flight or whose path is still shorter than the gap behind it.
  */
 fun ballTrail(
     track: Track,
     frameHeightPx: Double,
-): BallTrail? {
-    if (track.status != TrackStatus.ACTIVE || track.coastSec > MAX_COAST_SEC) return null
+    style: TrailStyle,
+): List<TrailMark> {
+    val inFlight = track.status == TrackStatus.ACTIVE && track.coastSec <= MAX_COAST_SEC
+    if (style == TrailStyle.OFF || !inFlight) return emptyList()
     val sizePx = if (track.sizePx > 0) track.sizePx else frameHeightPx * UNKNOWN_SIZE_FRAC
     val samples = track.trail.map { TrailSample(it.tSec, it.xPx, it.yPx, it.gap) }
     val raw = trailPath(samples, TRAIL_WINDOW_SEC, sizePx * GAP_SIZES).map { Pt(it.xPx, it.yPx) }
-    if (raw.size < 2) return null
+    if (raw.size < 2) return emptyList()
     val path = smoothPath(raw, SMOOTH_STEPS)
-    return BallTrail(ribbonEdges(path, 0.0, sizePx * HEAD_WIDTH_SIZES), path.first(), path.last(), track.color?.hueDeg)
+    val hue = track.color?.hueDeg
+    val color = if (hue == null) Hsl(0.0, 0.0, 1.0) else Hsl(hue, 1.0, 0.58)
+
+    fun ribbon(
+        headWidthSizes: Double,
+        c: Hsl,
+        additive: Boolean = false,
+        glowPx: Double = 0.0,
+    ) = FadingRibbon(ribbonEdges(path, 0.0, sizePx * headWidthSizes), path.first(), path.last(), c, additive, glowPx)
+    return when (style) {
+        TrailStyle.BEADS -> beads(path, sizePx, color)
+        TrailStyle.NEON ->
+            listOf(
+                ribbon(0.62, color.copy(alpha = 0.3), additive = true),
+                ribbon(0.16, color.copy(lightness = 0.88), additive = true),
+            )
+        else -> listOf(ribbon(0.5, color.copy(alpha = 0.9), glowPx = sizePx * 0.5))
+    }
+}
+
+/** Dots in the ball's color, evenly spaced, shrinking and fading toward the tail. */
+private fun beads(
+    path: List<Pt>,
+    sizePx: Double,
+    color: Hsl,
+): List<TrailMark> {
+    val dots = resampleByDistance(path, sizePx * 0.34)
+    return dots.mapIndexed { i, p ->
+        val u = if (dots.size > 1) i.toDouble() / (dots.size - 1) else 1.0 // 0 at the tail
+        TrailDot(p, sizePx * (0.04 + 0.16 * u), color.copy(alpha = 0.15 + 0.8 * u))
+    }
 }

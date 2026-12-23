@@ -23,9 +23,11 @@ class TrailShapeTest {
     ) = assertTrue("expected \$expected, got \$actual", abs(expected - actual) <= tol)
 
     @Test
-    fun `offers off and five looks`() {
-        eq(listOf(0, 1, 2, 3, 4, 5), TrailStyle.entries.map { it.value })
+    fun `offers off and the web's looks but Comet and Psychedelic`() {
+        eq(listOf(0, 2, 3, 4), TrailStyle.entries.map { it.value })
         eq(TrailStyle.BALL_COLOR, DEFAULT_TRAIL_STYLE)
+        assertNull(TrailStyle.fromValue(1.0))
+        assertNull(TrailStyle.fromValue(5.0))
         assertNull(TrailStyle.fromValue(6.0))
         assertNull(TrailStyle.fromValue(null))
         eq(TrailStyle.NEON, TrailStyle.fromValue(4.0))

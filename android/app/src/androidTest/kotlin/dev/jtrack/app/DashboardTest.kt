@@ -4,25 +4,34 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.Base64
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.jtrack.app.pipeline.ShownRound
+import dev.jtrack.app.settings.TextSize
+import dev.jtrack.app.ui.TutorialCard
+import dev.jtrack.app.ui.WizardStep
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.core.game.Arc
 import dev.jtrack.core.game.ArcDirection
@@ -135,6 +144,33 @@ class DashboardTest {
                 ballsSeen = 3,
             )
         return ShownRound(storedRound(round), emptyList())
+    }
+
+    /** Half of the cover screen, less the dashboard's own padding, with the largest text. */
+    @Test
+    fun theTabsAndDoneFitASplitScreen() {
+        compose.setContent { RoundDashboard(shown(), null, TextSize.HUGE.scale, {}, Modifier.width(347.dp)) }
+        for (label in listOf("Picture", "Numbers", "Charts", "Done")) {
+            val at = compose.onAllNodesWithTextCompat(label)[0].assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$label is squeezed: $at", at.right - at.left > at.bottom - at.top)
+            assertTrue("$label is cut off: $at", at.left >= 0.dp && at.right <= 347.dp)
+        }
+    }
+
+    @Test
+    fun theTutorialFitsASplitScreen() {
+        compose.setContent {
+            Box(Modifier.width(300.dp)) { TutorialCard(WizardStep.PROP, 0, TextSize.HUGE.scale, narrow = true, {}, {}) }
+        }
+        for (label in listOf("Skip tutorial", "Ready")) {
+            val at =
+                compose
+                    .onNodeWithText(label)
+                    .performScrollTo()
+                    .assertIsDisplayed()
+                    .getUnclippedBoundsInRoot()
+            assertTrue("$label is squeezed: $at", at.right - at.left > at.bottom - at.top)
+        }
     }
 
     @Test

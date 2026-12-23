@@ -1,5 +1,7 @@
 package dev.jtrack.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -69,7 +75,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -99,6 +104,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
 import dev.jtrack.app.pipeline.EditMode
@@ -117,8 +123,6 @@ import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.game.BALL_COUNTS
-import dev.jtrack.core.game.BallTrail
-import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.FLASH_SEC
 import dev.jtrack.core.game.MAX_PATTERN_LENGTH
 import dev.jtrack.core.game.MISS_MARKER_SEC
@@ -128,6 +132,7 @@ import dev.jtrack.core.game.RIPPLE_SEC
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.fadeAlpha
 import dev.jtrack.core.game.formatClock
@@ -148,10 +153,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     fun mx(x: Double): Float = if (mirrored) left + drawW - (x * scale).toFloat() else left + (x * scale).toFloat()
 
     fun my(y: Double): Float = top + (y * scale).toFloat()
-    for (t in g.trails) drawTrail(t, g.beatPulse.toFloat(), ::mx, ::my)
+    drawTrails(g.trails, scale) { Offset(mx(it.xPx), my(it.yPx)) }
     g.targets?.let { t ->
+        // With the metronome's tick the circles light up and swell a little, as on the web (display only).
+        val pulse = g.beatPulse.toFloat()
         for (c in listOf(t.left, t.right)) {
-            drawCircle(Color(0xFF00E0A0), (c.radiusPx * scale).toFloat(), Offset(mx(c.xPx), my(c.yPx)), style = Stroke(width = 3f))
+            val center = Offset(mx(c.xPx), my(c.yPx))
+            val radius = (c.radiusPx * scale).toFloat() * (1 + PULSE_SWELL * pulse)
+            if (pulse > 0f) drawCircle(TARGET_COLOR.copy(alpha = PULSE_FILL_ALPHA * pulse), radius, center)
+            drawCircle(TARGET_COLOR, radius, center, style = Stroke(width = 3f))
         }
     }
     for (m in g.marks) {
@@ -211,40 +221,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     }
 }
 
-/** A ball's tail: its own color (white before it is known), from clear at the end to nearly solid behind the ball. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTrail(
-    t: BallTrail,
-    pulse: Float,
-    mx: (Double) -> Float,
-    my: (Double) -> Float,
-) {
-    val outline = t.ribbon.left + t.ribbon.right.asReversed()
-    val path = Path()
-    outline.forEachIndexed { i, p -> if (i == 0) path.moveTo(mx(p.xPx), my(p.yPx)) else path.lineTo(mx(p.xPx), my(p.yPx)) }
-    path.close()
-    val color =
-        t.hueDeg?.let { Color.hsl(it.toFloat().coerceIn(0f, 360f), 1f, TRAIL_LIGHTNESS + TRAIL_PULSE_LIGHTER * pulse) } ?: Color.White
-
-    fun fade(headAlpha: Float) =
-        Brush.linearGradient(
-            listOf(color.copy(alpha = 0f), color.copy(alpha = headAlpha)),
-            start = Offset(mx(t.tail.xPx), my(t.tail.yPx)),
-            end = Offset(mx(t.head.xPx), my(t.head.yPx)),
-        )
-    // A soft edge stands in for the web's glow, which would need a blur per ball and frame.
-    drawPath(path, fade(TRAIL_GLOW_ALPHA), style = Stroke(width = 10f, join = StrokeJoin.Round))
-    drawPath(path, fade(TRAIL_ALPHA))
-}
-
-private const val TRAIL_LIGHTNESS = 0.58f
-
-/** The metronome's tick lightens a trail by this much at its peak (the web's 34 of 100). */
-private const val TRAIL_PULSE_LIGHTER = 0.34f
+private val TARGET_COLOR = Color(0xFF00E0A0)
+private const val PULSE_FILL_ALPHA = 0.2f
+private const val PULSE_SWELL = 0.04f
 private const val RIPPLE_STROKE_PX = 5f
 private const val RIPPLE_ALPHA = 0.8f
 private val RIPPLE_COLOR = Color(0xFF88CCFF)
-private const val TRAIL_ALPHA = 0.9f
-private const val TRAIL_GLOW_ALPHA = 0.3f
 
 private val scorePaint =
     android.graphics.Paint().apply {
@@ -275,11 +257,18 @@ private val classColors =
         Color(0xFF64DCFF),
     )
 
+/** Whether the app may use the camera, and the two ways to get it. */
+class CameraRequest(
+    val access: CameraAccess,
+    val ask: () -> Unit,
+    val openAppSettings: () -> Unit,
+)
+
 /** The live camera picture (mirrored like a selfie, display only), the overlays and the controls, in the posture's layout. */
 @Composable
 fun LiveScreen(
     pipeline: LivePipeline,
-    permissionDenied: Boolean,
+    camera: CameraRequest,
     posture: Posture,
 ) {
     val view by pipeline.view.collectAsState()
@@ -302,12 +291,7 @@ fun LiveScreen(
     if (wizardOn == true && editing) edited = true
     // The saved setup has loaded after the first frame, so no tutorial.
     if (wizardOn == true && shown != null && shown.setupRestored && !propped && !edited) wizardOn = false
-    val textScale =
-        shown
-            ?.options
-            ?.prefs
-            ?.textSize
-            ?.scale ?: 1f
+    val textScale = (shown?.options ?: pipeline.game.options()).prefs.textSize.scale // the history opens without a picture too
 
     // After a reset the tutorial starts again, once the screen's copy of the game has lost its targets too.
     var resetting by remember { mutableStateOf(false) }
@@ -325,7 +309,19 @@ fun LiveScreen(
     val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
     val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }
 
-    /** The picture with what is drawn over it; [railClear] keeps the round clock out from under a rail on the picture. */
+    val closeSummary = {
+        pipeline.game.dismissRound()
+        pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
+    }
+    // Back ends a countdown or a round as Stop does and closes the summary; between rounds it leaves the app. What is
+    // open on top (the settings, the history) has its own Back, which comes first.
+    val phase = shown?.round?.phase ?: RoundPhase.IDLE
+    BackHandler(enabled = phase != RoundPhase.IDLE) {
+        // In the moment before the summary shows, Back does nothing: a second press must not leave the app.
+        if (phase == RoundPhase.OVER) closeSummary() else pipeline.game.stopRound()
+    }
+
+    /** The picture with what is drawn over it; [railClear] keeps the text on it out from under a rail on the picture. */
     @Composable
     fun Picture(
         modifier: Modifier,
@@ -333,16 +329,17 @@ fun LiveScreen(
     ) {
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, latest, Modifier)
-            Hud(hud, shown, permissionDenied, shown?.options?.hudVisible ?: false, Modifier.padding(8.dp))
+            Hud(
+                hud,
+                shown,
+                shown?.options?.hudVisible ?: false,
+                Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp + railClear, bottom = 8.dp),
+            )
             shown?.let {
-                val done = {
-                    pipeline.game.dismissRound()
-                    pipeline.refreshView() // the camera may be stopped, and then no frame would take the card away
-                }
-                RoundOverlay(done, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
+                RoundOverlay(closeSummary, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
                 it.message?.let { m ->
                     val top = if (hud.warning != null || hud.error != null) 52.dp else 12.dp // clear of the warning's line
-                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp))
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp + railClear))
                 }
                 tutorialStep?.let { step ->
                     Tutorial(
@@ -360,8 +357,10 @@ fun LiveScreen(
     }
 
     val openMenu = { sheetOpen = true }
-    // Clear of the camera hole: nothing to press or read is under it.
-    val cutout = WindowInsets.displayCutout
+    // Clear of the camera hole: nothing to press or read is under it. The system bars count only in split screen, where
+    // they stay; full screen they come and go (a sheet can bring them up), which must not move the picture.
+    val split = LocalActivity.current?.isInMultiWindowMode == true
+    val cutout = if (split) WindowInsets.displayCutout.union(WindowInsets.systemBars) else WindowInsets.displayCutout
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
         when (posture.layout) {
             Layout.COVER ->
@@ -419,7 +418,26 @@ fun LiveScreen(
                 SettingsSheet(pipeline, it, resetApp, { historyOpen = true }) { sheetOpen = false }
             }
         }
+        if (camera.access != CameraAccess.GRANTED) {
+            val place = Modifier.align(Alignment.Center).padding(RAIL_MARGIN)
+            CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, { historyOpen = true }, place)
+        }
         if (historyOpen) {
+            // Kept here too: without the camera there is no picture whose copy of the settings would change.
+            var charts by remember {
+                mutableStateOf(
+                    pipeline.game
+                        .options()
+                        .prefs.historyCharts,
+                )
+            }
+            var thumbnails by remember {
+                mutableStateOf(
+                    pipeline.game
+                        .options()
+                        .prefs.historyThumbnails,
+                )
+            }
             HistoryScreen(
                 pipeline.history,
                 historyNote,
@@ -428,16 +446,15 @@ fun LiveScreen(
                 pipeline::importHistory,
                 { historyOpen = false },
                 Modifier.fillMaxSize(),
-                charts = shown?.options?.prefs?.historyCharts ?: DEFAULT_HISTORY_CHARTS,
-                thumbnails = shown?.options?.prefs?.historyThumbnails ?: true,
+                charts = charts,
+                thumbnails = thumbnails,
                 onChart = { id, on ->
-                    pipeline.game.changeOptions { c ->
-                        val charts = c.prefs.historyCharts
-                        c.copy(prefs = c.prefs.copy(historyCharts = if (on) charts + id else charts - id))
-                    }
+                    charts = if (on) charts + id else charts - id
+                    pipeline.game.changeOptions { it.copy(prefs = it.prefs.copy(historyCharts = charts)) }
                     pipeline.refreshView() // also with the camera stopped
                 },
                 onThumbnails = { on ->
+                    thumbnails = on
                     pipeline.game.changeOptions { c -> c.copy(prefs = c.prefs.copy(historyThumbnails = on)) }
                     pipeline.refreshView() // also with the camera stopped
                 },
@@ -886,17 +903,15 @@ private fun Message(
 private fun Hud(
     hud: HudState,
     game: GameView?,
-    permissionDenied: Boolean,
     details: Boolean,
     modifier: Modifier,
 ) {
     // The warnings always show; the numbers only when the tracker details are switched on.
     val warning = hud.warning
     val error = hud.error
-    if (!details && !permissionDenied && warning == null && error == null) return
+    if (!details && warning == null && error == null) return
     Column(modifier.background(Color(0x99000000)).padding(6.dp)) {
         val style = FontFamily.Monospace
-        if (permissionDenied) Text("The camera permission is needed to track the balls.", color = Color.Yellow, fontSize = 13.sp)
         if (!details) {
             warning?.let { Text(it, color = Color.Yellow, fontSize = 13.sp) }
             error?.let { Text("error: $it", color = Color.Red, fontSize = 13.sp) }
@@ -1025,7 +1040,7 @@ private fun SettingsSheet(
             SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
             SwitchRow("Arcade popups and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
             SwitchRow("Sound on a miss", o.missSound) { game.changeOptions { c -> c.copy(missSound = it) } }
-            SwitchRow("Trails behind the balls", o.trails) { game.changeOptions { c -> c.copy(trails = it) } }
+            TrailRow(o.trailStyle) { game.changeOptions { c -> c.copy(trailStyle = it) } }
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
             Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = GAP))
@@ -1129,6 +1144,26 @@ private fun ModeRow(
                 enabled = enabled,
                 label = { Text(m.code.replaceFirstChar { it.uppercase() }, fontSize = 16.sp) },
                 modifier = Modifier.padding(start = GAP).heightIn(min = TOUCH_MIN),
+            )
+        }
+    }
+}
+
+/** The look of the trails behind the balls, the web's Trails menu without its numbers. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TrailRow(
+    style: TrailStyle,
+    pick: (TrailStyle) -> Unit,
+) {
+    FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text("Trails behind the balls", Modifier.padding(end = GAP), fontSize = 18.sp)
+        for (s in TrailStyle.entries) {
+            FilterChip(
+                selected = style == s,
+                onClick = { pick(s) },
+                label = { Text(s.label.substringAfter("\u00b7 "), fontSize = 16.sp) },
+                modifier = Modifier.padding(end = GAP).heightIn(min = TOUCH_MIN),
             )
         }
     }

@@ -76,18 +76,20 @@ class LiveGameTest {
         fromSec: Int,
         toSec: Int,
     ) {
-        for (frame in fromSec * FPS until toSec * FPS) {
-            val sec = frame.toDouble() / FPS
-            val u = sec % 1.0
-            val goingRight = sec.toInt() % 2 == 0
-            val x = if (goingRight) 340 + 200 * u else 940 - 200 * u
-            val y = 200 + 2400 * (u - 0.5) * (u - 0.5) / 2
-            frameAt(sec)
-            game.onDetections(
-                (sec * 1e9).toLong() + 1,
-                listOf(Detection(Box(x - 15, y - 15, x + 15, y + 15), score = 0.9, classId = 0)),
-            )
-        }
+        for (frame in fromSec * FPS until toSec * FPS) juggleFrame(frame)
+    }
+
+    private fun juggleFrame(frame: Int) {
+        val sec = frame.toDouble() / FPS
+        val u = sec % 1.0
+        val goingRight = sec.toInt() % 2 == 0
+        val x = if (goingRight) 340 + 200 * u else 940 - 200 * u
+        val y = 200 + 2400 * (u - 0.5) * (u - 0.5) / 2
+        frameAt(sec)
+        game.onDetections(
+            (sec * 1e9).toLong() + 1,
+            listOf(Detection(Box(x - 15, y - 15, x + 15, y + 15), score = 0.9, classId = 0)),
+        )
     }
 
     @Test
@@ -340,14 +342,13 @@ class LiveGameTest {
     }
 
     @Test
-    fun trailsSwitchKeepsTheLookTheWebSaved() {
+    fun theTrailLookIsTheSavedOneAndCanBeChanged() {
         game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.NEON))
-        assertTrue(game.options().trails)
-        assertEquals(TrailStyle.NEON, game.settings().trailStyle)
-        game.changeOptions { it.copy(trails = false) }
-        assertEquals(TrailStyle.OFF, game.settings().trailStyle)
-        game.applySettings(defaultSettings.copy(trailStyle = TrailStyle.OFF))
-        assertFalse(game.options().trails)
+        assertEquals(TrailStyle.NEON, game.options().trailStyle)
+        for (style in TrailStyle.entries) {
+            game.changeOptions { it.copy(trailStyle = style) }
+            assertEquals(style, game.settings().trailStyle)
+        }
     }
 
     @Test
@@ -406,6 +407,8 @@ class LiveGameTest {
         override var onTempo = false
         override var tailEnabled = true
         override var running = false
+        var hasSound = true
+        override val audible get() = running && hasSound
 
         override fun start(bpm: Double) {
             started++
@@ -510,6 +513,48 @@ class LiveGameTest {
     }
 
     @Test
+    fun aMetronomeWithoutSoundLeavesTheHitTones() {
+        val m = FakeMetronome().apply { hasSound = false }
+        countHitTones()
+        beatRound(m)
+        frameAt(8.1)
+        val before = hitTones
+        juggle(9, 14)
+        assertTrue(hitTones > before)
+        game.stopRound()
+    }
+
+    @Test
+    fun aTempoChangedInTheRoundIsTheOneSaved() {
+        var finished: FinishedRound? = null
+        game.onRoundFinished = { finished = it }
+        beatRound(FakeMetronome())
+        frameAt(8.1)
+        juggle(9, 12)
+        game.setBpm(180.0)
+        juggle(12, 14)
+        game.interrupt("test")
+        assertEquals(180.0, finished!!.bpm, 0.0)
+    }
+
+    @Test
+    fun aCameraRestartDropsTheWaitingPopups() {
+        countHitTones()
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        // The 50th throw in a row that hits brings two popups at once: one shows and the other waits its turn.
+        var frame = 8 * FPS
+        while (ArcadeKind.STREAK !in popupSounds && frame < 80 * FPS) juggleFrame(frame++)
+        assertEquals(ArcadeKind.STREAK, popupSounds.last())
+        game.reset()
+        juggle(0, 3)
+        assertEquals(ArcadeKind.STREAK, popupSounds.last()) // "50 TOSSES!" was waiting
+        assertTrue(game.snapshot().popups.isEmpty())
+    }
+
+    @Test
     fun theRoundRemembersItsTempoAndOtherModesDoNotTick() {
         var finished: FinishedRound? = null
         game.onRoundFinished = { finished = it }
@@ -520,10 +565,16 @@ class LiveGameTest {
         game.interrupt("test") // closes the round now (the wall clock is not moving in a unit test)
         assertEquals(150.0, finished!!.bpm, 0.0)
         game.dismissRound()
+        finished = null
         game.changeOptions { it.copy(roundMode = RoundMode.BASIC) }
+        frameAt(30.0) // the camera is back
         game.startRound()
         frameAt(31.0)
+        assertEquals(RoundPhase.RUNNING, phase())
+        juggle(32, 37)
+        game.interrupt("test")
         assertEquals(1, m.started)
+        assertEquals(0.0, finished!!.bpm, 0.0) // not the Beat round's
     }
 
     @Test

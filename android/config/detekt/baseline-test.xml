@@ -1,0 +1,17 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>DoubleMutabilityForCollection:HistoryViewTest.kt$HistoryViewTest$var run = mutableListOf&lt;Pair&lt;Double, Double&gt;&gt;()</ID>
+    <ID>MaxLineLength:BoxPeakFinderTest.kt$BoxPeakFinderTest$// A track picked up again after the catch: 0.1 s early and 150 px below the apex (0.45 of the way to the hands).</ID>
+    <ID>MaxLineLength:BoxPeakFinderTest.kt$BoxPeakFinderTest$val low = { t: Double -&gt; listOf(Detection(ball(t).box.let { Box(it.x1, it.y1 + 250, it.x2, it.y2 + 250) }, 0.8, BLUE)) }</ID>
+    <ID>MaxLineLength:PeakDetectorTest.kt$PeakRejectionTest$val tracks = if (i &gt;= absentFrom) emptyList() else listOf(track(1, trail.toList(), lastRisingSec = lastRisingSec))</ID>
+    <ID>MaxLineLength:ReplayLogTest.kt$ReplayLogTest$"""{"tSec":${it.tSec},"detSec":${it.detectedSec},"xPx":${it.xPx},"yPx":${it.yPx},"trackId":${it.trackId},"""</ID>
+    <ID>MaxLineLength:RiseSeedTest.kt$RiseSeedTest$assertTrue("reported ${peaks[0].detectedSec - APEX_SEC} s after the apex", peaks[0].detectedSec - APEX_SEC &lt; 0.04)</ID>
+    <ID>MaxLineLength:RiseSeedTest.kt$RiseSeedTest$private</ID>
+    <ID>MaxLineLength:RiseSeedTest.kt$RiseSeedTest$val both = (red.keys + sparseThrow.keys).associateWith { (red[it] ?: emptyList()) + (sparseThrow[it] ?: emptyList()) }</ID>
+    <ID>MaxLineLength:TrackLogWriterTest.kt$TrackLogWriterTest$.</ID>
+    <ID>UseOrEmpty:RiseSeedTest.kt$RiseSeedTest$red[it] ?: emptyList()</ID>
+    <ID>UseOrEmpty:RiseSeedTest.kt$RiseSeedTest$sparseThrow[it] ?: emptyList()</ID>
+  </CurrentIssues>
+</SmellBaseline>

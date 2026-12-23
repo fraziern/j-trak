@@ -205,6 +205,16 @@ class HistoryTest {
     }
 
     @Test
+    fun backClosesADashboardBeforeTheHistory() {
+        show()
+        revealCards()
+        compose.onAllNodesWithTag(ROUND_CARD).onFirst().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Numbers").fetchSemanticsNodes().isNotEmpty() }
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Round history").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun opensASavedRoundsDashboard() {
         show()
         revealCards()

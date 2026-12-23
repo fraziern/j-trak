@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,31 +85,46 @@ internal fun Tutorial(
     modifier: Modifier,
 ) {
     LaunchedEffect(step) { game.speak(if (step == WizardStep.PROP) "Tutorial. ${step.say}" else step.say) }
+    BoxWithConstraints(modifier.widthIn(max = 620.dp)) {
+        TutorialCard(step, throws, textScale, narrow = maxWidth < NARROW_CARD * textScale, onPropped, skip)
+    }
+}
+
+/** [narrow] (split screen, or large text) leaves out the dots, which the text repeats, and puts the button below. */
+@Composable
+internal fun TutorialCard(
+    step: WizardStep,
+    throws: Int,
+    textScale: Float,
+    narrow: Boolean,
+    onPropped: () -> Unit,
+    skip: () -> Unit,
+) {
     Column(
-        modifier
-            .widthIn(max = 620.dp)
+        Modifier
             .translucentCard()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
     ) {
-        Header(step, textScale, skip)
+        Header(step, textScale, narrow, skip)
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(56.dp).background(ACCENT, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(iconOf(step), contentDescription = null, tint = ON_ACCENT, modifier = Modifier.size(32.dp))
+            if (!narrow) {
+                Box(Modifier.size(56.dp).background(ACCENT, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(iconOf(step), contentDescription = null, tint = ON_ACCENT, modifier = Modifier.size(32.dp))
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(step.say, color = Color.White, fontSize = 24.sp * textScale, fontWeight = FontWeight.Bold)
                 Text(step.detail, color = Color.White, fontSize = 15.sp * textScale)
                 if (step == WizardStep.THROW) ThrowCount(throws, textScale)
             }
-            if (step == WizardStep.PROP) {
-                StepButton("Ready", onPropped)
-            }
+            if (step == WizardStep.PROP && !narrow) StepButton("Ready", onPropped)
         }
+        if (step == WizardStep.PROP && narrow) StepButton("Ready", onPropped)
     }
 }
 
@@ -117,19 +133,26 @@ internal fun Tutorial(
 private fun Header(
     step: WizardStep,
     textScale: Float,
+    narrow: Boolean,
     skip: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!narrow) {
+            Text(
+                "TUTORIAL",
+                color = ON_ACCENT,
+                fontSize = 13.sp * textScale,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(ACCENT, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+        }
+        if (!narrow) Dots(WizardStep.entries.size, step.ordinal + 1)
         Text(
-            "TUTORIAL",
-            color = ON_ACCENT,
-            fontSize = 13.sp * textScale,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.background(ACCENT, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp),
+            "Step ${step.ordinal + 1} of ${WizardStep.entries.size}",
+            color = Color.White,
+            fontSize = 14.sp * textScale,
+            modifier = Modifier.weight(1f),
         )
-        Dots(WizardStep.entries.size, step.ordinal + 1)
-        Text("Step ${step.ordinal + 1} of ${WizardStep.entries.size}", color = Color.White, fontSize = 14.sp * textScale)
-        Box(Modifier.weight(1f))
         TextButton(onClick = skip, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Skip tutorial", color = Color.White) }
     }
 }
@@ -225,3 +248,6 @@ internal fun ButtonPointer(
 }
 
 private const val PULSE_MS = 700
+
+/** The narrowest card, at normal text size, with room for the dots and a button beside the text. */
+private val NARROW_CARD = 440.dp

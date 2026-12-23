@@ -32,6 +32,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false // R8 with the ONNX Runtime JNI kept comes in N10
+            // For measuring on your own phone only: -PjtrakLocalRelease installs over a debug build (docs/android.md)
+            if (providers.gradleProperty("jtrakLocalRelease").isPresent) signingConfig = signingConfigs.getByName("debug")
         }
     }
 

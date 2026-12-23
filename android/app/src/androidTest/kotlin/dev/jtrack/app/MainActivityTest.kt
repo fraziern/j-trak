@@ -1,6 +1,8 @@
 package dev.jtrack.app
 
 import android.Manifest
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -131,6 +134,47 @@ class MainActivityTest {
     }
 
     @Test
+    fun backCancelsACountdown() {
+        launchWithTargets()
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasContentDescription("Stop"))
+        pressBack()
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
+    fun backEndsARoundThenClosesItsSummary() {
+        launchWithTargets()
+        compose.onNodeWithContentDescription("Start").performClick()
+        waitFor(hasText("0 pts")) // the countdown is over
+        pressBack()
+        waitFor(hasText("Round over"))
+        pressBack()
+        waitFor(hasContentDescription("Start"))
+        waitUntilGone(hasText("Round over"))
+    }
+
+    @Test
+    fun backClosesTheSettingsAndStaysInTheApp() {
+        launchWithTargets()
+        openSettings()
+        pressBack()
+        waitUntilGone(hasText("Tracker details"))
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
+    fun backClosesTheHistoryAndStaysInTheApp() {
+        launchWithTargets()
+        openSettings()
+        compose.onNodeWithText("Round history").performScrollTo().performClick()
+        waitFor(hasText("Charts"))
+        pressBack()
+        waitUntilGone(hasText("Charts"))
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
     fun leavingTheAppEndsTheRoundAndTheCameraComesBack() {
         launchWithTargets()
         compose.onNodeWithContentDescription("Start").performClick()
@@ -183,6 +227,27 @@ class MainActivityTest {
         throw AssertionError("the camera did not come back")
     }
 
+    /** Back goes to the window with the focus, so it waits until that is the app's; if it never is, it says whose it is. */
+    private fun pressBack() {
+        val giveUpMs = SystemClock.elapsedRealtime() + FOCUS_TIMEOUT_MS
+        var windows = shell("dumpsys window")
+        while (windows.lines().none { "mCurrentFocus=" in it && "dev.jtrack.app/" in it }) {
+            if (SystemClock.elapsedRealtime() > giveUpMs) {
+                val focus = windows.lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it || "mFocusedWindow" in it }
+                val shown = windows.lines().filter { Regex("Window #\\d+ Window\\{").containsMatchIn(it) }
+                throw AssertionError("the app's window has no focus:\n" + (focus + shown).joinToString("\n") { it.trim() })
+            }
+            Thread.sleep(FOCUS_POLL_MS)
+            windows = shell("dumpsys window")
+        }
+        Espresso.pressBack()
+    }
+
+    private fun shell(command: String): String {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+    }
+
     private fun openSettings() {
         compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
         waitFor(hasText("Tracker details"))
@@ -225,6 +290,8 @@ class MainActivityTest {
     private companion object {
         const val LAYOUT_TRIES = 3
         const val LAYOUT_RETRY_MS = 500L
+        const val FOCUS_TIMEOUT_MS = 20_000L
+        const val FOCUS_POLL_MS = 250L
 
         /** Loading the model and opening the camera take a while on a CI emulator. */
         const val TIMEOUT_MS = 60_000L

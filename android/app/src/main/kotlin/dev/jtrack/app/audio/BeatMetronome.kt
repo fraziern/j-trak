@@ -25,8 +25,8 @@ import kotlin.random.Random
  * ([onTempo]) each tick gets a soft tail.
  *
  * The visual pulse follows when a tick is *heard*: the track's [AudioTimestamp] maps a frame to the clock, so the
- * output latency is included. If the track cannot be made (or reports no timestamp) the pulse still follows the
- * beats, from the clock alone; it is then not matched to the sound.
+ * output latency is included. If the track cannot be made (or reports no timestamp within [STAMP_WAIT_NS]) the pulse
+ * still follows the beats, from the clock alone; it is then not matched to the sound.
  *
  * Takes no audio focus: ticks and hit tones are short, and a player can juggle to music (SPEC N8).
  */
@@ -53,6 +53,9 @@ class BeatMetronome : GameMetronome {
     @Volatile override var running = false
         private set
 
+    @Volatile override var audible = false
+        private set
+
     override fun start(bpm: Double) {
         stop()
         this.bpm = clampBpm(bpm)
@@ -74,6 +77,7 @@ class BeatMetronome : GameMetronome {
         if (t != null) {
             stampOk = false
             stampAtMs = 0
+            audible = true
             thread = Thread({ feed(t) }, "beat-metronome").also { it.start() }
         }
     }
@@ -84,6 +88,7 @@ class BeatMetronome : GameMetronome {
         val feeder = thread
         thread = null
         feeder?.join(JOIN_MS)
+        audible = false
         track?.let {
             runCatching { it.stop() }
             it.release()
@@ -99,19 +104,24 @@ class BeatMetronome : GameMetronome {
     override fun pulse(): Double {
         if (!running) return 0.0
         val t = track
-        if (t == null || beatCount == 0) return clockPulse()
-        val heard = heardSecSince(t) ?: return clockPulse()
-        return beatPulse(heard)
+        if (t == null || !audible) return clockPulse()
+        updateStamp(t)
+        if (stampOk) return heardSecSince()?.let(::beatPulse) ?: 0.0 // no tick has been heard yet
+        // Bluetooth can take a moment to start: a clock pulse now would come before the first tick, and then again with it.
+        val sinceStartNs = SystemClock.elapsedRealtimeNanos() - (clockStartNs - FIRST_BEAT_NS)
+        return if (sinceStartNs < STAMP_WAIT_NS) 0.0 else clockPulse()
     }
 
-    /** Seconds since the newest tick that has started to sound, or null if the track cannot say (use the clock). */
-    private fun heardSecSince(t: AudioTrack): Double? {
+    private fun updateStamp(t: AudioTrack) {
         val now = SystemClock.elapsedRealtime()
         if (now - stampAtMs >= STAMP_EVERY_MS) {
             stampAtMs = now
             stampOk = t.getTimestamp(stamp)
         }
-        if (!stampOk) return null
+    }
+
+    /** Seconds since the newest tick that has started to sound, by the track's timestamp; null if none has. */
+    private fun heardSecSince(): Double? {
         val nowNs = SystemClock.elapsedRealtimeNanos()
         val newest = beatCount
         for (i in newest - 1 downTo maxOf(0, newest - KEPT_BEATS)) {
@@ -186,7 +196,10 @@ class BeatMetronome : GameMetronome {
                     for (f in from until to) mix[(f - frame).toInt()] += v.data[(f - v.startFrame).toInt()]
                 }
                 for (i in 0 until CHUNK) chunk[i] = mix[i].coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-                if (t.write(chunk, 0, CHUNK) < 0) break // an error: the clock pulse carries on
+                if (t.write(chunk, 0, CHUNK) < 0) {
+                    Log.w(TAG, "metronome lost its sound")
+                    break // the clock pulse carries on
+                }
                 frame = end
                 if (!played) {
                     t.play()
@@ -196,6 +209,7 @@ class BeatMetronome : GameMetronome {
         } catch (e: IllegalStateException) {
             Log.w(TAG, "metronome stopped", e)
         }
+        if (track === t) audible = false
     }
 
     private companion object {
@@ -207,6 +221,7 @@ class BeatMetronome : GameMetronome {
         const val NS_PER_SEC = 1_000_000_000.0
         const val FIRST_BEAT_NS = 100_000_000L
         const val STAMP_EVERY_MS = 50L
+        const val STAMP_WAIT_NS = 1_000_000_000L
         const val JOIN_MS = 500L
         const val TICK_HZ = 1000.0
         const val TICK_SEC = 0.06

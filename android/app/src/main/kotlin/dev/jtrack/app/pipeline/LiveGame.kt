@@ -8,7 +8,6 @@ import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
 import dev.jtrack.core.game.ArcadeKind
 import dev.jtrack.core.game.BALL_COUNTS
-import dev.jtrack.core.game.BallTrail
 import dev.jtrack.core.game.DEFAULT_BALL_COUNT
 import dev.jtrack.core.game.DEFAULT_BPM
 import dev.jtrack.core.game.DEFAULT_DRILL_SEC
@@ -40,6 +39,7 @@ import dev.jtrack.core.game.TargetEditor
 import dev.jtrack.core.game.TargetPair
 import dev.jtrack.core.game.TempoClass
 import dev.jtrack.core.game.TickContext
+import dev.jtrack.core.game.TrailMark
 import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.autoBox
 import dev.jtrack.core.game.ballTrail
@@ -102,6 +102,9 @@ interface GameMetronome {
     var tailEnabled: Boolean
     val running: Boolean
 
+    /** The ticks can be heard: false when not running, and when the phone gave no audio output (it still pulses). */
+    val audible: Boolean
+
     /** 0..1: how strongly the picture pulses now (0 when not running). */
     fun pulse(): Double
 }
@@ -149,13 +152,13 @@ data class GameOptions(
     val ballCount: Int = DEFAULT_BALL_COUNT,
     /** The targets are shifted to fit the throws early in a round. */
     val autoCorrect: Boolean = true,
-    /** A short tail in its own color behind each ball in flight. */
-    val trails: Boolean = true,
-    /** Basic, or sniper (the targets shrink late in a timed round). Beat follows in N8's second slice. */
+    /** The look of the short tail behind each ball in flight, or off. */
+    val trailStyle: TrailStyle = DEFAULT_TRAIL_STYLE,
+    /** Basic, or sniper (the targets shrink late in a timed round), or beat. Beat adds the metronome. */
     val roundMode: RoundMode = RoundMode.BASIC,
     /** Beat mode's tempo, in beats per minute. */
     val bpm: Double = DEFAULT_BPM,
-    /** The trails lighten with each tick, a hit on tempo sends out a ripple, and the ticks get a tail on tempo. */
+    /** The targets brighten with each tick, a hit on tempo sends out a ripple, and the ticks get a tail on tempo. */
     val metronomePulse: Boolean = true,
     val metronomeRipple: Boolean = true,
     val metronomeTail: Boolean = true,
@@ -189,7 +192,8 @@ class RoundView(
 class GameView(
     val tSec: Double,
     val tracks: List<TrackDot>,
-    val trails: List<BallTrail>,
+    /** What the balls' trails are drawn from, in drawing order. */
+    val trails: List<TrailMark>,
     val targets: TargetPair?,
     val summary: StatsSummary,
     val feedback: List<ActiveFeedback>,
@@ -201,7 +205,7 @@ class GameView(
     val options: GameOptions,
     /** The targets are the ones a saved setup came with, not made since. */
     val setupRestored: Boolean,
-    /** 0..1: how strongly the picture pulses with the metronome now. */
+    /** 0..1: how strongly the targets pulse with the metronome now. */
     val beatPulse: Double = 0.0,
     /** The arcade popups on the stage now. */
     val popups: List<ActivePopup> = emptyList(),
@@ -332,6 +336,7 @@ class LiveGame(
             scorer.begin(false)
             feedback.clear()
             marks.clear()
+            popupQueue.clear() // a popup still waiting must not appear, with its sound, when the camera is back
             firstTsNs = Long.MIN_VALUE
         }
     }
@@ -397,14 +402,14 @@ class LiveGame(
             } else {
                 scorer.judge(peak, targets) ?: return
             }
-        val ticking = metronome?.running == true
-        if (ticking) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
+        val ticksHeard = metronome?.audible == true
+        if (metronome?.running == true) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
         feedback.add(result, onTempo = result.hit && tempo == TempoClass.ON_TEMPO, showScore = inRound)
         val sound = sounds
         val buzz = haptics.takeIf { options.prefs.haptics }
         val missSound = options.missSound
         val cue: () -> Unit = {
-            if (result.hit && !ticking) sound?.hit(result.score) // the ticks are the sound
+            if (result.hit && !ticksHeard) sound?.hit(result.score) // the ticks are the sound
             if (!result.hit && missSound) sound?.miss()
             if (result.hit) buzz?.hit() else buzz?.miss()
         }
@@ -747,8 +752,9 @@ class LiveGame(
     }
 
     private fun startMetronome() {
-        if (options.roundMode != RoundMode.BEAT) return
-        flow.bpm = options.bpm
+        val beat = options.roundMode == RoundMode.BEAT
+        flow.bpm = if (beat) options.bpm else 0.0 // 0: no tempo to judge this round by
+        if (!beat) return
         metronome?.start(options.bpm)
     }
 
@@ -781,7 +787,7 @@ class LiveGame(
                 hudVisible = options.hudVisible,
                 ballCount = options.ballCount,
                 autoCorrect = options.autoCorrect,
-                trailStyle = savedTrailStyle(),
+                trailStyle = options.trailStyle,
                 roundMode = options.roundMode,
                 bpm = options.bpm,
                 metronomePulse = options.metronomePulse,
@@ -793,19 +799,12 @@ class LiveGame(
             )
         }
 
-    /** The look is kept when trails are on (only Ball color is drawn until N8, but the web has the others). */
-    private fun savedTrailStyle(): TrailStyle =
-        when {
-            !options.trails -> TrailStyle.OFF
-            base.trailStyle == TrailStyle.OFF -> DEFAULT_TRAIL_STYLE
-            else -> base.trailStyle
-        }
-
     private fun applyOptions(o: GameOptions) {
         options = o
         mirror = o.mirror
         tracking.setExpectedBalls(o.ballCount)
         metronome?.setBpm(o.bpm)
+        if (metronome?.running == true) flow.bpm = o.bpm // the dashboard judges against the last tempo
         metronome?.tailEnabled = o.metronomeTail
     }
 
@@ -914,7 +913,7 @@ class LiveGame(
                     hudVisible = saved.hudVisible,
                     ballCount = saved.ballCount,
                     autoCorrect = saved.autoCorrect,
-                    trails = saved.trailStyle != TrailStyle.OFF,
+                    trailStyle = saved.trailStyle,
                     roundMode = saved.roundMode,
                     bpm = saved.bpm,
                     metronomePulse = saved.metronomePulse,
@@ -967,10 +966,11 @@ class LiveGame(
 
     fun snapshot(): GameView =
         synchronized(lock) {
+            val beatPulse = if (options.metronomePulse) metronome?.pulse() ?: 0.0 else 0.0
             GameView(
                 tSec = frameSec,
                 tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
-                trails = if (options.trails) tracking.tracker.tracks.mapNotNull { ballTrail(it, frameHeightPx) } else emptyList(),
+                trails = tracking.tracker.tracks.flatMap { ballTrail(it, frameHeightPx, options.trailStyle) },
                 targets = targetEditor.circles?.let { scalePair(it, flow.targetScale) },
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
@@ -990,7 +990,7 @@ class LiveGame(
                     ),
                 options = options,
                 setupRestored = setupRestored,
-                beatPulse = if (options.metronomePulse) metronome?.pulse() ?: 0.0 else 0.0,
+                beatPulse = beatPulse,
                 popups = popupQueue.active(frameSec),
             )
         }

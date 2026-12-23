@@ -1,0 +1,21 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:PeakDetector.kt$PeakDetector$(state.armed || lateFit) &amp;&amp; flying &amp;&amp; isTooLow?.invoke(fit.yPx) == true</ID>
+    <ID>ComplexCondition:TrackManager.kt$TrackManager$taker != null &amp;&amp; taker.id &gt; 0 &amp;&amp; ballClass(taker).let { it != null &amp;&amp; it != classId }</ID>
+    <ID>ComplexCondition:TrackManager.kt$TrackManager$taker != null &amp;&amp; taker.id &gt; 0 &amp;&amp; taker.life == Life.ACTIVE &amp;&amp; !restarted</ID>
+    <ID>CyclomaticComplexMethod:TrackManager.kt$TrackManager$private fun seedRises( o: RiseSeedOptions, points: List&lt;DetectionPoint&gt;, duplicate: Set&lt;Int&gt;, takenBy: Map&lt;Int, InternalTrack&gt;, candidates: List&lt;InternalTrack&gt;, restartsBefore: List&lt;Int&gt;, detTSec: Double, lagSec: Double, )</ID>
+    <ID>LongParameterList:TrackManager.kt$TrackManager$( o: RiseSeedOptions, points: List&lt;DetectionPoint&gt;, duplicate: Set&lt;Int&gt;, takenBy: Map&lt;Int, InternalTrack&gt;, candidates: List&lt;InternalTrack&gt;, restartsBefore: List&lt;Int&gt;, detTSec: Double, lagSec: Double, )</ID>
+    <ID>MaxLineLength:BoxPeakFinder.kt$BoxPeakFinder$/** Whether a trail apex at [yPx] is too low to be a throw's ([BoxPeakOptions.maxTrailDropToHands]): `PeakDetector`'s hook. */</ID>
+    <ID>MaxLineLength:PeakDetector.kt$PeakRejectReason.FITS_LOST$/** Seen rising, then no clean fit for longer than `rearmAfterSec`: the trail went stale or the fit's residual grew. */</ID>
+    <ID>MaxLineLength:PeakDetector.kt$TrackState$/** The current throw was reported or rejected: its fall is not another miss. Cleared when the ball is seen rising. */</ID>
+    <ID>MaxLineLength:TrackLogWriter.kt$TrackLogWriter$""""classId":${e.classId},"boxes":${e.boxes},"apexSec":${sec(e.apexSec)},"newTrack":${e.newTrack}}"""</ID>
+    <ID>MaxLineLength:TrackLogWriter.kt$TrackLogWriter$"""{"k":"e","kind":"peakRejected","reason":"${r.reason.json}","nowSec":${sec(r.nowSec)},"id":${r.trackId}$fields}"""</ID>
+    <ID>MaxLineLength:TrackManager.kt$InternalTrack$/** How many times the filter restarted (or was seeded): tells the rise seed whether a track restarted this round. */</ID>
+    <ID>MaxLineLength:TrackerOptions.kt$""""maxRmsBallFrac":${jsNumberToString(r.maxRmsBallFrac)},"minLeadSec":${jsNumberToString(r.minLeadSec)},"""</ID>
+    <ID>MaxLineLength:TrackingPipeline.kt$TrackingPipeline$trackerOptionsForFrame(heightPx).copy(expectedBalls = expected, riseSeed = riseSeedOptionsForFrame(heightPx))</ID>
+    <ID>TooManyFunctions:TrackManager.kt$TrackManager</ID>
+    <ID>UseOrEmpty:HistoryView.kt$HistoryChart$scale?.let { "${fixed(it.lo, spec.digits)}–${fixed(it.hi, spec.digits)}" } ?: ""</ID>
+  </CurrentIssues>
+</SmellBaseline>

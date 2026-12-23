@@ -15,3 +15,4 @@ android/app/schemas/
 android/golden/dashboard-metrics.json
 android/golden/history-view.json
 android/golden/history-records.json
+android/golden/trails.json

@@ -139,6 +139,21 @@ The pin (Practice) button is gone. This replaces every Practice step in the sect
 
 ---
 
+## N6 last part: camera permission, Back, split screen (built, not yet tested)
+
+Cover screen only. Step 1 needs the app without its camera permission: in Android's Settings, Apps, J-Trak, Permissions, Camera, choose "Ask every time" or "Don't allow", then open J-Trak.
+
+1. **Permission.** [ ] A card says why the camera is needed before Android asks. Refuse: [ ] the card offers to ask again, or to open settings. **Round history** on the card: [ ] opens, and Back returns to the card. Allow the camera: [ ] the picture appears.
+2. **Back in a round.** Start a round and go Back after 10 seconds (swipe in from the side edge; the first swipe may only bring up the system bars). [ ] The round ends with its summary. [ ] Back again closes the summary. Note how many swipes it took, and whether that is all right.
+3. **Back in the countdown.** Press Start, then Back. [ ] The countdown stops and no round starts.
+4. **Back elsewhere.** [ ] It closes the settings sheet, a past round's dashboard (to the history) and the history (to the picture). [ ] Between rounds it leaves the app.
+5. **Split screen.** Put J-Trak beside a music or clock app. [ ] No button is under the system bars or cut off. Play a short round: [ ] it scores, and the summary and its tabs are readable.
+6. **Split screen with the Camera app.** Tap the Camera app and wait 20 seconds. [ ] It keeps the camera, and J-Trak says to touch it. Tap J-Trak: [ ] the picture comes back within a few seconds.
+
+**Result:** (write here)
+
+---
+
 ## Web app: no Practice mode (built, not yet tested)
 
 On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev`, then http://localhost:5173 with the camera as the source.
@@ -266,16 +281,29 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 1. **Beat settings.** Tap **Beat**. [ ] **Tempo** (BPM), **Match my throws** and the Pulse, Ripple and Tail switches appear. Tap the tempo **+** and **-** buttons. [ ] The tempo moves by 5 BPM (40 to 420).
 2. **Match my throws.** Throw one ball (or three) for about 10 seconds between rounds, then tap **Match my throws**. [ ] The picture says "Tempo set to N BPM from your throws" and N is about your throw rate (for a 3-ball cascade 150 to 250). With almost no throws it says to throw a few more.
-3. **A round.** Pick 60 s, set the tempo to your rate, and play. [ ] No ticks during the countdown; they start with "Go", even, with no stutter even while you move the settings. [ ] The trails (ball tails) lighten with each tick. [ ] Hits make no tone (the ticks are the sound); misses still do their thing.
+3. **A round.** Pick 60 s, set the tempo to your rate, and play. [ ] No ticks during the countdown; they start with "Go", even, with no stutter. [ ] The target circles light up and swell a little with each tick, once per tick from the first one on. [ ] Hits make no tone (the ticks are the sound); misses still do their thing.
 4. **On tempo.** Throw steadily at the tempo. [ ] After a few throws the ticks get a soft tail (a little echo), and a hit shows a light-blue ring growing out of the circle. Slow down or drop. [ ] The tail stops within about 3 seconds.
 5. **Switches.** Turn off **Pulse**, **Ripple**, **Tail**, one at a time. [ ] Each effect is gone and the others stay.
-6. **Fast tempo.** Tempo 240. [ ] The ticks stay even. Raise the tempo during a round (menu button). [ ] It changes from the next tick.
+6. **Fast tempo.** Tempo 240. [ ] The ticks stay even.
 7. **Stop and end.** Stop a round early, let one run out, and press Home mid-round. [ ] The ticks stop every time, within a moment.
-8. **Dashboard and history.** [ ] The round's dashboard and history card show the tempo (BPM) and the on-tempo counts.
+8. **Dashboard and history.** [ ] The round's dashboard and history card show the tempo (BPM) and the on-tempo counts. Then play a **Basic** round. [ ] Its dashboard has no Metronome block.
 9. **Music.** Play music in another app, then run a Beat round. [ ] The music keeps playing (it is not paused); the ticks sound over it.
-10. **Bluetooth (measure).** Connect Bluetooth audio, run a round at 120 BPM and watch the trail pulse against the sound. [ ] Write down whether the light comes **before**, with or **after** the tick, and by about how many tenths of a second. (The pulse uses the system's own timing; if Bluetooth delay is not in it, this is the limit to write down in SPEC.)
+10. **Bluetooth (measure).** Connect Bluetooth audio, run a round at 120 BPM and watch the target circles pulse against the sound. [ ] The first tick has one pulse, not two. [ ] Write down whether the light comes **before**, with or **after** the tick, and by about how many tenths of a second. (The pulse uses the system's own timing; if Bluetooth delay is not in it, this is the limit to write down in SPEC.)
 
 **Result:** (write here)
+
+## N8 slice 4: trail looks (built, not yet tested)
+
+1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet or Psychedelic (the web has them). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Off: none.
+2. **The ball stays visible.** [ ] They all end just behind the ball.
+3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
+4. **Beat.** In a Beat round, [ ] the trails stay the same with each tick; only the circles pulse.
+5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
+6. **Frame time.** [x] Measured 2026-12-23 in a release build: within the 16 ms budget (numbers in SPEC.md, N8).
+
+**Result:** (write here)
+
+---
 
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 

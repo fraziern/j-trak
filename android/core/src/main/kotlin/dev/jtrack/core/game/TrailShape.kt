@@ -28,18 +28,19 @@ data class TimedPt(
     val tSec: Double,
 )
 
-/** The trail looks: OFF is 0; 1-5 are the looks the Trails menu offers. */
+/**
+ * The trail looks, by the web's numbers. The web's 1 (Comet) and 5 (Psychedelic) are left out: saved, they become the
+ * default look.
+ */
 enum class TrailStyle(
     /** The number the settings save it under. */
     val value: Int,
     val label: String,
 ) {
     OFF(0, "Off"),
-    COMET(1, "1 \u00b7 Comet"),
     BALL_COLOR(2, "2 \u00b7 Ball color"),
     BEADS(3, "3 \u00b7 Beads"),
     NEON(4, "4 \u00b7 Neon"),
-    PSYCHEDELIC(5, "5 \u00b7 Psychedelic"),
     ;
 
     companion object {
