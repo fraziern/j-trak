@@ -549,14 +549,15 @@ class LivePipeline(
             current = null
             // Under the lock, so it cannot land on a run started after this one.
             game.interrupt(why)
-            hudFlow.update { it.copy(error = if (inUse) "$why; trying again" else "$why; touch J-Trak to use it here") }
+            hudFlow.update { it.copy(error = lostCameraText(why, inUse)) }
         }
         shutdown(run)
         val waitMs = (RETRY_MS shl failures.coerceAtMost(MAX_BACKOFF_STEPS))
         failures++
         // No frames come while waiting, so the screen is kept up to date from here.
         val untilNs = System.nanoTime() + waitMs * NS_PER_MS.toLong()
-        while (wanted && current == null && (!inUse || System.nanoTime() < untilNs)) {
+        while (wanted && current == null && !mayReopen(inUse, System.nanoTime(), untilNs)) {
+            hudFlow.update { it.copy(error = lostCameraText(why, inUse)) } // which app is in use may change meanwhile
             refreshView()
             Thread.sleep(REFRESH_MS)
         }

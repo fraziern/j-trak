@@ -1,6 +1,7 @@
 package dev.jtrack.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -312,12 +313,7 @@ fun LiveScreen(
     if (wizardOn == true && editing) edited = true
     // The saved setup has loaded after the first frame, so no tutorial.
     if (wizardOn == true && shown != null && shown.setupRestored && !propped && !edited) wizardOn = false
-    val textScale =
-        shown
-            ?.options
-            ?.prefs
-            ?.textSize
-            ?.scale ?: 1f
+    val textScale = (shown?.options ?: pipeline.game.options()).prefs.textSize.scale // the history opens without a picture too
 
     // After a reset the tutorial starts again, once the screen's copy of the game has lost its targets too.
     var resetting by remember { mutableStateOf(false) }
@@ -383,8 +379,10 @@ fun LiveScreen(
     }
 
     val openMenu = { sheetOpen = true }
-    // Clear of the camera hole and, in split screen (where they stay), the system bars: nothing to press or read is under them.
-    val cutout = WindowInsets.displayCutout.union(WindowInsets.systemBars)
+    // Clear of the camera hole: nothing to press or read is under it. The system bars count only in split screen, where
+    // they stay; full screen they come and go (a sheet can bring them up), which must not move the picture.
+    val split = LocalActivity.current?.isInMultiWindowMode == true
+    val cutout = if (split) WindowInsets.displayCutout.union(WindowInsets.systemBars) else WindowInsets.displayCutout
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
         when (posture.layout) {
             Layout.COVER ->

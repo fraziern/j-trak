@@ -92,7 +92,7 @@ internal fun Tutorial(
 
 /** [narrow] (split screen, or large text) leaves out the dots, which the text repeats, and puts the button below. */
 @Composable
-private fun TutorialCard(
+internal fun TutorialCard(
     step: WizardStep,
     throws: Int,
     textScale: Float,

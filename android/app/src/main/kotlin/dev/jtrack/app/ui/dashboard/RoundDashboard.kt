@@ -91,7 +91,7 @@ fun RoundDashboard(
                 )
                 interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
                     TextButton(
                         onClick = { scope.launch { pager.animateScrollToPage(i) } },

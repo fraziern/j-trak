@@ -153,6 +153,15 @@ class MainActivityTest {
     }
 
     @Test
+    fun backClosesTheSettingsAndStaysInTheApp() {
+        launchWithTargets()
+        openSettings()
+        Espresso.pressBack()
+        waitUntilGone(hasText("Tracker details"))
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
     fun backClosesTheHistoryAndStaysInTheApp() {
         launchWithTargets()
         openSettings()

@@ -6,9 +6,16 @@ import org.junit.Test
 class CameraAccessTest {
     @Test
     fun aRefusalCanBeAskedAgainUntilTheSystemSaysNo() {
-        assertEquals(CameraAccess.GRANTED, accessAfterAnswer(granted = true, canAskAgain = false))
-        assertEquals(CameraAccess.DENIED, accessAfterAnswer(granted = false, canAskAgain = true))
-        assertEquals(CameraAccess.BLOCKED, accessAfterAnswer(granted = false, canAskAgain = false))
+        assertEquals(CameraAccess.GRANTED, accessAfterAnswer(granted = true, canAskAgain = false, before = CameraAccess.ASK))
+        assertEquals(CameraAccess.DENIED, accessAfterAnswer(granted = false, canAskAgain = true, before = CameraAccess.ASK))
+        assertEquals(CameraAccess.BLOCKED, accessAfterAnswer(granted = false, canAskAgain = false, before = CameraAccess.DENIED))
+    }
+
+    @Test
+    fun dismissingTheFirstQuestionIsNotABlock() {
+        val dismissed = accessAfterAnswer(granted = false, canAskAgain = false, before = CameraAccess.ASK)
+        assertEquals(CameraAccess.DENIED, dismissed)
+        assertEquals(CameraAccess.DENIED, accessOnStart(granted = false, canAskAgain = false, before = dismissed))
     }
 
     @Test

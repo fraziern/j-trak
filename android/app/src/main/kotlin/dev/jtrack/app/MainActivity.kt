@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 
     private val askCamera =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            cameraAccess = accessAfterAnswer(granted, canAskForCamera())
+            cameraAccess = accessAfterAnswer(granted, canAskForCamera(), cameraAccess)
             if (granted) model.pipeline.start()
         }
 
