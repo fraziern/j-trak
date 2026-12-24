@@ -333,6 +333,14 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 **Result:** (2026-12-23, on the Fold) The user: "trail colors look right now".
 
+## Settings tray (branch `fix/android-settings-tray`, tested 2026-12-23)
+
+1. **Scrolling back up.** Open the settings and scroll to the bottom. Pull the list back to its top, slowly and then with quick flicks. [ ] The swipe that reaches the top does not move the tray.
+2. **Closing it.** With the list at its top, lift your finger and swipe down in the middle of the tray. [ ] It closes (it may stop half open first). [ ] Android's own panel stays out of it. [ ] Tapping outside and Back each still close it.
+3. **History.** Open the history, tap **Settings**, and repeat 1 and 2. [ ] The same.
+
+**Result:** (2026-12-23, on the Fold) The user: "the tray closes right now".
+
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 
 Menu button, scroll to **Advanced**.

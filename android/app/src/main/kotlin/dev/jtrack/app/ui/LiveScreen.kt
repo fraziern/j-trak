@@ -984,7 +984,7 @@ private fun SettingsSheet(
     if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
     ModalBottomSheet(onDismissRequest = close) {
         Column(
-            Modifier.padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
+            Modifier.padding(horizontal = 24.dp).sheetScroll(),
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
             Stepper("Round length", drillLabel(g.round.drillSec), idle, { game.stepDrill(-1) }, { game.stepDrill(1) })
