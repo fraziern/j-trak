@@ -64,12 +64,15 @@ jobs:
           - part: app
             filter: notClass
             classes: dev.jtrack.app.DashboardTest,dev.jtrack.app.HistoryTest
+            gpu: swiftshader_indirect
           - part: dashboard
             filter: class
             classes: dev.jtrack.app.DashboardTest
+            gpu: lavapipe
           - part: history
             filter: class
             classes: dev.jtrack.app.HistoryTest
+            gpu: lavapipe
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -114,8 +117,9 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           # The app needs a front camera: the emulator's is a generated picture. Drawing the round dashboard crashes the
-          # emulator with its usual software graphics (swiftshader_indirect); with lavapipe it does not.
-          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back none
+          # emulator with its usual software graphics (swiftshader_indirect); with lavapipe it does not, but that is too
+          # slow for the tests with the camera picture.
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back none
           working-directory: android
           script: bash ci/emulator-tests.sh ${{ matrix.filter }} ${{ matrix.classes }}
 
