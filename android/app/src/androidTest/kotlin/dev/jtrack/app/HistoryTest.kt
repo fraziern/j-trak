@@ -30,6 +30,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -177,6 +180,17 @@ class HistoryTest {
     }
 
     private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(HISTORY_SETTINGS_SHEET)))
+
+    @Test
+    fun pullingTheSettingsBackToTheirTopDoesNotCloseThem() {
+        show()
+        compose.onNodeWithText("Settings").performClick()
+        val list = compose.onNodeWithTag(HISTORY_SETTINGS_SHEET)
+        repeat(2) { list.performTouchInput { swipeUp() } }
+        repeat(4) { list.performTouchInput { swipeDown() } } // more than it takes to reach the top
+        compose.waitForIdle()
+        inSheet("Peak thumbnails").assertIsDisplayed()
+    }
 
     @Test
     fun showsFourChartsAndTheOthersWhenSwitchedOn() {

@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -54,6 +55,7 @@ import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
 import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.pipeline.shownRoundOf
+import dev.jtrack.app.ui.KeepSheetOpen
 import dev.jtrack.app.ui.SwitchRow
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.core.game.APP_ANDROID
@@ -459,7 +461,13 @@ private fun SettingsSheet(
     close: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = close) {
-        Column(Modifier.padding(horizontal = 24.dp).verticalScroll(rememberScrollState()).testTag(HISTORY_SETTINGS_SHEET)) {
+        Column(
+            Modifier
+                .padding(horizontal = 24.dp)
+                .nestedScroll(KeepSheetOpen)
+                .verticalScroll(rememberScrollState())
+                .testTag(HISTORY_SETTINGS_SHEET),
+        ) {
             Text("Round cards", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             SwitchRow("Peak thumbnails", thumbnails, onChange = onThumbnails)
             Text("Charts to show", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))

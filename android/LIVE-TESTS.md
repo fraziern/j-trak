@@ -333,6 +333,14 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 **Result:** (2026-12-23, on the Fold) The user: "trail colors look right now".
 
+## Settings tray (branch `fix/android-settings-tray`, built, not yet tested)
+
+1. **Scrolling back up.** Open the settings and scroll to the bottom. Pull the list back to its top, slowly and then with quick flicks, and keep pulling at the top. [ ] The tray never moves down.
+2. **Closing it.** [ ] Dragging the handle down, tapping outside and Back each still close it.
+3. **History.** Open the history, tap **Settings**, and repeat 1 and 2. [ ] The same.
+
+**Result:**
+
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 
 Menu button, scroll to **Advanced**.
