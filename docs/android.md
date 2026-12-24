@@ -126,7 +126,7 @@ Peaks from the boxes come about 130 ms after the apex, so their hit tones sound 
 
 ### Beep delay
 
-Peaks from the boxes come later than the trail's (above), so their hit tones come late and at an uneven time. **Beep delay** under Advanced in the settings sheet (0 to 250 ms, off by default) plays the hit and miss sounds and buzzes that long after the apex, so a peak found at once waits and one found late plays as soon as it is found (`beepWaitMs` in `LiveGame.kt`). The hit flash and the score are not delayed; the scoring uses the apex time either way. About 150 ms covers most box peaks on the phone (their median is 113 ms, 90% within about 200 ms).
+Peaks from the boxes come later than the trail's (above), so their hit tones come late and at an uneven time. **Beep delay** under Advanced in the settings sheet (0 to 250 ms, 150 by default) plays the hit and miss sounds and buzzes that long after the apex, so a peak found at once waits and one found late plays as soon as it is found (`beepWaitMs` in `LiveGame.kt`). The hit flash and the score are not delayed; the scoring uses the apex time either way. About 150 ms covers most box peaks on the phone (their median is 113 ms, 90% within about 200 ms).
 
 ### Why a throw gave no peak (dev)
 

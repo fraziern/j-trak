@@ -7,6 +7,11 @@ import org.junit.Test
 
 class AppPrefsTest {
     @Test
+    fun theBeepDelayStartsAt150Ms() {
+        assertEquals(150, AppPrefs().beepDelayMs)
+    }
+
+    @Test
     fun thePreviewIsCappedLowerWhileTheDetectorRests() {
         assertEquals(DEFAULT_PREVIEW_PER_SEC, previewCap(AppPrefs(), resting = false))
         assertEquals(REST_PREVIEW_PER_SEC, previewCap(AppPrefs(), resting = true))

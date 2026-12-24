@@ -29,7 +29,7 @@ data class AppPrefs(
      * Advanced: the hit and miss sounds and buzzes come this long after the ball's apex, so they keep a steady time
      * whether the peak was found at once or late; 0 plays each as soon as its peak is found.
      */
-    val beepDelayMs: Int = 0,
+    val beepDelayMs: Int = DEFAULT_BEEP_DELAY_MS,
     /**
      * Advanced, for development: each round's camera frames are saved as a video next to its track log (on the phone
      * only), to label and to replay. Large files: about 120 MB a minute.
@@ -74,6 +74,9 @@ fun previewCap(
 /** The beep delay slider's range and step, in milliseconds. */
 const val MAX_BEEP_DELAY_MS = 250
 const val BEEP_DELAY_STEP_MS = 10
+
+/** Covers most peaks found late, from the boxes. */
+const val DEFAULT_BEEP_DELAY_MS = 150
 
 /** The countdown lengths on offer, in seconds. */
 val COUNTDOWN_CHOICES_S: List<Int> = listOf(3, 5, 10)

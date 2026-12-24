@@ -335,19 +335,25 @@ fun LiveScreen(
         modifier: Modifier,
         railClear: Dp,
     ) {
+        val inRound = phase == RoundPhase.STARTING || phase == RoundPhase.RUNNING || phase == RoundPhase.ENDING
+        val slowIcon = inRound && hud.warning != null
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, Modifier)
             Hud(
                 hud,
                 shown,
                 shown?.options?.hudVisible ?: false,
+                inRound,
+                textScale,
                 Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp + railClear, bottom = 8.dp),
             )
             shown?.let {
                 RoundOverlay(closeSummary, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
                 it.message?.let { m ->
-                    val top = if (hud.warning != null || hud.error != null) 52.dp else 12.dp // clear of the warning's line
-                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp + railClear))
+                    // Clear of the slow icon on the left, or of the warning's line.
+                    val start = if (slowIcon) SLOW_ICON_SIZE * textScale + 32.dp else 12.dp
+                    val top = if (!slowIcon && (hud.warning != null || hud.error != null)) 52.dp else 12.dp
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = start, top = top, end = 12.dp + railClear))
                 }
                 tutorialStep?.let { step ->
                     Tutorial(
@@ -907,18 +913,23 @@ private fun Message(
     )
 }
 
+/** The camera's and detector's numbers and warnings; [inRound], the slow warning is an icon that reads from afar. */
 @Composable
-private fun Hud(
+internal fun Hud(
     hud: HudState,
     game: ControlsView?,
     details: Boolean,
+    inRound: Boolean,
+    textScale: Float,
     modifier: Modifier,
 ) {
     // The warnings always show; the numbers only when the tracker details are switched on.
-    val warning = hud.warning
+    val slowIcon = inRound && hud.warning != null
+    val warning = hud.warning.takeUnless { slowIcon }
     val error = hud.error
-    if (!details && warning == null && error == null) return
+    if (!details && !slowIcon && warning == null && error == null) return
     Column(modifier.background(Color(0x99000000)).padding(6.dp)) {
+        if (slowIcon) SlowIcon(SLOW_ICON_SIZE * textScale)
         val style = FontFamily.Monospace
         if (!details) {
             warning?.let { Text(it, color = Color.Yellow, fontSize = 13.sp) }
@@ -937,7 +948,7 @@ private fun Hud(
         Text("boxes ${hud.boxes}  thermal ${hud.thermal}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text(hud.temperature, color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("exposure ${hud.exposure}", color = Color.White, fontFamily = style, fontSize = 11.sp)
-        hud.warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
+        warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
         game?.let { g ->
             Text(
                 "score ${g.summary.totalScore}  hits ${g.summary.hits}/${g.summary.scored}  streak ${g.summary.streak}",

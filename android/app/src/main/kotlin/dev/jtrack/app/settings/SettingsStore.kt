@@ -61,7 +61,7 @@ class SettingsStore(
             countdownSec = p[COUNTDOWN_KEY]?.takeIf { it in COUNTDOWN_CHOICES_S } ?: DEFAULT_COUNTDOWN_S,
             spoken = p[SPOKEN_KEY] ?: true,
             doubleTapStart = p[DOUBLE_TAP_KEY] ?: false,
-            beepDelayMs = p[BEEP_DELAY_KEY]?.coerceIn(0, MAX_BEEP_DELAY_MS) ?: 0,
+            beepDelayMs = p[BEEP_DELAY_KEY]?.coerceIn(0, MAX_BEEP_DELAY_MS) ?: DEFAULT_BEEP_DELAY_MS,
             recordCamera = p[RECORD_CAMERA_KEY] ?: false,
             shutter = p[SHUTTER_KEY]?.takeIf { it in SHUTTER_CHOICES } ?: 0,
             previewPerSec = p[PREVIEW_RATE_KEY]?.takeIf { it in PREVIEW_CHOICES_PER_SEC } ?: DEFAULT_PREVIEW_PER_SEC,
