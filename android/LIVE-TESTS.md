@@ -323,7 +323,7 @@ adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
 
 **Result:**
 
-## Trail colors (branch `fix/android-trail-colors`, built, not yet tested)
+## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
 Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue and purple). Install the build as in the N9 section above. Settings: a trail look that uses the ball's color.
 
@@ -331,7 +331,7 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 2. **No flicker.** [ ] A trail does not change color during a throw. (A rare short change, when the detector misnames a ball, can still happen.)
 3. **White balls.** Play a short round with the white ones. [ ] Their trails are white.
 
-**Result:**
+**Result:** (2026-12-23, on the Fold) The user: "trail colors look right now".
 
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 
