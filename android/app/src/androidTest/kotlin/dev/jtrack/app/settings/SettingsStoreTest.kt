@@ -40,6 +40,14 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun theHeatTestSettingsComeBackAsSaved() =
+        runBlocking {
+            val changed = AppPrefs(previewPerSec = 0, detectPerSec = 15, detectThreads = 2)
+            store.savePrefs(changed)
+            assertEquals(changed, store.loadPrefs())
+        }
+
+    @Test
     fun theChosenHistoryChartsComeBackAsSaved() =
         runBlocking {
             for (charts in listOf(setOf(HistoryChartId.TEMPO, HistoryChartId.PRACTICE), emptySet())) {

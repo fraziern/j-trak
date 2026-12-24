@@ -1,5 +1,6 @@
 package dev.jtrack.app.settings
 
+import dev.jtrack.app.detect.OnnxDetector
 import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.HistoryChartId
 
@@ -39,11 +40,36 @@ data class AppPrefs(
      * blurs fast balls less; its ISO keeps the brightness auto exposure had as it was set.
      */
     val shutter: Int = 0,
+    /** Hidden, for heat tests: the most preview pictures drawn per second (fewer while the detector rests); 0 is no cap. */
+    val previewPerSec: Int = DEFAULT_PREVIEW_PER_SEC,
+    /** Hidden, for heat tests: the most detections per second; 0 is no cap. */
+    val detectPerSec: Int = 0,
+    /** Hidden, for heat tests: the processor threads the detector uses, from the next start of the camera. */
+    val detectThreads: Int = OnnxDetector.DEFAULT_THREADS,
     /** The charts the history shows; may be empty. */
     val historyCharts: Set<HistoryChartId> = DEFAULT_HISTORY_CHARTS,
     /** Each round's card in the history has a small plot of its peaks. */
     val historyThumbnails: Boolean = true,
-)
+) {
+    /** A heat-test setting is not at its default, so the settings show them all. */
+    val heatTest: Boolean
+        get() = AppPrefs().let { previewPerSec != it.previewPerSec || detectPerSec != it.detectPerSec || detectThreads != it.detectThreads }
+}
+
+/** What the hidden heat-test settings offer: rates that are whole numbers of frames at 60 fps, 0 for no cap. */
+val PREVIEW_CHOICES_PER_SEC: List<Int> = listOf(15, 20, 30, 0)
+val DETECT_CHOICES_PER_SEC: List<Int> = listOf(12, 15, 20, 0)
+val THREAD_CHOICES: List<Int> = listOf(1, 2, 3, 4)
+const val DEFAULT_PREVIEW_PER_SEC = 30
+
+/** The preview's cap while the detector rests. */
+const val REST_PREVIEW_PER_SEC = 20
+
+/** The most preview pictures per second now, 0 for no cap. */
+fun previewCap(
+    prefs: AppPrefs,
+    resting: Boolean,
+): Int = if (resting && prefs.previewPerSec > 0) minOf(prefs.previewPerSec, REST_PREVIEW_PER_SEC) else prefs.previewPerSec
 
 /** The beep delay slider's range and step, in milliseconds. */
 const val MAX_BEEP_DELAY_MS = 250

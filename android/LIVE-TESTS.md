@@ -336,6 +336,17 @@ Install the build as in the N9 section above. Settings: Tracker details on, targ
 
 **Result:** (2026-12-23, on the Fold) Step 6, on battery, no balls in view, from the app's log: "none" from the start until 145 s, "light" at 150 s; it rested at 4 to 6 detections per second the whole time (step 1). Steps 2 to 5 are open.
 
+## N9: preview cap and heat comparison (branch `feature/android-n9-heat`)
+
+Install the build as in the N9 section above. Tracker details on, targets set. In the settings, hold the title **Advanced** for a second: Preview, Detections and Detector threads appear below it.
+
+1. **The picture.** Juggle with Preview at 30/s, then at "No cap". [ ] 30/s looks smooth enough, trails and hit flashes too.
+2. **Threads.** Set Detector threads to 2. [ ] The picture stops for a moment and comes back. [ ] Close the app and open it again: the setting is still 2. Set it back to 4.
+3. **Heat, preview.** On battery, `thermal` at "none", no balls moving: open the app for 3 minutes with Preview at "No cap". Cool down for the same time, then again with 30/s. Plug the phone in after each run, so the log can be read.
+4. **Heat, rounds.** Only if step 3 is not enough: two 3-minute rounds from the same temperature, Detections at "No cap" and at 15/s, with Record the camera in rounds off.
+
+**Result:**
+
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
 Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue and purple). Install the build as in the N9 section above. Settings: a trail look that uses the ball's color.

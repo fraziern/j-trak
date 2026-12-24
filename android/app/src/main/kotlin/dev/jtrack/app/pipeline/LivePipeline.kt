@@ -1,8 +1,11 @@
 package dev.jtrack.app.pipeline
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +17,7 @@ import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.Exposure
+import dev.jtrack.app.capture.FramePacer
 import dev.jtrack.app.capture.FrameRecorder
 import dev.jtrack.app.capture.FrameSlot
 import dev.jtrack.app.capture.firstFrameLogSec
@@ -26,6 +30,7 @@ import dev.jtrack.app.data.stillUrl
 import dev.jtrack.app.detect.DetectionResult
 import dev.jtrack.app.detect.Detector
 import dev.jtrack.app.detect.OnnxDetector
+import dev.jtrack.app.settings.previewCap
 import dev.jtrack.core.detect.Cadence
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.detect.slowDetectorWarning
@@ -114,6 +119,9 @@ class LivePipeline(
     @Volatile var displayRotationDeg = 0
 
     private val cadence = Cadence()
+
+    /** The detector rests now (camera thread writes, for the HUD). */
+    @Volatile private var resting = false
 
     /** Plays the delayed hit and miss sounds (the beep delay). */
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -254,11 +262,17 @@ class LivePipeline(
         return "{\"shutter\":\"$shutter\",\"start\":${e(roundStartExposure)},\"end\":${e(current?.camera?.exposure)}}"
     }
 
+    /** The log's `meta.speed`: the heat-test settings the round was played with (0: no cap). */
+    private fun speedMeta(): String {
+        val p = game.options().prefs
+        return "{\"previewPerSec\":${p.previewPerSec},\"detectPerSec\":${p.detectPerSec},\"threads\":${current?.detectThreads}}"
+    }
+
     private fun saveRoundLog(logJson: String) {
         savedRoundFlow.value = null
         current?.let { finishRecording(it, release = false) }
         // Android only: the camera's exposure, put first in the meta (the log is too big to parse again here).
-        val json = logJson.replaceFirst("\"meta\":{", "\"meta\":{\"camera\":${cameraMeta()},")
+        val json = logJson.replaceFirst("\"meta\":{", "\"meta\":{\"camera\":${cameraMeta()},\"speed\":${speedMeta()},")
         saver.execute {
             val dir = roundsDir()
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -290,6 +304,12 @@ class LivePipeline(
         var recording: Recording? = null
 
         @Volatile var alive = true
+
+        /** The threads this run's detector was made with. */
+        @Volatile var detectThreads = 0
+
+        /** Spaces the preview's pictures; camera thread only. */
+        val previewPacer = FramePacer()
     }
 
     /** A round's video: its file name and the rotation that turns it upright. */
@@ -403,7 +423,10 @@ class LivePipeline(
         }
     }
 
-    /** "Record the camera in rounds" changed: the camera restarts (idle only) so its session has the recorder or not. */
+    /**
+     * "Record the camera in rounds" or the detector's threads changed: the camera restarts (idle only) so its session
+     * has the recorder or not, and a new detector is made.
+     */
     fun restartCamera() {
         val run =
             synchronized(lifecycle) {
@@ -475,7 +498,9 @@ class LivePipeline(
     private fun startBlocking(run: Run) {
         var opening: Camera2Source? = null
         try {
-            val detector = OnnxDetector(appContext, "models/ball-416.onnx", MODEL_SIZE_PX)
+            val threads = game.options().prefs.detectThreads
+            run.detectThreads = threads
+            val detector = OnnxDetector(appContext, "models/ball-416.onnx", MODEL_SIZE_PX, threads)
             val source =
                 synchronized(lifecycle) {
                     if (!run.alive) {
@@ -662,14 +687,20 @@ class LivePipeline(
             uprightWidth(image.width, image.height, rotation),
             uprightHeight(image.width, image.height, rotation),
         )
-        val spacingMs = if (game.detectorMayRest()) REST_SPACING_MS else 0.0
+        val prefs = game.options().prefs
+        val rests = game.detectorMayRest()
+        resting = rests
+        val capMs = if (prefs.detectPerSec > 0) MS_PER_SEC / prefs.detectPerSec else 0.0
+        val spacingMs = if (rests) maxOf(REST_SPACING_MS, capMs) else capMs
         val due =
             synchronized(cadence) {
                 cadence.minSpacingMs = spacingMs
                 cadence.onFrame(nowNs / NS_PER_MS, false)
             }
         if (due && run.detectSlot.offer(image, rotation, nowNs)) synchronized(cadence) { cadence.started() }
-        run.previewSlot.offer(image, rotation, nowNs)
+        val perSec = previewCap(prefs, rests)
+        val pacer = run.previewPacer
+        if (pacer.due(image.timestamp, perSec) && run.previewSlot.offer(image, rotation, nowNs)) pacer.taken(image.timestamp, perSec)
     }
 
     private fun detectLoop(
@@ -760,6 +791,12 @@ class LivePipeline(
         var shutterSent: Int? = null
         while (run.alive) {
             Thread.sleep(HUD_PERIOD_MS)
+            // The detector is made with its threads, so the camera starts again when they change: from the settings
+            // sheet, by a reset, or because the saved prefs loaded after this run began.
+            if (run.camera?.info != null && game.options().prefs.detectThreads != run.detectThreads) {
+                Thread({ restartCamera() }, "camera-restart").start() // not from this thread, which the restart ends
+                return
+            }
             // The shutter setting reaches the camera from here: at the start, once the saved prefs load, and on a change.
             val camera = run.camera
             val shutter = game.options().prefs.shutter
@@ -785,8 +822,13 @@ class LivePipeline(
                 }
                 val cadenceText =
                     synchronized(cadence) {
-                        val resting = if (cadence.minSpacingMs > 0) " (resting)" else ""
-                        String.format(Locale.US, "every %d frames%s", cadence.everyFrames, resting)
+                        val why =
+                            when {
+                                resting -> " (resting)"
+                                cadence.minSpacingMs > 0 -> " (capped)"
+                                else -> ""
+                            }
+                        String.format(Locale.US, "every %d frames%s", cadence.everyFrames, why)
                     }
                 val detectMs = String.format(Locale.US, "pre %.1f run %.1f post %.1f", preMs.value, runMs.value, postMs.value)
                 val boxes = boxCount
@@ -820,7 +862,7 @@ class LivePipeline(
                     TAG,
                     String.format(
                         Locale.US,
-                        "capture %.1f fps | detect %.1f/s %s | %s | boxes %d | preview %.1f/s convert %.1f ms | thermal %s",
+                        "capture %.1f fps | detect %.1f/s %s | %s | boxes %d | preview %.1f/s convert %.1f ms | thermal %s | %s",
                         state.captureFps,
                         state.detectionsPerSec,
                         state.cadence,
@@ -829,11 +871,45 @@ class LivePipeline(
                         previewsPerSec,
                         convertMs,
                         state.thermal,
+                        heatText(run),
                     ),
                 )
             }
         }
     }
+
+    /** For the log: the heat-test settings in use, the battery's temperature and how near the phone is to throttling (1). */
+    private fun heatText(run: Run): String {
+        val prefs = game.options().prefs
+        val battery = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val tenthsC = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val headroom =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val nowNs = System.nanoTime()
+                // Asked more often than every 10 s, the system may answer NaN.
+                if (nowNs - headroomAtNs >= HEADROOM_PERIOD_NS) {
+                    headroomAtNs = nowNs
+                    lastHeadroom = (appContext.getSystemService(Context.POWER_SERVICE) as PowerManager).getThermalHeadroom(0)
+                }
+                lastHeadroom
+            } else {
+                Float.NaN
+            }
+        return String.format(
+            Locale.US,
+            "caps preview %d detect %d threads %d | battery %.1f C headroom %.2f",
+            prefs.previewPerSec,
+            prefs.detectPerSec,
+            run.detectThreads,
+            tenthsC / 10.0,
+            headroom,
+        )
+    }
+
+    /** The last thermal headroom read, and when (HUD thread). */
+    @Volatile private var lastHeadroom = Float.NaN
+
+    @Volatile private var headroomAtNs = System.nanoTime() - HEADROOM_PERIOD_NS
 
     private fun thermalText(): String {
         val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -858,6 +934,8 @@ class LivePipeline(
 
         /** Between detections while no balls move between rounds: 5 per second, enough to notice a throw. */
         private const val REST_SPACING_MS = 200.0
+        private const val MS_PER_SEC = 1000.0
+        private const val HEADROOM_PERIOD_NS = 10_000_000_000L
         private const val TAKE_TIMEOUT_MS = 100L
         private const val JOIN_MS = 3000L
 
