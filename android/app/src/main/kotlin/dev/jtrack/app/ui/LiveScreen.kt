@@ -935,6 +935,7 @@ private fun Hud(
         )
         Text("ms ${hud.detectMs}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("boxes ${hud.boxes}  thermal ${hud.thermal}", color = Color.White, fontFamily = style, fontSize = 11.sp)
+        Text(hud.temperature, color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("exposure ${hud.exposure}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         hud.warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
         game?.let { g ->

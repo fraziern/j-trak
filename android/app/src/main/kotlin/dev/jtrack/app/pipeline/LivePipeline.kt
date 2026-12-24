@@ -68,6 +68,8 @@ data class HudState(
     val detectionsPerSec: Double = 0.0,
     val boxes: Int = 0,
     val thermal: String = "-",
+    /** The battery's temperature and the thermal headroom, read every 10 s ("battery 30.4 C headroom 0.69"). */
+    val temperature: String = "-",
     /** The latest frame's exposure ("1/100 s ISO 1250 fixed"). */
     val exposure: String = "-",
     val warning: String? = null,
@@ -789,6 +791,8 @@ class LivePipeline(
     private fun hudLoop(run: Run) {
         var lastLogNs = System.nanoTime()
         var shutterSent: Int? = null
+        var temperature = temperatureText()
+        var temperatureAtNs = System.nanoTime()
         while (run.alive) {
             Thread.sleep(HUD_PERIOD_MS)
             // The detector is made with its threads, so the camera starts again when they change: from the settings
@@ -808,6 +812,11 @@ class LivePipeline(
                 (camera?.exposure?.text() ?: "-") +
                     (if (shutter != 0 && camera?.canSetShutter == false) " (this camera has no manual shutter)" else "")
             val nowNs = System.nanoTime()
+            if (nowNs - temperatureAtNs >= TEMPERATURE_PERIOD_NS) {
+                temperature = temperatureText()
+                temperatureAtNs = nowNs
+            }
+            val shownTemperature = temperature
             val numbers: (HudState) -> HudState
             synchronized(stats) {
                 val captureFps = if (captured > 1 && lastTsNs > firstTsNs) (captured - 1) / ((lastTsNs - firstTsNs) / 1e9) else 0.0
@@ -843,6 +852,7 @@ class LivePipeline(
                         detectionsPerSec = perSec,
                         boxes = boxes,
                         thermal = thermal,
+                        temperature = shownTemperature,
                         warning = warning,
                         exposure = exposureText,
                     )
@@ -871,45 +881,31 @@ class LivePipeline(
                         previewsPerSec,
                         convertMs,
                         state.thermal,
-                        heatText(run),
+                        "${capsText(run)} | ${state.temperature}",
                     ),
                 )
             }
         }
     }
 
-    /** For the log: the heat-test settings in use, the battery's temperature and how near the phone is to throttling (1). */
-    private fun heatText(run: Run): String {
+    /** For the log: the heat-test settings in use. */
+    private fun capsText(run: Run): String {
         val prefs = game.options().prefs
+        return "caps preview ${prefs.previewPerSec} detect ${prefs.detectPerSec} threads ${run.detectThreads}"
+    }
+
+    /** The battery's temperature and how near the phone is to throttling (1 is where it starts; Android 11 and up). */
+    private fun temperatureText(): String {
         val battery = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val tenthsC = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val headroom =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val nowNs = System.nanoTime()
-                // Asked more often than every 10 s, the system may answer NaN.
-                if (nowNs - headroomAtNs >= HEADROOM_PERIOD_NS) {
-                    headroomAtNs = nowNs
-                    lastHeadroom = (appContext.getSystemService(Context.POWER_SERVICE) as PowerManager).getThermalHeadroom(0)
-                }
-                lastHeadroom
+                (appContext.getSystemService(Context.POWER_SERVICE) as PowerManager).getThermalHeadroom(0)
             } else {
                 Float.NaN
             }
-        return String.format(
-            Locale.US,
-            "caps preview %d detect %d threads %d | battery %.1f C headroom %.2f",
-            prefs.previewPerSec,
-            prefs.detectPerSec,
-            run.detectThreads,
-            tenthsC / 10.0,
-            headroom,
-        )
+        return String.format(Locale.US, "battery %.1f C headroom %.2f", tenthsC / 10.0, headroom)
     }
-
-    /** The last thermal headroom read, and when (HUD thread). */
-    @Volatile private var lastHeadroom = Float.NaN
-
-    @Volatile private var headroomAtNs = System.nanoTime() - HEADROOM_PERIOD_NS
 
     private fun thermalText(): String {
         val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -935,7 +931,9 @@ class LivePipeline(
         /** Between detections while no balls move between rounds: 5 per second, enough to notice a throw. */
         private const val REST_SPACING_MS = 200.0
         private const val MS_PER_SEC = 1000.0
-        private const val HEADROOM_PERIOD_NS = 10_000_000_000L
+
+        /** Asked for the headroom more often, the system may answer NaN. */
+        private const val TEMPERATURE_PERIOD_NS = 10_000_000_000L
         private const val TAKE_TIMEOUT_MS = 100L
         private const val JOIN_MS = 3000L
 
