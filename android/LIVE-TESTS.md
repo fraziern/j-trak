@@ -377,6 +377,16 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 **Result:** (2026-12-23, on the Fold) The user: "trail colors look right now".
 
+## Settings tray closing early (branch `fix/android-tray-early-close`)
+
+1. **Quick flicks.** Open the settings, scroll to the bottom, and flick back up fast, several times, a few more than needed. [ ] The tray stays open.
+2. **The edges.** Scroll down a bit and swipe down with your thumb at the very left or right edge of the tray. [ ] The list scrolls and the tray stays.
+3. **Small scrolls.** Open the settings (they now open all the way at once), flick up a little and straight back down. [ ] The tray stays open.
+4. **Closing it.** At the top of the list, wait a second and swipe down. [ ] It closes. [ ] Tapping outside and Back still close it.
+5. **History.** Open the history, tap **Settings**, and repeat 1 to 4. [ ] The same.
+
+**Result:** (not run yet)
+
 ## Settings tray (branch `fix/android-settings-tray`, tested 2026-12-23)
 
 1. **Scrolling back up.** Open the settings and scroll to the bottom. Pull the list back to its top, slowly and then with quick flicks. [ ] The swipe that reaches the top does not move the tray.
