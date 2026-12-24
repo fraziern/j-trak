@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraAccessException
+import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -16,10 +18,12 @@ import dev.jtrack.app.audio.Haptics
 import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
+import dev.jtrack.app.capture.CameraClosedException
 import dev.jtrack.app.capture.Exposure
 import dev.jtrack.app.capture.FramePacer
 import dev.jtrack.app.capture.FrameRecorder
 import dev.jtrack.app.capture.FrameSlot
+import dev.jtrack.app.capture.cameraAccessText
 import dev.jtrack.app.capture.firstFrameLogSec
 import dev.jtrack.app.capture.shutterNs
 import dev.jtrack.app.capture.shutterText
@@ -307,6 +311,9 @@ class LivePipeline(
 
         @Volatile var alive = true
 
+        /** When the last picture came (System.nanoTime), or the camera began streaming; 0 before that. */
+        @Volatile var lastFrameNs = 0L
+
         /** The threads this run's detector was made with. */
         @Volatile var detectThreads = 0
 
@@ -534,7 +541,7 @@ class LivePipeline(
                 return
             }
             val info = checkNotNull(source.info)
-            failures = 0
+            if (run.lastFrameNs == 0L) run.lastFrameNs = System.nanoTime()
             hudFlow.update {
                 it.copy(
                     camera =
@@ -547,9 +554,16 @@ class LivePipeline(
             opening?.stop()
             if (!run.alive) return // stopped while it opened: not an error
             Log.e(TAG, "start failed", t)
-            cameraGone(run, "the camera or detector did not start (${t.message})")
+            cameraGone(run, startFailureText(t))
         }
     }
+
+    private fun startFailureText(t: Throwable): String =
+        when (t) {
+            is CameraClosedException -> t.message.orEmpty()
+            is CameraAccessException -> cameraAccessText(t.reason)
+            else -> "the camera or detector did not start (${t.message})"
+        }
 
     private fun recordText(
         run: Run,
@@ -561,7 +575,7 @@ class LivePipeline(
             else -> " | cannot record"
         }
 
-    /** The camera stopped by itself: another app took it, or it failed (camera thread). */
+    /** The camera stopped by itself: another app took it, it failed (camera thread), or no pictures come (HUD thread). */
     private fun onCameraLost(
         run: Run,
         why: String,
@@ -578,6 +592,7 @@ class LivePipeline(
         synchronized(lifecycle) {
             if (current !== run) return
             current = null
+            run.alive = false // no more frames of this run reach the game
             // Under the lock, so it cannot land on a run started after this one.
             game.interrupt(why)
             hudFlow.update { it.copy(error = lostCameraText(why, inUse)) }
@@ -641,8 +656,10 @@ class LivePipeline(
                 wanted = false
                 current.also { current = null }
             } ?: return
-        shutdown(run)
+        // Before the shutdown, which can take a while: the round ended when the app left.
+        run.alive = false
         game.interrupt("the app left the screen")
+        shutdown(run)
         refreshView()
     }
 
@@ -678,6 +695,9 @@ class LivePipeline(
     ) {
         val nowNs = System.nanoTime()
         val info = run.camera?.info ?: return
+        if (!run.alive) return
+        run.lastFrameNs = nowNs
+        failures = 0
         val rotation = uprightRotationDeg(info.sensorOrientationDeg, displayRotationDeg, info.isFront)
         synchronized(stats) {
             captured++
@@ -793,8 +813,15 @@ class LivePipeline(
         var shutterSent: Int? = null
         var temperature = temperatureText()
         var temperatureAtNs = System.nanoTime()
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val calls = CallWatch()
         while (run.alive) {
             Thread.sleep(HUD_PERIOD_MS)
+            if (cameraStalled(run.lastFrameNs, System.nanoTime())) {
+                onCameraLost(run, "the camera stopped sending pictures")
+                return
+            }
+            if (calls.started(audio.mode) && run.alive) game.interrupt("a call started")
             // The detector is made with its threads, so the camera starts again when they change: from the settings
             // sheet, by a reset, or because the saved prefs loaded after this run began.
             if (run.camera?.info != null && game.options().prefs.detectThreads != run.detectThreads) {

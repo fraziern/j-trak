@@ -347,6 +347,18 @@ Install the build as in the N9 section above. Tracker details on, targets set. I
 
 **Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Step 4: the 15/s cap saves little: about 4% less power over the first 5 minutes, and the same warming (+5.8 °C without the cap, +5.7 °C with it); details in SPEC N9. Detection in rounds stays uncapped _(user, 2026-12-24)_. Steps 1 and 2 are open.
 
+## N9: interruptions (branch `feature/android-n9-heat`)
+
+Install the build as in the N9 sections above. Targets set, Round length off. A second phone is needed for steps 1 to 3.
+
+1. **A declined call.** Start a round, let the other phone call this one, and decline it in the pop-up. [ ] The round goes on.
+2. **An answered call.** The same, but answer in the pop-up. [ ] Within a second the round is over and its summary says "Ended early: a call started".
+3. **After the call.** Hang up and press Done. [ ] The picture is there and a new round starts.
+4. **Screen off.** Start a round and press the power button, then unlock the phone. [ ] The summary says "Ended early: the app left the screen", and the picture is back within a few seconds.
+5. **Camera switch.** Start a round, pull down the quick settings and turn off "Camera access" (add the tile if it is missing). Write down what J-Trak shows. Turn it on again: [ ] the picture comes back without closing the app.
+
+**Result:** (not run yet)
+
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
 Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue and purple). Install the build as in the N9 section above. Settings: a trail look that uses the ball's color.
