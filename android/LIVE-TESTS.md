@@ -323,6 +323,19 @@ adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
 
 **Result:** (2026-12-23, on the Fold) Steps 1 to 4 passed. Step 5, 63 s with a round and three balls, phone at "moderate": 2,741 frames, 0.47% janky, p90 7 ms, p95 9 ms, p99 13 ms; camera 60 fps; preview 44 to 50 per second, conversion 7 to 10 ms; detections 12 to 16 per second. The phone went from "none" to "moderate" in 45 s, before the round began.
 
+## N9: slower detection between rounds (branch `feature/android-n9-heat`)
+
+Install the build as in the N9 section above. Settings: Tracker details on, targets set. Let the phone cool for 5 minutes first.
+
+1. **It rests.** Open the app and put the balls down or hold them still. [ ] After a few seconds the `detect` line says about 5/s and "(resting)".
+2. **It wakes.** Juggle without starting a round. [ ] "(resting)" goes away. [ ] Throws leave dots and make their sounds as before; at most the first one or two are missing. [ ] About 5 s after you stop, it rests again.
+3. **Match throws.** Juggle about 10 throws, then use Match throws in the settings. [ ] It sets a sensible tempo.
+4. **Setting targets.** Turn Edit targets on. [ ] It does not rest. Turn it off. [ ] It rests again.
+5. **A round.** Play a one-minute round. [ ] It never rests during the countdown or the round. [ ] The first throws count. [ ] With the summary up, it rests.
+6. **Heat.** Let the phone cool again, then leave the app open for 2 minutes with no balls moving. Heat after 45 s: [ ] and after 2 minutes: [ ] (the `thermal` value; before, "moderate" after 45 s).
+
+**Result:**
+
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
 Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue and purple). Install the build as in the N9 section above. Settings: a trail look that uses the ball's color.

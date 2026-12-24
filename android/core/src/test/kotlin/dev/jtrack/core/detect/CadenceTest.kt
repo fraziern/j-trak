@@ -75,6 +75,20 @@ class CadenceTest {
     }
 
     @Test
+    fun aMinimumSpacingSlowsItDownUntilItIsLifted() {
+        val cadence = Cadence()
+        run(cadence, 0, 20)
+        trips(cadence, 40.0)
+        cadence.minSpacingMs = 200.0
+        assertEquals(12, cadence.everyFrames)
+        assertEquals(listOf(31, 43), run(cadence, 20, 30))
+        cadence.minSpacingMs = 0.0
+        assertEquals(listOf(50, 53), run(cadence, 50, 5))
+        cadence.minSpacingMs = 20.0 // shorter than a detection takes
+        assertEquals(3, cadence.everyFrames)
+    }
+
+    @Test
     fun staysDueWhileADueFrameCouldNotStart() {
         val cadence = Cadence()
         run(cadence, 0, 20)

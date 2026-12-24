@@ -2,6 +2,7 @@ package dev.jtrack.app.pipeline
 
 import dev.jtrack.app.settings.AppPrefs
 import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.detect.MotionWatch
 import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ActivePopup
 import dev.jtrack.core.game.ApexMark
@@ -247,10 +248,14 @@ class LiveGame(
     private val boxEditor = PatternBoxEditor()
     private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)
     private val marks = ApexMarks()
+    private val motion = MotionWatch()
     private var firstTsNs = Long.MIN_VALUE
     private var frameSec = 0.0
     private var frameWidthPx = 0.0
     private var frameHeightPx = 0.0
+
+    /** The tutorial is on the screen (the UI keeps it current). */
+    @Volatile var tutorialOn = false
 
     /** The setup came from [applySettings], so a tutorial has nothing to teach. */
     private var setupRestored = false
@@ -350,6 +355,7 @@ class LiveGame(
             messageUntilSec = MESSAGE_SEC
             frameSec = 0.0
             tracking.reset()
+            motion.reset()
             scorer.reset()
             scorer.resetPeakCounts()
             scorer.begin(false)
@@ -460,9 +466,25 @@ class LiveGame(
     ) {
         synchronized(lock) {
             if (firstTsNs == Long.MIN_VALUE) return
-            tracking.detections(timeOf(sensorTimestampNs), detections)
+            val t = timeOf(sensorTimestampNs)
+            motion.onDetections(t, detections)
+            tracking.detections(t, detections)
         }
     }
+
+    /**
+     * The detector may run slowly, to keep the phone cool: nothing is scored or set up, and no balls are moving. Throws
+     * between rounds bring it back to full speed, because Suggest targets, Match throws and the hit sounds need them.
+     */
+    fun detectorMayRest(): Boolean =
+        synchronized(lock) {
+            when (flow.phase) {
+                RoundPhase.STARTING, RoundPhase.RUNNING, RoundPhase.ENDING -> false
+                RoundPhase.OVER -> true // the summary covers the picture, and throws are not judged
+                RoundPhase.IDLE ->
+                    targetEditor.circles != null && editMode == EditMode.OFF && !tutorialOn && !motion.moving(frameSec)
+            }
+        }
 
     // ---- setup (UI thread)
 

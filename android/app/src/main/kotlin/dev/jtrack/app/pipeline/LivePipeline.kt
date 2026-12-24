@@ -662,7 +662,12 @@ class LivePipeline(
             uprightWidth(image.width, image.height, rotation),
             uprightHeight(image.width, image.height, rotation),
         )
-        val due = synchronized(cadence) { cadence.onFrame(nowNs / NS_PER_MS, false) }
+        val spacingMs = if (game.detectorMayRest()) REST_SPACING_MS else 0.0
+        val due =
+            synchronized(cadence) {
+                cadence.minSpacingMs = spacingMs
+                cadence.onFrame(nowNs / NS_PER_MS, false)
+            }
         if (due && run.detectSlot.offer(image, rotation, nowNs)) synchronized(cadence) { cadence.started() }
         run.previewSlot.offer(image, rotation, nowNs)
     }
@@ -778,7 +783,11 @@ class LivePipeline(
                     captured = 1
                     firstTsNs = lastTsNs
                 }
-                val cadenceText = synchronized(cadence) { String.format(Locale.US, "every %d frames", cadence.everyFrames) }
+                val cadenceText =
+                    synchronized(cadence) {
+                        val resting = if (cadence.minSpacingMs > 0) " (resting)" else ""
+                        String.format(Locale.US, "every %d frames%s", cadence.everyFrames, resting)
+                    }
                 val detectMs = String.format(Locale.US, "pre %.1f run %.1f post %.1f", preMs.value, runMs.value, postMs.value)
                 val boxes = boxCount
                 val thermal = thermalText()
@@ -846,6 +855,9 @@ class LivePipeline(
         private const val RING = 3
         private const val EMA_ALPHA = 0.1
         private const val NS_PER_MS = 1e6
+
+        /** Between detections while no balls move between rounds: 5 per second, enough to notice a throw. */
+        private const val REST_SPACING_MS = 200.0
         private const val TAKE_TIMEOUT_MS = 100L
         private const val JOIN_MS = 3000L
 

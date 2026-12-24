@@ -60,6 +60,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -306,6 +307,7 @@ fun LiveScreen(
         shown
             ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE }
             ?.let { wizardStep(it.hasTargets, propped, it.markCount, editing, edited) }
+    SideEffect { pipeline.game.tutorialOn = tutorialStep != null }
     // Where the button of each tutorial step is, in root pixels.
     val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
     val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }

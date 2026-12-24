@@ -106,6 +106,36 @@ class LiveGameTest {
     }
 
     @Test
+    fun theDetectorRestsOnlyWhileNothingIsThrownOrSetUp() {
+        frameAt(0.0)
+        assertFalse("no targets yet", game.detectorMayRest())
+        game.setEditMode(EditMode.TARGETS)
+        assertFalse("setting targets", game.detectorMayRest())
+        game.setEditMode(EditMode.OFF)
+        assertTrue("between rounds", game.detectorMayRest())
+        game.tutorialOn = true
+        assertFalse("the tutorial", game.detectorMayRest())
+        game.tutorialOn = false
+        juggle(1, 3)
+        assertFalse("throws between rounds", game.detectorMayRest())
+        frameAt(9.0)
+        assertTrue("the throws are over", game.detectorMayRest())
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 5)) }
+        game.startRound()
+        assertFalse("the countdown", game.detectorMayRest())
+        game.stopRound()
+        assertTrue(game.detectorMayRest())
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        frameAt(9.1)
+        assertEquals(RoundPhase.RUNNING, phase())
+        assertFalse("the round", game.detectorMayRest())
+        game.interrupt("test")
+        assertEquals(RoundPhase.OVER, phase())
+        assertTrue("the summary", game.detectorMayRest())
+    }
+
+    @Test
     fun throwsBetweenRoundsAreJudgedButDoNotCount() {
         countHitTones()
         juggle(0, 8)
