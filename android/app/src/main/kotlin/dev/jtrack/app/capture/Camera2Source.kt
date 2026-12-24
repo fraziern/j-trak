@@ -88,11 +88,15 @@ class Camera2Source(
     private var streaming = false
     private var stopped = false
 
+    /** Why the camera closed by itself, if it did. */
+    @Volatile private var closedWhy: String? = null
+
     /** The camera closed by itself, with [why]: while opening, [start] reports it; after that, [onLost] does. */
     private fun lost(
         device: CameraDevice,
         why: String,
     ) {
+        closedWhy = why
         val tell =
             synchronized(lock) {
                 if (camera === device) camera = null
@@ -115,6 +119,11 @@ class Camera2Source(
         }
         try {
             open()
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // Whatever failed next, the camera closing is the reason to show.
+            throw closedWhy?.let { CameraClosedException(it, e) } ?: e
         } finally {
             val late =
                 synchronized(lock) {
@@ -170,7 +179,7 @@ class Camera2Source(
                     device: CameraDevice,
                     error: Int,
                 ) {
-                    lost(device, "camera error $error")
+                    lost(device, cameraErrorText(error))
                     opened.release()
                 }
             },

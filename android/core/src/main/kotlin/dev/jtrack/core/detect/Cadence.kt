@@ -4,6 +4,7 @@ import dev.jtrack.core.util.Ema
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** The cadence never spaces detections wider than this many frames (a slow device still tracks). */
 const val MAX_EVERY_FRAMES = 8
@@ -24,6 +25,9 @@ class Cadence {
     /** Frames presented since the last detection started; infinite before the first. */
     private var framesSince = Double.POSITIVE_INFINITY
     private var requested = false
+
+    /** At least this long between detections, however fast the detector is; 0 for full speed. Android only. */
+    var minSpacingMs = 0.0
 
     /** A frame was presented at wall-clock [nowMs]; true when a detection is due on it. */
     fun onFrame(
@@ -62,13 +66,14 @@ class Cadence {
             val frame = frameMs.value
             val trip = roundTripMs.value
             if (frame.isNaN() || trip.isNaN() || frame <= 0) return 1
-            return min(MAX_EVERY_FRAMES, max(1, ceil(trip / frame).toInt()))
+            val fullSpeed = min(MAX_EVERY_FRAMES, max(1, ceil(trip / frame).toInt()))
+            return max(fullSpeed, (minSpacingMs / frame).roundToInt())
         }
 
     /** Detections per second at this cadence, NaN until the frame interval is known. */
     val perSecond: Double get() = 1000.0 / (everyFrames * frameMs.value)
 
-    /** Forgets the measurements (a new model or backend): detect the next frame. */
+    /** Forgets the measurements (a new model or backend), not [minSpacingMs]: detect the next frame. */
     fun reset() {
         frameMs.reset()
         roundTripMs.reset()

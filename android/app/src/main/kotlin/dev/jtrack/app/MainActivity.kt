@@ -34,6 +34,7 @@ import dev.jtrack.app.ui.CameraRequest
 import dev.jtrack.app.ui.LiveScreen
 import dev.jtrack.app.ui.postureOf
 import dev.jtrack.core.detect.YuvColorSpace
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,7 +107,11 @@ class MainActivity : ComponentActivity() {
         val ask = { askCamera.launch(Manifest.permission.CAMERA) }
         setContent {
             val cameraRequest = CameraRequest(cameraAccess, ask, ::openAppSettings)
-            val layoutInfo by WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).collectAsStateWithLifecycle(initialValue = null)
+            val layoutInfo by
+                WindowInfoTracker
+                    .getOrCreate(this)
+                    .windowLayoutInfo(this)
+                    .collectAsStateWithLifecycle(initialValue = null, context = Dispatchers.Main.immediate)
             val config = LocalConfiguration.current
             val posture = postureOf(config.screenWidthDp, config.screenHeightDp, layoutInfo)
             MaterialTheme {

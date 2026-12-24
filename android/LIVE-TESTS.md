@@ -305,7 +305,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ---
 
-## N9: release build and screen work (branch `feature/android-n9-performance`, benchmarked, live test open)
+## N9: release build and screen work (branch `feature/android-n9-performance`, tested 2026-12-23)
 
 Build and install the shrunk release build over your app (setup and history stay). From `android/`, in PowerShell:
 
@@ -321,7 +321,51 @@ adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
 4. **Leave and return.** Go Home during a round, wait 10 s, come back. [x ] The picture returns.
 5. **Speed.** Let the phone cool for 5 minutes, then start a round, run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app reset`, and after 30 s of juggling run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app` and `adb -s RFCY715QAPR logcat -d -s jtrak`. Before: 1.06% janky, p90 8 ms, p95 9 ms, preview 37 to 38 per second, conversion 11 to 16 ms, detections 20 falling to 14 per second.
 
-**Result:**
+**Result:** (2026-12-23, on the Fold) Steps 1 to 4 passed. Step 5, 63 s with a round and three balls, phone at "moderate": 2,741 frames, 0.47% janky, p90 7 ms, p95 9 ms, p99 13 ms; camera 60 fps; preview 44 to 50 per second, conversion 7 to 10 ms; detections 12 to 16 per second. The phone went from "none" to "moderate" in 45 s, before the round began.
+
+## N9: slower detection between rounds (branch `feature/android-n9-heat`)
+
+Install the build as in the N9 section above. Settings: Tracker details on, targets set. Let the phone cool for 5 minutes first.
+
+1. **It rests.** Open the app and put the balls down or hold them still. [x] After a few seconds the `detect` line says about 5/s and "(resting)".
+2. **It wakes.** Juggle without starting a round. [x] "(resting)" goes away. [x] Throws leave dots and make their sounds as before; at most the first one or two are missing. [x] About 5 s after you stop, it rests again.
+3. **Match my throws.** Juggle about 10 throws, then use Match my throws in the settings. [x] It sets a sensible tempo.
+4. **Setting targets.** Turn Edit targets on. [x] It does not rest. Turn it off. [x] It rests again.
+5. **A round.** Play a one-minute round. [x] It never rests during the countdown or the round. [x] The first throws count. [x] With the summary up, it rests.
+6. **Heat.** Let the phone cool again, then leave the app open for 2 minutes with no balls moving. Heat after 45 s: [ ] and after 2 minutes: [ ] (the `thermal` value; before, "moderate" after 45 s).
+
+**Result:** (2026-12-23, on the Fold) Step 6, on battery, no balls in view, from the app's log: "none" from the start until 145 s, "light" at 150 s; it rested at 4 to 6 detections per second the whole time (step 1). Steps 2 to 5 passed (2026-12-24).
+
+## N9: preview cap and heat comparison (branch `feature/android-n9-heat`)
+
+Install the build as in the N9 section above. Tracker details on, targets set. In the settings, hold the title **Advanced** for a second: Preview, Detections and Detector threads appear below it.
+
+1. **The picture.** Juggle with Preview at 30/s, then at "No cap". [x] 30/s looks smooth enough, trails and hit flashes too.
+2. **Threads.** Set Detector threads to 2. [x] The picture stops for a moment and comes back. [x] Close the app and open it again: the setting is still 2. Set it back to 4.
+3. **Heat, preview.** On battery, `thermal` at "none", no balls moving: open the app for 3 minutes with Preview at "No cap". Cool down for the same time, then again with 30/s. Plug the phone in after each run, so the log can be read.
+4. **Heat, rounds.** No juggling needed: a round runs the detector at full speed with no balls in view. Round length off, Record the camera in rounds off, Preview at 30/s. After 15 minutes of cooling, unplugged with the screen off, start a round, leave it for 8 minutes, press Stop and plug the phone in. Once with Detections at "No cap", once at 15/s.
+
+**Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Step 4: the 15/s cap saves little: about 4% less power over the first 5 minutes, and the same warming (+5.8 °C without the cap, +5.7 °C with it); details in SPEC N9. Detection in rounds stays uncapped _(user, 2026-12-24)_. Step 1: 30/s looks smooth enough. Step 2 passed.
+
+## N9: slow icon and beep delay (branch `feature/android-n9-heat`)
+
+1. **Icon.** Play rounds until the phone is hot, or with Detector threads at 1 (hold the title **Advanced**). When detection is slow in a round, [ ] a yellow gauge shows at the top left, and [ ] you can tell what it is from where you juggle. [ ] No yellow text about a slow detector during the round.
+2. **Between rounds.** [ ] The warning is text again.
+3. **Beep delay.** **Advanced** shows the value you had saved; after **Reset app**, or on a new install, [ ] 150 ms.
+
+**Result:** (2026-12-24, on the Fold) Step 1 passed: the gauge can be recognized from where the user juggles. Steps 2 and 3 were not reported.
+
+## N9: interruptions (branch `feature/android-n9-heat`)
+
+Install the build as in the N9 sections above. Targets set, Round length off. A second phone is needed for steps 1 to 3.
+
+1. **A declined call.** Start a round, let the other phone call this one, and decline it in the pop-up. [x] The round goes on.
+2. **An answered call.** The same, but answer in the pop-up. [x] Within a second the round is over and its summary says "Ended early: a call started".
+3. **After the call.** Hang up and press Done. [x] The picture is there and a new round starts.
+4. **Screen off.** Start a round and press the power button, then unlock the phone. [x] The summary says "Ended early: the app left the screen", and the picture is back within a few seconds.
+5. **Camera switch.** Start a round, pull down the quick settings and turn off "Camera access" (add the tile if it is missing). Write down what J-Trak shows. Turn it on again: [x] the picture comes back without closing the app.
+
+**Result:** (2026-12-24, on the Fold) All five steps passed. What J-Trak showed while Camera access was off (step 5) was not written down.
 
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
@@ -341,7 +385,7 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 **Result:** (2026-12-23, on the Fold) The user: "the tray closes right now".
 
-## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
+## Beep delay (branch `exp/android-tracker-rise`, tested)
 
 Menu button, scroll to **Advanced**.
 
@@ -353,7 +397,7 @@ Menu button, scroll to **Advanced**.
 
 **Result:** passed
 
-## Record the camera in rounds (branch `exp/android-tracker-rise`, built, not yet tested)
+## Record the camera in rounds (branch `exp/android-tracker-rise`, tested)
 
 Menu button, scroll to **Advanced**. Tracker details on.
 

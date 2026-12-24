@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -103,7 +105,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
@@ -116,9 +117,13 @@ import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.pipeline.LiveView
 import dev.jtrack.app.pipeline.RoundView
 import dev.jtrack.app.pipeline.ShownRound
+import dev.jtrack.app.settings.AppPrefs
 import dev.jtrack.app.settings.BEEP_DELAY_STEP_MS
 import dev.jtrack.app.settings.COUNTDOWN_CHOICES_S
+import dev.jtrack.app.settings.DETECT_CHOICES_PER_SEC
 import dev.jtrack.app.settings.MAX_BEEP_DELAY_MS
+import dev.jtrack.app.settings.PREVIEW_CHOICES_PER_SEC
+import dev.jtrack.app.settings.THREAD_CHOICES
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.app.ui.history.HistoryScreen
@@ -273,14 +278,14 @@ fun LiveScreen(
     posture: Posture,
 ) {
     // A new one with every camera picture: read it only while drawing, or the whole screen composes again each time.
-    val view = pipeline.view.collectAsStateWithLifecycle()
+    val view = pipeline.view.collectOnMain()
     val shown = remember { derivedStateOf { view.value?.game?.controls() } }.value
-    val hud by pipeline.hud.collectAsStateWithLifecycle()
-    val savedRound by pipeline.savedRound.collectAsStateWithLifecycle()
-    val shownRound by pipeline.shownRound.collectAsStateWithLifecycle()
+    val hud by pipeline.hud.collectOnMain()
+    val savedRound by pipeline.savedRound.collectOnMain()
+    val shownRound by pipeline.shownRound.collectOnMain()
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
-    val historyNote by pipeline.historyNote.collectAsStateWithLifecycle()
+    val historyNote by pipeline.historyNote.collectOnMain()
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
     var wizardOn by remember { mutableStateOf<Boolean?>(null) }
@@ -306,6 +311,7 @@ fun LiveScreen(
         shown
             ?.takeIf { wizardOn == true && it.round.phase == RoundPhase.IDLE }
             ?.let { wizardStep(it.hasTargets, propped, it.markCount, editing, edited) }
+    SideEffect { pipeline.game.tutorialOn = tutorialStep != null }
     // Where the button of each tutorial step is, in root pixels.
     val buttonAt = remember { mutableStateMapOf<WizardStep, Rect>() }
     val placed = { step: WizardStep, bounds: Rect -> buttonAt[step] = bounds }
@@ -328,19 +334,25 @@ fun LiveScreen(
         modifier: Modifier,
         railClear: Dp,
     ) {
+        val inRound = phase == RoundPhase.STARTING || phase == RoundPhase.RUNNING || phase == RoundPhase.ENDING
+        val slowIcon = inRound && hud.warning != null
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, Modifier)
             Hud(
                 hud,
                 shown,
                 shown?.options?.hudVisible ?: false,
+                inRound,
+                textScale,
                 Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp + railClear, bottom = 8.dp),
             )
             shown?.let {
                 RoundOverlay(closeSummary, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
                 it.message?.let { m ->
-                    val top = if (hud.warning != null || hud.error != null) 52.dp else 12.dp // clear of the warning's line
-                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = top, end = 12.dp + railClear))
+                    // Clear of the slow icon on the left, or of the warning's line.
+                    val start = if (slowIcon) SLOW_ICON_SIZE * textScale + 32.dp else 12.dp
+                    val top = if (!slowIcon && (hud.warning != null || hud.error != null)) 52.dp else 12.dp
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = start, top = top, end = 12.dp + railClear))
                 }
                 tutorialStep?.let { step ->
                     Tutorial(
@@ -900,18 +912,23 @@ private fun Message(
     )
 }
 
+/** The camera's and detector's numbers and warnings; [inRound], the slow warning is an icon that reads from afar. */
 @Composable
-private fun Hud(
+internal fun Hud(
     hud: HudState,
     game: ControlsView?,
     details: Boolean,
+    inRound: Boolean,
+    textScale: Float,
     modifier: Modifier,
 ) {
     // The warnings always show; the numbers only when the tracker details are switched on.
-    val warning = hud.warning
+    val slowIcon = inRound && hud.warning != null
+    val warning = hud.warning.takeUnless { slowIcon }
     val error = hud.error
-    if (!details && warning == null && error == null) return
+    if (!details && !slowIcon && warning == null && error == null) return
     Column(modifier.background(Color(0x99000000)).padding(6.dp)) {
+        if (slowIcon) SlowIcon(SLOW_ICON_SIZE * textScale)
         val style = FontFamily.Monospace
         if (!details) {
             warning?.let { Text(it, color = Color.Yellow, fontSize = 13.sp) }
@@ -928,8 +945,9 @@ private fun Hud(
         )
         Text("ms ${hud.detectMs}", color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("boxes ${hud.boxes}  thermal ${hud.thermal}", color = Color.White, fontFamily = style, fontSize = 11.sp)
+        Text(hud.temperature, color = Color.White, fontFamily = style, fontSize = 11.sp)
         Text("exposure ${hud.exposure}", color = Color.White, fontFamily = style, fontSize = 11.sp)
-        hud.warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
+        warning?.let { Text(it, color = Color.Yellow, fontSize = 11.sp) }
         game?.let { g ->
             Text(
                 "score ${g.summary.totalScore}  hits ${g.summary.hits}/${g.summary.scored}  streak ${g.summary.streak}",
@@ -1044,7 +1062,18 @@ private fun SettingsSheet(
             TrailRow(o.trailStyle) { game.changeOptions { c -> c.copy(trailStyle = it) } }
             SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
             SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
-            Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = GAP))
+            // Hidden: holding the title shows the heat-test settings. They stay shown while one is not at its default.
+            var heatTest by remember { mutableStateOf(false) }
+            Text(
+                "Advanced",
+                style = MaterialTheme.typography.titleMedium,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) { detectTapGestures(onLongPress = { heatTest = true }) }
+                        .padding(vertical = GAP),
+            )
+            if (heatTest || o.prefs.heatTest) HeatTestRows(game, o.prefs, idle)
             SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
             BeepDelayRow(o.prefs.beepDelayMs) { ms -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(beepDelayMs = ms)) } }
             Stepper(
@@ -1089,6 +1118,41 @@ private fun SettingsSheet(
             Box(Modifier.size(GAP))
         }
     }
+}
+
+/** Hidden settings to compare how warm the phone gets; the app's log and the round logs say which were in use. */
+@Composable
+private fun HeatTestRows(
+    game: LiveGame,
+    prefs: AppPrefs,
+    idle: Boolean,
+) {
+    fun cap(perSec: Int) = if (perSec == 0) "No cap" else "$perSec/s"
+
+    @Composable
+    fun row(
+        label: String,
+        value: String,
+        choices: List<Int>,
+        now: Int,
+        change: (AppPrefs, Int) -> AppPrefs,
+    ) {
+        fun step(by: Int) {
+            val next = choices.getOrNull(choices.indexOf(now) + by) ?: return
+            game.changeOptions { c -> c.copy(prefs = change(c.prefs, next)) }
+        }
+        Stepper(label, value, idle, { step(-1) }, { step(1) })
+    }
+    row("Preview", cap(prefs.previewPerSec), PREVIEW_CHOICES_PER_SEC, prefs.previewPerSec, { p, n -> p.copy(previewPerSec = n) })
+    row("Detections", cap(prefs.detectPerSec), DETECT_CHOICES_PER_SEC, prefs.detectPerSec, { p, n -> p.copy(detectPerSec = n) })
+    // The camera starts again with a new detector (LivePipeline sees the change).
+    row(
+        "Detector threads",
+        prefs.detectThreads.toString(),
+        THREAD_CHOICES,
+        prefs.detectThreads,
+        { p, n -> p.copy(detectThreads = n) },
+    )
 }
 
 @Composable

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.jtrack.app.capture.SHUTTER_CHOICES
+import dev.jtrack.app.detect.OnnxDetector
 import dev.jtrack.app.pipeline.TOUCH_MAX_RADIUS_FRAC
 import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
 import dev.jtrack.core.game.HistoryChartId
@@ -27,6 +28,9 @@ private val DOUBLE_TAP_KEY = booleanPreferencesKey("doubleTapStart")
 private val BEEP_DELAY_KEY = intPreferencesKey("beepDelayMs")
 private val RECORD_CAMERA_KEY = booleanPreferencesKey("recordCamera")
 private val SHUTTER_KEY = intPreferencesKey("shutter")
+private val PREVIEW_RATE_KEY = intPreferencesKey("previewPerSec")
+private val DETECT_RATE_KEY = intPreferencesKey("detectPerSec")
+private val DETECT_THREADS_KEY = intPreferencesKey("detectThreads")
 private val HISTORY_CHARTS_KEY = stringSetPreferencesKey("historyCharts")
 private val HISTORY_THUMBNAILS_KEY = booleanPreferencesKey("historyThumbnails")
 
@@ -57,9 +61,12 @@ class SettingsStore(
             countdownSec = p[COUNTDOWN_KEY]?.takeIf { it in COUNTDOWN_CHOICES_S } ?: DEFAULT_COUNTDOWN_S,
             spoken = p[SPOKEN_KEY] ?: true,
             doubleTapStart = p[DOUBLE_TAP_KEY] ?: false,
-            beepDelayMs = p[BEEP_DELAY_KEY]?.coerceIn(0, MAX_BEEP_DELAY_MS) ?: 0,
+            beepDelayMs = p[BEEP_DELAY_KEY]?.coerceIn(0, MAX_BEEP_DELAY_MS) ?: DEFAULT_BEEP_DELAY_MS,
             recordCamera = p[RECORD_CAMERA_KEY] ?: false,
             shutter = p[SHUTTER_KEY]?.takeIf { it in SHUTTER_CHOICES } ?: 0,
+            previewPerSec = p[PREVIEW_RATE_KEY]?.takeIf { it in PREVIEW_CHOICES_PER_SEC } ?: DEFAULT_PREVIEW_PER_SEC,
+            detectPerSec = p[DETECT_RATE_KEY]?.takeIf { it in DETECT_CHOICES_PER_SEC } ?: 0,
+            detectThreads = p[DETECT_THREADS_KEY]?.takeIf { it in THREAD_CHOICES } ?: OnnxDetector.DEFAULT_THREADS,
             historyCharts = historyChartsOf(p[HISTORY_CHARTS_KEY]),
             historyThumbnails = p[HISTORY_THUMBNAILS_KEY] ?: true,
         )
@@ -75,6 +82,9 @@ class SettingsStore(
             it[BEEP_DELAY_KEY] = prefs.beepDelayMs
             it[RECORD_CAMERA_KEY] = prefs.recordCamera
             it[SHUTTER_KEY] = prefs.shutter
+            it[PREVIEW_RATE_KEY] = prefs.previewPerSec
+            it[DETECT_RATE_KEY] = prefs.detectPerSec
+            it[DETECT_THREADS_KEY] = prefs.detectThreads
             it[HISTORY_CHARTS_KEY] = prefs.historyCharts.map { c -> c.name }.toSet()
             it[HISTORY_THUMBNAILS_KEY] = prefs.historyThumbnails
         }
