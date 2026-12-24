@@ -60,15 +60,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: app
-            filter: notClass
-            classes: dev.jtrack.app.DashboardTest,dev.jtrack.app.HistoryTest
-          - part: dashboard
-            filter: class
-            classes: dev.jtrack.app.DashboardTest
-          - part: history
-            filter: class
-            classes: dev.jtrack.app.HistoryTest
+          # TRIAL: which emulator setup survives the dashboard
+          - { part: skiagl, api: 36, gpu: swiftshader_indirect, cores: 4, renderer: skiagl }
+          - { part: lavapipe, api: 36, gpu: lavapipe, cores: 4, renderer: '' }
+          - { part: api35, api: 35, gpu: swiftshader_indirect, cores: 4, renderer: '' }
+          - { part: cores2, api: 36, gpu: swiftshader_indirect, cores: 2, renderer: '' }
+    name: instrumented (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -105,21 +102,21 @@ jobs:
         env:
           ATTEMPT: 1
         with: &emulator
-          api-level: 36
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          cores: 4
+          cores: ${{ matrix.cores }}
           ram-size: 4096M
           disable-animations: true
           # The app needs a front camera: the emulator's is a generated picture.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back none
           working-directory: android
-          script: bash ci/emulator-tests.sh ${{ matrix.filter }} ${{ matrix.classes }}
+          script: RENDERER=${{ matrix.renderer }} bash ci/trial.sh
 
       # Only when the emulator itself crashed; a failed test fails the job above (android/ci/emulator-tests.sh).
       - name: Run them again on a new emulator
-        if: steps.first.outputs.lost == 'true'
+        if: false
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           ATTEMPT: 2
