@@ -1,5 +1,8 @@
 package dev.jtrack.core.track
 
+import dev.jtrack.core.detect.Box
+import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.synth.CascadeOptions
 import dev.jtrack.core.synth.ObserveOptions
 import dev.jtrack.core.synth.generateCascade
@@ -413,5 +416,22 @@ class TrackManagerParkedPathsTest {
         m.step(born + 1 / 60.0, listOf(det(800, 290, 0)))
         m.step(born + 2 / 60.0, listOf(det(800, 280, 1)))
         assertEquals(1, m.tracks.firstOrNull { it.status == TrackStatus.ACTIVE }?.id)
+    }
+}
+
+class TrackColorClassTest {
+    @Test
+    fun `the color class is that of most recent boxes, not of the last one`() {
+        val m = TrackManager(trackerOptionsForFrame(720.0))
+        val names = listOf("purple", "purple", "unknown", "purple", "purple", "red")
+        names.forEachIndexed { i, name ->
+            val x = 300.0 + i * 5
+            // An unsure wrong name: the class gate keeps a sure one off this track.
+            val score = if (name == "red") 0.4 else 0.9
+            m.step(i * FRAME, listOf(Detection(Box(x, 300.0, x + 40, 340.0), score, ballColorNames.indexOf(name))))
+        }
+        val track = m.tracks.single()
+        assertEquals("purple", ballColorNames[checkNotNull(track.colorClassId)])
+        assertEquals("the last box's", "red", ballColorNames[track.classId])
     }
 }

@@ -1,7 +1,9 @@
 package dev.jtrack.core.game
 
+import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.track.Track
 import dev.jtrack.core.track.TrackStatus
+import dev.jtrack.core.track.hueDistanceDeg
 
 /** How far back a trail reaches, in seconds: short, so it is a tail and not a drawing. */
 private const val TRAIL_WINDOW_SEC = 0.28
@@ -63,8 +65,7 @@ fun ballTrail(
     val raw = trailPath(samples, TRAIL_WINDOW_SEC, sizePx * GAP_SIZES).map { Pt(it.xPx, it.yPx) }
     if (raw.size < 2) return emptyList()
     val path = smoothPath(raw, SMOOTH_STEPS)
-    val hue = track.color?.hueDeg
-    val color = if (hue == null) Hsl(0.0, 0.0, 1.0) else Hsl(hue, 1.0, 0.58)
+    val color = trailColor(track)
 
     fun ribbon(
         headWidthSizes: Double,
@@ -81,6 +82,43 @@ fun ballTrail(
             )
         else -> listOf(ribbon(0.5, color.copy(alpha = 0.9), glowPx = sizePx * 0.5))
     }
+}
+
+/** The hue of a color name, and how far a hue may be from it and still be that color. */
+private class NamedHue(
+    val hueDeg: Double,
+    val reachDeg: Double,
+)
+
+private val namedHues =
+    mapOf(
+        "red" to NamedHue(357.0, 15.0),
+        "green" to NamedHue(130.0, 45.0),
+        "blue" to NamedHue(217.0, 25.0),
+        "purple" to NamedHue(275.0, 30.0),
+        "lightblue" to NamedHue(205.0, 25.0),
+    )
+
+private val WHITE = Hsl(0.0, 0.0, 1.0)
+
+/**
+ * The color a ball's trail is drawn in: the hue learned from its pixels if that fits the color the detector names,
+ * else that color's own hue. The learned hue alone is wrong for a dull ball: hands and a warm wall in its box have more
+ * color than a purple ball in low light, and turned its trail red or orange. A ball with no named color (an unlit LED
+ * ball, or a track without votes) keeps the learned hue, as on the web.
+ */
+internal fun trailColor(track: Track): Hsl {
+    val name = track.colorClassId?.let { ballColorNames.getOrNull(it) }
+    if (name == "white") return WHITE
+    val learned = track.color?.hueDeg
+    val named = namedHues[name]
+    val hue =
+        when {
+            named == null -> learned
+            learned != null && hueDistanceDeg(learned, named.hueDeg) <= named.reachDeg -> learned
+            else -> named.hueDeg
+        }
+    return if (hue == null) WHITE else Hsl(hue, 1.0, 0.58)
 }
 
 /** Dots in the ball's color, evenly spaced, shrinking and fading toward the tail. */
