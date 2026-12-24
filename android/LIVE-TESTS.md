@@ -353,7 +353,7 @@ Install the build as in the N9 section above. Tracker details on, targets set. I
 2. **Between rounds.** [ ] The warning is text again.
 3. **Beep delay.** **Advanced** shows the value you had saved; after **Reset app**, or on a new install, [ ] 150 ms.
 
-**Result:** (not run yet)
+**Result:** (2026-12-24, on the Fold) Step 1 passed: the gauge can be recognized from where the user juggles. Steps 2 and 3 were not reported.
 
 ## N9: interruptions (branch `feature/android-n9-heat`)
 
