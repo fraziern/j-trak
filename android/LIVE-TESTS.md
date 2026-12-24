@@ -343,9 +343,9 @@ Install the build as in the N9 section above. Tracker details on, targets set. I
 1. **The picture.** Juggle with Preview at 30/s, then at "No cap". [ ] 30/s looks smooth enough, trails and hit flashes too.
 2. **Threads.** Set Detector threads to 2. [ ] The picture stops for a moment and comes back. [ ] Close the app and open it again: the setting is still 2. Set it back to 4.
 3. **Heat, preview.** On battery, `thermal` at "none", no balls moving: open the app for 3 minutes with Preview at "No cap". Cool down for the same time, then again with 30/s. Plug the phone in after each run, so the log can be read.
-4. **Heat, rounds.** Only if step 3 is not enough: two 3-minute rounds from the same temperature, Detections at "No cap" and at 15/s, with Record the camera in rounds off.
+4. **Heat, rounds.** No juggling needed: a round runs the detector at full speed with no balls in view. Round length off, Record the camera in rounds off, Preview at 30/s. After 15 minutes of cooling, unplugged with the screen off, start a round, leave it for 8 minutes, press Stop and plug the phone in. Once with Detections at "No cap", once at 15/s.
 
-**Result:**
+**Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Steps 1, 2 and 4 are open.
 
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
