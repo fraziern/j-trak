@@ -1,5 +1,7 @@
 package dev.jtrack.core.game
 
+import dev.jtrack.core.detect.jsRound
+
 /*
  * What a round's card in the Android history says and draws: its texts, whether it is the best round of its kind, and
  * the small plot of its peaks. The app's own (the web shows a table). Pure: the Compose screen only draws it.
@@ -63,9 +65,12 @@ fun bestRounds(records: List<RoundRecord>): Set<Long> =
 data class RoundCardText(
     /** The share of hits, as "85%". */
     val hit: String?,
+    /** How many throws were scored. */
+    val throws: Int,
     /** Length, balls and pattern. */
     val what: String,
-    val drops: String?,
+    /** The average tempo, as "123 BPM"; with the metronome, over its own: "123/120 BPM". */
+    val tempo: String?,
 )
 
 fun roundCardText(r: RoundRecord): RoundCardText {
@@ -73,7 +78,8 @@ fun roundCardText(r: RoundRecord): RoundCardText {
     return RoundCardText(
         // The hit cell is "17/20 85%": the card keeps the share only.
         hit = cells[4].substringAfterLast(' ').takeIf { it != "–" },
+        throws = r.throws,
         what = listOfNotNull(cells[0], r.balls?.let { "$it balls" }, r.pattern).joinToString(" · "),
-        drops = cells[8].takeIf { it != "–" }?.let { "$it drops/min" },
+        tempo = r.analysis?.bpm?.let { "${jsRound(it)}${r.metronome?.let { m -> "/${m.bpm}" }.orEmpty()} BPM" },
     )
 }

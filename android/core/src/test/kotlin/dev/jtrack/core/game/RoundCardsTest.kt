@@ -69,16 +69,19 @@ class RoundCardsTest {
 
     @Test
     fun aCardLeavesOutWhatTheRoundLacks() {
-        assertEquals(RoundCardText("85%", "1:00 · 3 balls · 3", null), roundCardText(round(1, 42)))
+        assertEquals(RoundCardText("85%", 20, "1:00 · 3 balls · 3", null), roundCardText(round(1, 42)))
         assertEquals(
-            RoundCardText(null, "1:00", null),
+            RoundCardText(null, 0, "1:00", null),
             roundCardText(round(1, 0, balls = null, pattern = null, hits = 0, throws = 0)),
         )
     }
 
     @Test
-    fun aCardSaysTheDropsOfAnAnalyzedRound() {
+    fun aCardSaysTheTempoOfAnAnalyzedRound() {
         val analysis = RoundAnalysis(1.3, 0.58, 0.2, 0.2, 2, 3.32, 38, 17.6, 122.8, 16.7, 0.88, 0.03, 0.1)
-        assertEquals("3.3 drops/min", roundCardText(round(1, 42).copy(analysis = analysis)).drops)
+        val analyzed = round(1, 42).copy(analysis = analysis)
+        assertEquals("123 BPM", roundCardText(analyzed).tempo)
+        val metronome = MetronomeRecord(120, 15, 3, 2)
+        assertEquals("123/120 BPM", roundCardText(analyzed.copy(metronome = metronome)).tempo)
     }
 }
