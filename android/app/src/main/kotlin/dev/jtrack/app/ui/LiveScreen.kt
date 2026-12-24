@@ -105,7 +105,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
@@ -279,14 +278,14 @@ fun LiveScreen(
     posture: Posture,
 ) {
     // A new one with every camera picture: read it only while drawing, or the whole screen composes again each time.
-    val view = pipeline.view.collectAsStateWithLifecycle()
+    val view = pipeline.view.collectOnMain()
     val shown = remember { derivedStateOf { view.value?.game?.controls() } }.value
-    val hud by pipeline.hud.collectAsStateWithLifecycle()
-    val savedRound by pipeline.savedRound.collectAsStateWithLifecycle()
-    val shownRound by pipeline.shownRound.collectAsStateWithLifecycle()
+    val hud by pipeline.hud.collectOnMain()
+    val savedRound by pipeline.savedRound.collectOnMain()
+    val shownRound by pipeline.shownRound.collectOnMain()
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
-    val historyNote by pipeline.historyNote.collectAsStateWithLifecycle()
+    val historyNote by pipeline.historyNote.collectOnMain()
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
     var wizardOn by remember { mutableStateOf<Boolean?>(null) }
