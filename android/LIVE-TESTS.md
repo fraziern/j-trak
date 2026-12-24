@@ -351,13 +351,13 @@ Install the build as in the N9 section above. Tracker details on, targets set. I
 
 Install the build as in the N9 sections above. Targets set, Round length off. A second phone is needed for steps 1 to 3.
 
-1. **A declined call.** Start a round, let the other phone call this one, and decline it in the pop-up. [ ] The round goes on.
-2. **An answered call.** The same, but answer in the pop-up. [ ] Within a second the round is over and its summary says "Ended early: a call started".
-3. **After the call.** Hang up and press Done. [ ] The picture is there and a new round starts.
-4. **Screen off.** Start a round and press the power button, then unlock the phone. [ ] The summary says "Ended early: the app left the screen", and the picture is back within a few seconds.
-5. **Camera switch.** Start a round, pull down the quick settings and turn off "Camera access" (add the tile if it is missing). Write down what J-Trak shows. Turn it on again: [ ] the picture comes back without closing the app.
+1. **A declined call.** Start a round, let the other phone call this one, and decline it in the pop-up. [x] The round goes on.
+2. **An answered call.** The same, but answer in the pop-up. [x] Within a second the round is over and its summary says "Ended early: a call started".
+3. **After the call.** Hang up and press Done. [x] The picture is there and a new round starts.
+4. **Screen off.** Start a round and press the power button, then unlock the phone. [x] The summary says "Ended early: the app left the screen", and the picture is back within a few seconds.
+5. **Camera switch.** Start a round, pull down the quick settings and turn off "Camera access" (add the tile if it is missing). Write down what J-Trak shows. Turn it on again: [x] the picture comes back without closing the app.
 
-**Result:** (not run yet)
+**Result:** (2026-12-24, on the Fold) All five steps passed. What J-Trak showed while Camera access was off (step 5) was not written down.
 
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
