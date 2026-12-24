@@ -16,18 +16,32 @@ import java.time.temporal.ChronoUnit
 enum class HistoryChartId(
     val title: String,
     val onByDefault: Boolean,
+    /** The web chart it is made from. */
+    val specTitle: String = title,
 ) {
     SPREAD("Spread of peaks", true),
-    DROPS("Drops per minute", true),
     ACCURACY("Accuracy", true),
     PRACTICE("Practice calendar", true),
     TEMPO("Tempo", false),
-    LONGEST_RUN("Longest run without a drop", false),
+    LONGEST_RUN("Longest run without a stop", false, "Longest run without a drop"),
     BEAT("Beat steadiness", false),
 }
 
 /** The charts shown until the player chooses others. */
 val DEFAULT_HISTORY_CHARTS: Set<HistoryChartId> = HistoryChartId.entries.filter { it.onByDefault }.toSet()
+
+/**
+ * The totals tiles the app shows: the web's without the drops per minute, and with the longest run ended by a stop
+ * ([STOP_SEC]), as on the cards.
+ */
+fun appKpis(records: List<RoundRecord>): List<Kpi> =
+    historyKpis(records).filter { it.label != DROPS_KPI_LABEL }.map { kpi ->
+        if (kpi.label == RUN_KPI_LABEL) {
+            kpi.copy(value = records.mapNotNull { it.stops?.longestRun }.maxOrNull()?.toString() ?: "–")
+        } else {
+            kpi
+        }
+    }
 
 /** How many rounds with a value the trend needs before it is drawn. */
 const val TREND_MIN_ROUNDS = 3
@@ -72,6 +86,7 @@ class TrendChart(
             scale?.let { "  (${jsToFixed(it.lo, digits)}–${jsToFixed(it.hi, digits)})" }.orEmpty()
 }
 
+private const val RUN_HINT = "Throws in a row before a drop or a pause ($STOP_SEC s without a throw)."
 private const val OWN_SPREAD_HINT = "How tightly the peaks cluster, wherever the targets are. Lower is better."
 
 /** The line charts among [ids], for the (filtered) rounds, oldest first. */
@@ -80,13 +95,18 @@ fun trendCharts(
     ids: Set<HistoryChartId>,
 ): List<TrendChart> =
     HistoryChartId.entries.filter { it in ids && it != HistoryChartId.PRACTICE }.map { id ->
-        val spec = CHART_SPECS.first { it.title == id.title }
+        val spec = CHART_SPECS.first { it.title == id.specTitle }
         // Spread shows consistency alone: the peaks about their own center, not their distance from the targets.
         val line = if (id == HistoryChartId.SPREAD) spec.lines.last() else spec.lines.first()
-        val values = records.map { r -> line.pick(r)?.takeUnless { it.isNaN() } }
+        val pick = if (id == HistoryChartId.LONGEST_RUN) ({ r -> r.stops?.longestRun?.toDouble() }) else line.pick
+        val values = records.map { r -> pick(r)?.takeUnless { it.isNaN() } }
         TrendChart(
             id,
-            if (id == HistoryChartId.SPREAD) OWN_SPREAD_HINT else spec.hint,
+            when (id) {
+                HistoryChartId.SPREAD -> OWN_SPREAD_HINT
+                HistoryChartId.LONGEST_RUN -> RUN_HINT
+                else -> spec.hint
+            },
             spec.unit,
             spec.digits,
             values,

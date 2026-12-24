@@ -83,14 +83,14 @@ private fun scoreBlock(i: MetricsInput): MetricsBlock {
     val sides = listOf(screenSide(Side.LEFT, i.mirrored), screenSide(Side.RIGHT, i.mirrored))
     val (left, right) = sides.map { if (it == Side.LEFT) s.left else s.right }
     val value = if (i.mode == ScoreMode.HITS) s.hits else s.totalScore
-    val drops = analyzeRound(i.throws, i.endSec).drops
+    val stops = stopsText(roundStops(i.throws, i.endSec).count)
     val unit = if (i.mode == ScoreMode.HITS) "hits" else "points"
 
     fun meanScore(side: SideSummary) = if (side.scored > 0) side.score.toDouble() / side.scored else null
     return MetricsBlock(
         "Accuracy and score",
         listOf(
-            BlockPart.Stats(listOf("$value $unit", "${s.scored} throws", "$drops drops")),
+            BlockPart.Stats(listOf("$value $unit", "${s.scored} throws", stops)),
             BlockPart.Line("${formatClock(jsRound(i.durationSec).toDouble())} · best streak ${s.bestStreak}"),
             BlockPart.Table(
                 listOf("", "all", "left", "right"),

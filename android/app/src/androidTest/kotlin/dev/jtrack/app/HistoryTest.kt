@@ -179,7 +179,7 @@ class HistoryTest {
     private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(HISTORY_SETTINGS_SHEET)))
 
     @Test
-    fun showsFourChartsAndTheOthersWhenSwitchedOn() {
+    fun showsTheDefaultChartsAndTheOthersWhenSwitchedOn() {
         show()
         for (id in DEFAULT_HISTORY_CHARTS) reveal(id.title)
         assertTrue(runCatching { reveal("Tempo") }.isFailure)
@@ -234,6 +234,7 @@ class HistoryTest {
     @Test
     fun editsTheBallsAndPatternOfARound() {
         show()
+        runBlocking { repo.fillStops() } // or the screen does, which changes them too
         val before = runBlocking { repo.records() }
         pickInMenu("Edit")
         reveal("Save")

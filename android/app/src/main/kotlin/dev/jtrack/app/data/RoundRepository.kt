@@ -16,6 +16,7 @@ import dev.jtrack.core.game.exportRounds
 import dev.jtrack.core.game.parseDetailText
 import dev.jtrack.core.game.parseRecordText
 import dev.jtrack.core.game.recordText
+import dev.jtrack.core.game.roundStops
 import dev.jtrack.core.game.thumbDots
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,6 +84,32 @@ class RoundRepository(
                 null // a row too big to read must not close the history
             }
         }
+
+    /**
+     * Works out the stops of the rounds saved without them (by an earlier version or the web app) from their throws, and
+     * keeps them. Returns how many it filled in. A round without a readable detail stays without.
+     */
+    suspend fun fillStops(): Int =
+        withContext(Dispatchers.Default) {
+            val detailed = withDetail()
+            records().count { it.stops == null && it.endedAtMs in detailed && fillStops(it.endedAtMs) }
+        }
+
+    private suspend fun fillStops(endedAtMs: Long): Boolean {
+        val detail =
+            try {
+                detail(endedAtMs)
+            } catch (_: SQLiteException) {
+                null // a row too big to read must not close the history
+            } ?: return false
+        val stops = roundStops(detail.throws, detail.endSec)
+        return db.withTransaction {
+            // Read again: the round may have been edited or deleted meanwhile.
+            val record = dao.recordJson(endedAtMs)?.let { parseRecordText(it) } ?: return@withTransaction false
+            dao.updateRecord(endedAtMs, recordText(record.copy(stops = stops)))
+            true
+        }
+    }
 
     /** When the rounds that have a detail ended (an imported round may have none, and then it cannot be opened). */
     suspend fun withDetail(): Set<Long> = dao.detailEndTimes().toHashSet()
