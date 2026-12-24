@@ -13,7 +13,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N6 | Built for the cover screen. The live tests up to No Practice mode passed; the last part (camera permission, Back, split screen) still needs its live test. Everything for the inner screen and folding is deferred *(user, 2026-12-23)*, see N6. |
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
-> | N9 | Started: the release build worth measuring and the lighter screen work are built and benchmarked on the Fold; the live test with balls is open. Heat, GPU/NPU and interruptions are not started. |
+> | N9 | Started: the release build worth measuring and the lighter screen work are done and passed their live test. Heat, GPU/NPU and interruptions are not started. |
 > | N10, N11 | Not started. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
@@ -281,7 +281,7 @@ Psychedelic (removed since) cost about 4 ms more at the 90th percentile, but Bal
 ### N9 Performance, heat and robustness (L)
 **First, a build worth measuring** (best-practices review, 2026-12-19): a minified `release` build (R8 with the ONNX Runtime JNI kept) signed with the local debug key, because [debug builds are slower](https://developer.android.com/develop/ui/compose/performance) and every number so far comes from one; a Baseline Profile and a Macrobenchmark of startup and a round. **Then the screen's work per frame:** `LiveScreen` reads the camera picture's state at its top, so each new picture can recompose much of the screen. Measure it, then split the picture from the game state and [read it only while drawing](https://developer.android.com/develop/ui/compose/performance/bestpractices), and either move the preview to a `SurfaceView` or drop that from N2. Collect flows with `collectAsStateWithLifecycle`.
 
-*Built and benchmarked on the Fold 7 (2026-12-23); no live test with balls yet:*
+*Built and benchmarked on the Fold 7 (2026-12-23); the live test passed the same day:*
 
 - **Release build:** R8 shrinks code and resources, and keeps ONNX Runtime's classes, which its native code finds by name. The APK went from 62.6 to 55.6 MB. A `benchmark` build type (the release build under its own application ID) and the module `android/benchmark` measure a cold start and the frames of a 15 s round, and record the Baseline Profile (`app/src/main/baseline-prof.txt`).
 - **Screen work:** the controls recompose only when something they show changes (`ControlsView`), and the picture is read only while drawing. Flows are collected with `collectAsStateWithLifecycle`.
@@ -301,6 +301,8 @@ Psychedelic (removed since) cost about 4 ms more at the 90th percentile, but Bal
 | Detections per second | 6 to 18 | 8 to 16 |
 
 At least 99% of the frames met their deadline, so the preview stays on the Compose canvas. **Heat is the problem:** the phone reported "severe" within about 10 s of the first round in both runs, and detection took 42 to 100 ms. Not known: how much of that is the removed preview pause (the preview shows more pictures than before), the USB charging, or the warm start. Compare with and without the pause from the same temperature before building the thermal cadence.
+
+*Live round with three balls (Fold 7, 63 s, "moderate"):* 2,741 frames, 0.47% janky (1.06% before), p90 / p95 / p99 7 / 9 / 13 ms, 13 frames over 16 ms; camera 60 fps; preview 44 to 50 per second; detections 12 to 16 per second, under the budget of 20. At the same heat the detector runs as fast as before these changes (20 per second at "light", 14 at "moderate"). The phone reached "moderate" 45 s after the app opened, with no round and no balls: the detector runs at full speed all the time. So look first at running it slower between rounds, then at the preview pause.
 
 Turns the 9.2 measurements into guarantees. Thermal-aware cadence using `PowerManager.getCurrentThermalStatus` and the thermal headroom API (more frames per detection, or a fall back to `ball-320`, as the phone heats; the HUD says so), starting from the 13 detections per second measured at "moderate" in N5; headroom is read [at most every 10 seconds](https://developer.android.com/games/optimize/adpf/thermal), needs API 30 (the status API 29), and is used beside the status, which some phones always report as "none"; thread counts tuned (4 against 2); a time-boxed look at a GPU or NPU path (ONNX Runtime QNN on the Snapdragon NPU, or the LiteRT GPU delegate with the model converted), kept only if it beats 36 ms cold and does not slow when hot; frame-drop and camera-error handling; interruption flows (a call, backgrounding, another app taking the camera); a heat notice before a long session; JankStats for the UI.
 

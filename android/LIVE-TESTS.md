@@ -305,7 +305,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ---
 
-## N9: release build and screen work (branch `feature/android-n9-performance`, benchmarked, live test open)
+## N9: release build and screen work (branch `feature/android-n9-performance`, tested 2026-12-23)
 
 Build and install the shrunk release build over your app (setup and history stay). From `android/`, in PowerShell:
 
@@ -321,7 +321,7 @@ adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
 4. **Leave and return.** Go Home during a round, wait 10 s, come back. [x ] The picture returns.
 5. **Speed.** Let the phone cool for 5 minutes, then start a round, run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app reset`, and after 30 s of juggling run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app` and `adb -s RFCY715QAPR logcat -d -s jtrak`. Before: 1.06% janky, p90 8 ms, p95 9 ms, preview 37 to 38 per second, conversion 11 to 16 ms, detections 20 falling to 14 per second.
 
-**Result:**
+**Result:** (2026-12-23, on the Fold) Steps 1 to 4 passed. Step 5, 63 s with a round and three balls, phone at "moderate": 2,741 frames, 0.47% janky, p90 7 ms, p95 9 ms, p99 13 ms; camera 60 fps; preview 44 to 50 per second, conversion 7 to 10 ms; detections 12 to 16 per second. The phone went from "none" to "moderate" in 45 s, before the round began.
 
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
