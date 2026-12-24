@@ -378,13 +378,18 @@ class LiveGame(
     /** A round that had begun was dropped without closing (no log, no summary). */
     var onRoundCanceled: (() -> Unit)? = null
 
-    /** A new frame (camera thread): moves the tracks to it and judges the peaks found. */
+    /**
+     * A new frame (camera thread): moves the tracks to it and judges the peaks found. [cameraAlive] false: its camera
+     * was stopped while the frame was on its way; after the [interrupt] it must not look as if the camera were on.
+     */
     fun onFrame(
         sensorTimestampNs: Long,
         uprightWidthPx: Int,
         uprightHeightPx: Int,
+        cameraAlive: () -> Boolean = { true },
     ) {
         synchronized(lock) {
+            if (!cameraAlive()) return
             if (firstTsNs == Long.MIN_VALUE) firstTsNs = sensorTimestampNs
             if (uprightWidthPx.toDouble() != frameWidthPx || uprightHeightPx.toDouble() != frameHeightPx) {
                 frameWidthPx = uprightWidthPx.toDouble()

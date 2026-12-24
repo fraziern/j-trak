@@ -141,7 +141,9 @@ class LivePipeline(
             it.schedule = { ms, action -> mainHandler.postDelayed(action, ms) }
             it.onRoundLog = ::saveRoundLog
             it.onRoundBegan = {
-                roundStartExposure = current?.camera?.exposure
+                roundCamera = current?.camera
+                roundThreads = current?.detectThreads
+                roundStartExposure = roundCamera?.exposure
                 takeStill()
                 beginRecording()
             }
@@ -261,17 +263,22 @@ class LivePipeline(
     /** The camera's exposure as the round began, for the round log. */
     @Volatile private var roundStartExposure: Exposure? = null
 
+    /** The round's camera and detector threads: a round the camera's loss ends is saved when no run is current. */
+    @Volatile private var roundCamera: Camera2Source? = null
+
+    @Volatile private var roundThreads: Int? = null
+
     /** The log's `meta.camera`: the shutter setting and the exposure at the round's start and end. */
     private fun cameraMeta(): String {
         fun e(x: Exposure?) = if (x == null) "null" else "{\"exposureNs\":${x.exposureNs},\"iso\":${x.iso},\"auto\":${x.auto}}"
         val shutter = shutterText(game.options().prefs.shutter)
-        return "{\"shutter\":\"$shutter\",\"start\":${e(roundStartExposure)},\"end\":${e(current?.camera?.exposure)}}"
+        return "{\"shutter\":\"$shutter\",\"start\":${e(roundStartExposure)},\"end\":${e(roundCamera?.exposure)}}"
     }
 
     /** The log's `meta.speed`: the heat-test settings the round was played with (0: no cap). */
     private fun speedMeta(): String {
         val p = game.options().prefs
-        return "{\"previewPerSec\":${p.previewPerSec},\"detectPerSec\":${p.detectPerSec},\"threads\":${current?.detectThreads}}"
+        return "{\"previewPerSec\":${p.previewPerSec},\"detectPerSec\":${p.detectPerSec},\"threads\":$roundThreads}"
     }
 
     private fun saveRoundLog(logJson: String) {
@@ -310,6 +317,9 @@ class LivePipeline(
         var recording: Recording? = null
 
         @Volatile var alive = true
+
+        /** For the game, which asks under its own lock. */
+        val isAlive = { alive }
 
         /** When the last picture came (System.nanoTime), or the camera began streaming; 0 before that. */
         @Volatile var lastFrameNs = 0L
@@ -708,6 +718,7 @@ class LivePipeline(
             image.timestamp,
             uprightWidth(image.width, image.height, rotation),
             uprightHeight(image.width, image.height, rotation),
+            run.isAlive,
         )
         val prefs = game.options().prefs
         val rests = game.detectorMayRest()

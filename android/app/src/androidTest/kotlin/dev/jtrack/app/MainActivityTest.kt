@@ -39,6 +39,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /** The whole app on a device with a front camera: the controls only show once camera frames reach the screen. */
 @RunWith(AndroidJUnit4::class)
@@ -181,9 +182,12 @@ class MainActivityTest {
         launchWithTargets()
         compose.onNodeWithContentDescription("Start").performClick()
         waitFor(hasText("0 pts")) // the countdown is over
+        val before = roundLogs()
         activity.moveToState(Lifecycle.State.CREATED)
         activity.moveToState(Lifecycle.State.RESUMED)
         waitFor(hasText("Ended early: the app left the screen"))
+        // The log is saved with the settings the round was played with, though its camera is gone by then.
+        compose.waitUntil(TIMEOUT_MS) { (roundLogs() - before).any { "\"threads\":${AppPrefs().detectThreads}}" in it.readText() } }
         compose.onNodeWithText("Done").performClick()
         waitFor(hasContentDescription("Start"))
         startOnceTheCameraIsBack()
@@ -213,6 +217,11 @@ class MainActivityTest {
         assertTouchSizes() // the rail and the wizard
         openSettings()
         assertTouchSizes()
+    }
+
+    private fun roundLogs(): Set<File> {
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "rounds")
+        return dir.listFiles { f -> f.name.endsWith(".log.json") }.orEmpty().toSet()
     }
 
     /** Until the reopened camera delivers a frame, Start only says "Waiting for the camera": then it is pressed again. */

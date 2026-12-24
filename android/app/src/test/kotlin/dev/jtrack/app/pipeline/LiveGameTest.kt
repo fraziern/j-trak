@@ -359,6 +359,17 @@ class LiveGameTest {
     }
 
     @Test
+    fun aLateFrameOfAStoppedCameraDoesNotLetARoundStart() {
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS)
+        game.interrupt("another app took the camera")
+        game.onFrame(20_000_000L, 1280, 720, cameraAlive = { false })
+        game.startRound()
+        assertEquals(RoundPhase.IDLE, phase())
+        assertEquals("Waiting for the camera", game.snapshot().message)
+    }
+
+    @Test
     fun anExpiredMessageDoesNotReturnAfterARestart() {
         frameAt(0.0)
         frameAt(600.0)

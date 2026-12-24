@@ -385,7 +385,7 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 **Result:** (2026-12-23, on the Fold) The user: "the tray closes right now".
 
-## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
+## Beep delay (branch `exp/android-tracker-rise`, tested)
 
 Menu button, scroll to **Advanced**.
 
@@ -397,7 +397,7 @@ Menu button, scroll to **Advanced**.
 
 **Result:** passed
 
-## Record the camera in rounds (branch `exp/android-tracker-rise`, built, not yet tested)
+## Record the camera in rounds (branch `exp/android-tracker-rise`, tested)
 
 Menu button, scroll to **Advanced**. Tracker details on.
 
