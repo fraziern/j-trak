@@ -259,6 +259,7 @@ class HistoryTest {
     @Test
     fun editsTheBallsAndPatternOfARound() {
         show()
+        runBlocking { repo.fillStops() } // or the screen does, which changes them too
         val before = runBlocking { repo.records() }
         pickInMenu("Edit")
         reveal("Save")

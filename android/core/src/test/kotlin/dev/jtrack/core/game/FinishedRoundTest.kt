@@ -45,6 +45,7 @@ class FinishedRoundTest {
         assertEquals(APP_ANDROID, record.app)
         assertNull(record.pattern)
         assertNull(record.metronome)
+        assertEquals(roundStops(sample.throws, 29.5), record.stops)
         assertEquals(round, parseExport(serializeExport(listOf(round))).single())
         assertEquals(
             listOf(record),

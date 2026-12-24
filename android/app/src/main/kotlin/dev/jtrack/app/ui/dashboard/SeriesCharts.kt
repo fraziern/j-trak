@@ -50,10 +50,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jtrack.core.game.Chart
-import dev.jtrack.core.game.DROP_SEC
 import dev.jtrack.core.game.Period
 import dev.jtrack.core.game.RoundDetail
 import dev.jtrack.core.game.RuleKind
+import dev.jtrack.core.game.STOP_SEC
 import dev.jtrack.core.game.SeriesKind
 import dev.jtrack.core.game.SeriesLine
 import dev.jtrack.core.game.SeriesPoint
@@ -146,7 +146,7 @@ fun SeriesCharts(
 ) {
     val endSec = max(1.0, max(detail.endSec, detail.throws.maxOfOrNull { it.tSec } ?: 0.0))
     val times = remember(detail) { detail.throws.map { it.tSec } }
-    val drops = remember(detail) { dropPeriods(times, endSec) }
+    val drops = remember(detail) { dropPeriods(times, endSec, STOP_SEC) }
     var split by remember { mutableStateOf(SeriesSplit.DIRECTION) }
     val window = remember(detail) { TimeWindow(endSec) }
     var readout by remember(detail, split) { mutableStateOf<String?>(null) }
@@ -178,7 +178,7 @@ fun SeriesCharts(
             modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
         )
         Text(
-            "units: target radii; dashed lines are \u00b11; upright lines are peaks; shaded: drops (${DROP_SEC.toInt()} s+ without a throw)",
+            "units: target radii; dashed lines are \u00b11; upright lines are peaks; shaded: stops/drops ($STOP_SEC s+ without a throw)",
             color = MUTED,
             fontSize = 12.sp * textScale,
         )

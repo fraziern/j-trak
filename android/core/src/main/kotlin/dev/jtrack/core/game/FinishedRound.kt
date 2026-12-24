@@ -55,6 +55,7 @@ fun storedRound(
             balls = siteswapBalls(pattern) ?: round.ballsSeen,
             pattern = pattern.ifEmpty { null },
             app = app,
+            stops = roundStops(round.throws, endSec),
         )
     val detail =
         RoundDetail(

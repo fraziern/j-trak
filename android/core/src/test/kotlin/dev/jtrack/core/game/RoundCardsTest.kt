@@ -77,6 +77,12 @@ class RoundCardsTest {
     }
 
     @Test
+    fun aCardSaysTheStops() {
+        val r = round(1, 42).copy(stops = RoundStops(2, 9))
+        assertEquals("1:00 · 3 balls · 3 · 2 stops/drops", roundCardText(r).what)
+    }
+
+    @Test
     fun aCardSaysTheTempoOfAnAnalyzedRound() {
         val analysis = RoundAnalysis(1.3, 0.58, 0.2, 0.2, 2, 3.32, 38, 17.6, 122.8, 16.7, 0.88, 0.03, 0.1)
         val analyzed = round(1, 42).copy(analysis = analysis)

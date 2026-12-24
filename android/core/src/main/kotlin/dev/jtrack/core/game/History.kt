@@ -139,6 +139,8 @@ data class RoundRecord(
     val pattern: String? = null,
     /** Which app played it ([APP_WEB] or [APP_ANDROID]); none means the web app, which never writes it. */
     val app: String? = null,
+    /** The stops and drops; the web app never writes it, so it is worked out from the detail when missing. */
+    val stops: RoundStops? = null,
 )
 
 /** Scores of the two apps are not comparable (SPEC section 2), so a record says where it was played. */
@@ -229,6 +231,11 @@ private fun parseMetronome(v: JsonElement?): MetronomeRecord? {
 
 private fun parseApp(v: JsonElement?): String? = v.asString()?.takeIf { it == APP_WEB || it == APP_ANDROID }
 
+private fun parseStops(v: JsonElement?): RoundStops? {
+    val o = v as? JsonObject ?: return null
+    return RoundStops(o["count"].wholeCount() ?: return null, o["longestRun"].wholeCount() ?: return null)
+}
+
 /** One saved round, or null when it is not one. */
 @Suppress("ReturnCount")
 internal fun parseRound(v: JsonElement?): RoundRecord? {
@@ -257,6 +264,7 @@ internal fun parseRound(v: JsonElement?): RoundRecord? {
         balls = balls,
         pattern = pattern.ifEmpty { null },
         app = parseApp(o["app"]),
+        stops = parseStops(o["stops"]),
     )
 }
 
@@ -318,6 +326,15 @@ internal fun roundJson(r: RoundRecord): JsonObject =
         r.pattern?.let { put("pattern", it) }
         r.app?.let { put("app", it) }
         r.analysis?.let { put("analysis", analysisJson(it)) }
+        r.stops?.let {
+            put(
+                "stops",
+                buildJsonObject {
+                    put("count", it.count)
+                    put("longestRun", it.longestRun)
+                },
+            )
+        }
     }
 
 /** The history file's text for [records] (the newest [MAX_RECORDS]). */

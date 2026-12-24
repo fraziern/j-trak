@@ -37,9 +37,16 @@ class DashboardTextTest {
         )
     }
 
-    private fun expectedPart(p: JsonObject): BlockPart =
+    /** As the web has it, but for the stops, which the app counts by its own rule. */
+    private fun expectedPart(
+        p: JsonObject,
+        stops: String,
+    ): BlockPart =
         when (str(p["kind"])) {
-            "stats" -> BlockPart.Stats((p["items"] as JsonArray).map { str(it) })
+            "stats" ->
+                BlockPart.Stats(
+                    (p["items"] as JsonArray).map { str(it) }.map { if (it.endsWith(" drops")) stops else it },
+                )
             "line" -> BlockPart.Line(str(p["text"]), (p["note"] as JsonPrimitive).boolean)
             else ->
                 BlockPart.Table(
@@ -54,12 +61,15 @@ class DashboardTextTest {
         for (case in cases) {
             val c = case as JsonObject
             val name = str(c["name"])
+            val input = inputOf(c["input"] as JsonObject)
+            val stops = stopsText(roundStops(input.throws, input.endSec).count)
             val expected =
                 (c["blocks"] as JsonArray).map { b ->
                     val o = b as JsonObject
-                    MetricsBlock(str(o["title"]), (o["parts"] as JsonArray).map { expectedPart(it as JsonObject) })
+                    val parts = (o["parts"] as JsonArray).map { expectedPart(it as JsonObject, stops) }
+                    MetricsBlock(str(o["title"]), parts)
                 }
-            val actual = metricsBlocks(inputOf(c["input"] as JsonObject))
+            val actual = metricsBlocks(input)
             assertEquals(name, expected.map { it.title }, actual.map { it.title })
             for ((e, a) in expected.zip(actual)) assertEquals("$name / ${e.title}", e, a)
         }

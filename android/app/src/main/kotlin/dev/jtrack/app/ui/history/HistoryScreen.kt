@@ -148,6 +148,7 @@ fun HistoryScreen(
         all = records
         detailed = repo.withDetail()
         storage = storageText(records.size, RoundDatabase.sizeBytes(context))
+        if (repo.fillStops() > 0) all = repo.records() // once for each older round; the list shows meanwhile
     }
     var appChoice by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf(HistoryFilter()) }

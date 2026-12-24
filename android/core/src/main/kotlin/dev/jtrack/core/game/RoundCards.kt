@@ -67,7 +67,7 @@ data class RoundCardText(
     val hit: String?,
     /** How many throws were scored. */
     val throws: Int,
-    /** Length, balls and pattern. */
+    /** Length, balls and pattern, then the stops and drops. */
     val what: String,
     /** The average tempo, as "123 BPM"; with the metronome, over its own: "123/120 BPM". */
     val tempo: String?,
@@ -79,7 +79,9 @@ fun roundCardText(r: RoundRecord): RoundCardText {
         // The hit cell is "17/20 85%": the card keeps the share only.
         hit = cells[4].substringAfterLast(' ').takeIf { it != "–" },
         throws = r.throws,
-        what = listOfNotNull(cells[0], r.balls?.let { "$it balls" }, r.pattern).joinToString(" · "),
+        what =
+            listOfNotNull(cells[0], r.balls?.let { "$it balls" }, r.pattern, r.stops?.let { stopsText(it.count) })
+                .joinToString(" · "),
         tempo = r.analysis?.bpm?.let { "${jsRound(it)}${r.metronome?.let { m -> "/${m.bpm}" }.orEmpty()} BPM" },
     )
 }
