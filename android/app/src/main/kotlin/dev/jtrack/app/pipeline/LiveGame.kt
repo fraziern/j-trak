@@ -474,7 +474,7 @@ class LiveGame(
 
     /**
      * The detector may run slowly, to keep the phone cool: nothing is scored or set up, and no balls are moving. Throws
-     * between rounds bring it back to full speed, because Suggest targets, Match throws and the hit sounds need them.
+     * between rounds bring it back to full speed, because Suggest targets, Match my throws and the hit sounds need them.
      */
     fun detectorMayRest(): Boolean =
         synchronized(lock) {

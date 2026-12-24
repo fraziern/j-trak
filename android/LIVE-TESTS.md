@@ -329,7 +329,7 @@ Install the build as in the N9 section above. Settings: Tracker details on, targ
 
 1. **It rests.** Open the app and put the balls down or hold them still. [ ] After a few seconds the `detect` line says about 5/s and "(resting)".
 2. **It wakes.** Juggle without starting a round. [ ] "(resting)" goes away. [ ] Throws leave dots and make their sounds as before; at most the first one or two are missing. [ ] About 5 s after you stop, it rests again.
-3. **Match throws.** Juggle about 10 throws, then use Match throws in the settings. [ ] It sets a sensible tempo.
+3. **Match my throws.** Juggle about 10 throws, then use Match my throws in the settings. [ ] It sets a sensible tempo.
 4. **Setting targets.** Turn Edit targets on. [ ] It does not rest. Turn it off. [ ] It rests again.
 5. **A round.** Play a one-minute round. [ ] It never rests during the countdown or the round. [ ] The first throws count. [ ] With the summary up, it rests.
 6. **Heat.** Let the phone cool again, then leave the app open for 2 minutes with no balls moving. Heat after 45 s: [ ] and after 2 minutes: [ ] (the `thermal` value; before, "moderate" after 45 s).
