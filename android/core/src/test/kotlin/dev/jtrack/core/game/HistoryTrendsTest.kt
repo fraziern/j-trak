@@ -35,10 +35,18 @@ class HistoryTrendsTest {
     }
 
     @Test
-    fun fourChartsShowByDefault() {
+    fun threeChartsShowByDefault() {
         assertEquals(
-            listOf(HistoryChartId.SPREAD, HistoryChartId.DROPS, HistoryChartId.ACCURACY, HistoryChartId.PRACTICE),
+            listOf(HistoryChartId.SPREAD, HistoryChartId.ACCURACY, HistoryChartId.PRACTICE),
             DEFAULT_HISTORY_CHARTS.toList(),
+        )
+    }
+
+    @Test
+    fun theTilesLeaveOutDropsPerMinute() {
+        assertEquals(
+            listOf("rounds", "best points", "average points", "accuracy", "last 5 rounds", "longest run"),
+            appKpis(listOf(round("2026-12-20T12:00:00Z", analysis = analysis(0.4)))).map { it.label },
         )
     }
 
@@ -48,7 +56,7 @@ class HistoryTrendsTest {
         val charts = trendCharts(rounds, HistoryChartId.entries.toSet())
         assertEquals(HistoryChartId.entries - HistoryChartId.PRACTICE, charts.map { it.id })
         assertEquals(
-            listOf("0.40 radii", "1.5 /min", "50%", "180 BPM", "8 throws", "12%"),
+            listOf("0.40 radii", "50%", "180 BPM", "8 throws", "12%"),
             charts.map { it.text(it.trend.last()) },
         )
     }

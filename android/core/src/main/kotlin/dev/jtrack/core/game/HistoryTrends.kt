@@ -18,7 +18,6 @@ enum class HistoryChartId(
     val onByDefault: Boolean,
 ) {
     SPREAD("Spread of peaks", true),
-    DROPS("Drops per minute", true),
     ACCURACY("Accuracy", true),
     PRACTICE("Practice calendar", true),
     TEMPO("Tempo", false),
@@ -28,6 +27,12 @@ enum class HistoryChartId(
 
 /** The charts shown until the player chooses others. */
 val DEFAULT_HISTORY_CHARTS: Set<HistoryChartId> = HistoryChartId.entries.filter { it.onByDefault }.toSet()
+
+/**
+ * The totals tiles the app shows: the web's without the drops per minute, which counts every 2 s without a scored
+ * throw as a drop, so pauses and missed throws too.
+ */
+fun appKpis(records: List<RoundRecord>): List<Kpi> = historyKpis(records).filter { it.label != DROPS_KPI_LABEL }
 
 /** How many rounds with a value the trend needs before it is drawn. */
 const val TREND_MIN_ROUNDS = 3

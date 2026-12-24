@@ -204,7 +204,7 @@ class HistoryTest {
     }
 
     @Test
-    fun showsFourChartsAndTheOthersWhenSwitchedOn() {
+    fun showsTheDefaultChartsAndTheOthersWhenSwitchedOn() {
         show()
         for (id in DEFAULT_HISTORY_CHARTS) reveal(id.title)
         assertTrue(runCatching { reveal("Tempo") }.isFailure)

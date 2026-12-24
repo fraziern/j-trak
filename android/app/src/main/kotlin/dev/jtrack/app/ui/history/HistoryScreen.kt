@@ -63,11 +63,11 @@ import dev.jtrack.core.game.HistoryFilter
 import dev.jtrack.core.game.RoundRecord
 import dev.jtrack.core.game.SHOWN_ROUNDS
 import dev.jtrack.core.game.ThumbDot
+import dev.jtrack.core.game.appKpis
 import dev.jtrack.core.game.bestRounds
 import dev.jtrack.core.game.choiceGroups
 import dev.jtrack.core.game.filterRounds
 import dev.jtrack.core.game.hasOlderRounds
-import dev.jtrack.core.game.historyKpis
 import dev.jtrack.core.game.patternsOf
 import dev.jtrack.core.game.practiceDays
 import dev.jtrack.core.game.roundsOf
@@ -261,7 +261,7 @@ fun HistoryScreen(
             if (shown.isNotEmpty()) {
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (kpi in historyKpis(shown)) {
+                        for (kpi in appKpis(shown)) {
                             Column(Modifier.background(CARD, MaterialTheme.shapes.medium).padding(12.dp)) {
                                 Text(
                                     kpi.value,

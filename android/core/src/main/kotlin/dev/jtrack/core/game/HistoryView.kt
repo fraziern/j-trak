@@ -135,6 +135,9 @@ data class Kpi(
     val note: String? = null,
 )
 
+/** The tile the Android screen leaves out ([appKpis]). */
+internal const val DROPS_KPI_LABEL = "lowest drops per min"
+
 /** The totals tiles for the (filtered) rounds, oldest first; empty for none. */
 fun historyKpis(records: List<RoundRecord>): List<Kpi> {
     val summary = summarizeHistory(records) ?: return emptyList()
@@ -151,7 +154,7 @@ fun historyKpis(records: List<RoundRecord>): List<Kpi> {
             summary.pointsTrend?.let { "${signed(it)} vs before" } ?: "no trend yet",
         ),
         Kpi(analyzed.maxOfOrNull { it.longestRun }?.toString() ?: "–", "longest run"),
-        Kpi(fixed(lowestDrops, 1), "lowest drops per min"),
+        Kpi(fixed(lowestDrops, 1), DROPS_KPI_LABEL),
     )
 }
 
