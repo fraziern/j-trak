@@ -747,8 +747,6 @@ class LivePipeline(
             } finally {
                 run.previewSlot.release()
             }
-            // The preview needs no more than the display rate
-            Thread.sleep(PREVIEW_PAUSE_MS)
         }
     }
 
@@ -845,7 +843,6 @@ class LivePipeline(
 
         private const val MODEL_SIZE_PX = 416
         private const val PREVIEW_WIDTH_PX = 640
-        private const val PREVIEW_PAUSE_MS = 8L
         private const val RING = 3
         private const val EMA_ALPHA = 0.1
         private const val NS_PER_MS = 1e6

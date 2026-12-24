@@ -13,7 +13,8 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N6 | Built for the cover screen. The live tests up to No Practice mode passed; the last part (camera permission, Back, split screen) still needs its live test. Everything for the inner screen and folding is deferred *(user, 2026-12-23)*, see N6. |
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
-> | N9 to N11 | Not started. |
+> | N9 | Started: the release build worth measuring and the lighter screen work are built and benchmarked on the Fold; the live test with balls is open. Heat, GPU/NPU and interruptions are not started. |
+> | N10, N11 | Not started. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
@@ -273,8 +274,31 @@ Psychedelic (removed since) cost about 4 ms more at the 90th percentile, but Bal
 
 *Done when:* Beat mode is usable on the phone with the speaker and is measured on Bluetooth (the limit is written down if it is not), and each mode and look matches the web behavior in a side-by-side check.
 
+*Trail colors (2026-12-23, branch `fix/android-trail-colors`).* The user saw wrong trail colors. A trail took the hue learned from all the bright pixels in the ball's box, and for a dull ball in a dim room those are the hands and the warm wall. Now the color name most of a track's recent boxes had decides: the learned hue is used only if it fits that name, else the name's own hue (`trailColor` in `BallTrail.kt`). The tracker's own hue, and so tracking and scoring, are unchanged. This differs from the web app, which still draws the learned hue. Three recorded rounds (red, blue and purple plain balls, dark shirt) replayed through the tracker, trails of balls clear of the hands, true color from the video's pixels: purple right 15 → 96%, blue 90 → 100%, red 98 → 100%. The user confirmed the colors on the Fold. *Still open (no retrain for now; the user, 2026-12-23):* on those rounds the detector named the regular blue ball `lightblue` in 56% of its boxes and purple `red` in 8%, which needs labeled frames and a retrain.
+
 ### N9 Performance, heat and robustness (L)
 **First, a build worth measuring** (best-practices review, 2026-12-19): a minified `release` build (R8 with the ONNX Runtime JNI kept) signed with the local debug key, because [debug builds are slower](https://developer.android.com/develop/ui/compose/performance) and every number so far comes from one; a Baseline Profile and a Macrobenchmark of startup and a round. **Then the screen's work per frame:** `LiveScreen` reads the camera picture's state at its top, so each new picture can recompose much of the screen. Measure it, then split the picture from the game state and [read it only while drawing](https://developer.android.com/develop/ui/compose/performance/bestpractices), and either move the preview to a `SurfaceView` or drop that from N2. Collect flows with `collectAsStateWithLifecycle`.
+
+*Built and benchmarked on the Fold 7 (2026-12-23); no live test with balls yet:*
+
+- **Release build:** R8 shrinks code and resources, and keeps ONNX Runtime's classes, which its native code finds by name. The APK went from 62.6 to 55.6 MB. A `benchmark` build type (the release build under its own application ID) and the module `android/benchmark` measure a cold start and the frames of a 15 s round, and record the Baseline Profile (`app/src/main/baseline-prof.txt`).
+- **Screen work:** the controls recompose only when something they show changes (`ControlsView`), and the picture is read only while drawing. Flows are collected with `collectAsStateWithLifecycle`.
+- **Preview:** its color conversion takes 1.0 ms instead of 2.5 to 2.8 ms in a desktop Java test at 640x360 (no gain on pure noise), with every pixel the same as before. The fixed 8 ms pause after each picture is gone, so the preview may show more pictures per second; if that costs heat or detections, the pause comes back.
+
+*To compare with (Fold 7, 30 s of a round, before these changes, release build without R8):* 1,134 frames, 1.06% janky, p90 8 ms, p95 9 ms; preview 37 to 38 per second, conversion 11 to 16 ms; detections 20 per second, falling to 14 as the phone warmed from "light" to "moderate".
+
+*Measured with `SpeedTest` (Fold 7, on USB power, already warm, no balls in view, so no trails were drawn):*
+
+| | Without the profile | With it |
+| --- | --- | --- |
+| Cold start, median of 5 (range) | 243 ms (213 to 318) | 183 ms (167 to 250) |
+| Frame CPU time, p50 / p95 / p99 | 3.7 / 5.5 / 9.8 ms | 3.9 / 5.8 / 8.1 ms |
+| Frame deadline, p99 | met by 0.3 ms | met by 4.7 ms |
+| Preview per second | 39 to 49 | 38 to 51 |
+| Conversion | 7 to 16 ms | 7 to 17 ms |
+| Detections per second | 6 to 18 | 8 to 16 |
+
+At least 99% of the frames met their deadline, so the preview stays on the Compose canvas. **Heat is the problem:** the phone reported "severe" within about 10 s of the first round in both runs, and detection took 42 to 100 ms. Not known: how much of that is the removed preview pause (the preview shows more pictures than before), the USB charging, or the warm start. Compare with and without the pause from the same temperature before building the thermal cadence.
 
 Turns the 9.2 measurements into guarantees. Thermal-aware cadence using `PowerManager.getCurrentThermalStatus` and the thermal headroom API (more frames per detection, or a fall back to `ball-320`, as the phone heats; the HUD says so), starting from the 13 detections per second measured at "moderate" in N5; headroom is read [at most every 10 seconds](https://developer.android.com/games/optimize/adpf/thermal), needs API 30 (the status API 29), and is used beside the status, which some phones always report as "none"; thread counts tuned (4 against 2); a time-boxed look at a GPU or NPU path (ONNX Runtime QNN on the Snapdragon NPU, or the LiteRT GPU delegate with the model converted), kept only if it beats 36 ms cold and does not slow when hot; frame-drop and camera-error handling; interruption flows (a call, backgrounding, another app taking the camera); a heat notice before a long session; JankStats for the UI.
 

@@ -919,6 +919,7 @@ class TrackManager(
             lastRisingSec = t.lastRisingSec,
             trail = t.trail,
             sizePx = t.sizePx,
+            colorClassId = t.classVotes.maxByOrNull { it.value }?.key,
         )
     }
 

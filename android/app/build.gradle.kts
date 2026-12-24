@@ -31,9 +31,22 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false // R8 with the ONNX Runtime JNI kept comes in N10
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // For measuring on your own phone only: -PjtrakLocalRelease installs over a debug build (docs/android.md)
             if (providers.gradleProperty("jtrakLocalRelease").isPresent) signingConfig = signingConfigs.getByName("debug")
+        }
+        // The release build under its own application ID, for :benchmark to install, clear and remove: the app you play
+        // with keeps its setup and history. -PjtrakProfile keeps the names, to make a Baseline Profile from.
+        create("benchmark") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            val profiling = providers.gradleProperty("jtrakProfile").isPresent
+            isMinifyEnabled = !profiling
+            isShrinkResources = !profiling
         }
     }
 
@@ -135,12 +148,14 @@ dependencies {
     implementation(libs.onnxruntime.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.window)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

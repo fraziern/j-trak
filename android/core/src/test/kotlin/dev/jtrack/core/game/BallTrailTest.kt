@@ -1,6 +1,7 @@
 package dev.jtrack.core.game
 
 import dev.jtrack.core.detect.ColorSample
+import dev.jtrack.core.detect.ballColorNames
 import dev.jtrack.core.track.Track
 import dev.jtrack.core.track.TrackStatus
 import dev.jtrack.core.track.TrailPoint
@@ -47,6 +48,41 @@ class BallTrailTest {
             assertTrue(ballTrail(track(coastSec = 0.2), 720.0, style).isEmpty())
         }
         assertTrue(ballTrail(track(), 720.0, TrailStyle.OFF).isEmpty())
+    }
+
+    private fun hueOf(
+        name: String?,
+        learnedHueDeg: Double?,
+    ): Hsl =
+        trailColor(
+            track().copy(
+                color = learnedHueDeg?.let { ColorSample(it, 0.5, 0.5, 50) },
+                colorClassId = name?.let { ballColorNames.indexOf(it) },
+            ),
+        )
+
+    @Test
+    fun aHueFromTheHandsOrTheWallIsNotTheBalls() {
+        for (skinOrWall in listOf(5.0, 28.0, 342.0, 217.0)) assertEquals(275.0, hueOf("purple", skinOrWall).hueDeg, 0.0)
+        assertEquals(357.0, hueOf("red", 40.0).hueDeg, 0.0)
+        assertEquals(1.0, hueOf("white", 20.0).lightness, 0.0)
+        assertEquals("no pixels with color", 275.0, hueOf("purple", null).hueDeg, 0.0)
+    }
+
+    @Test
+    fun aHueThatFitsTheNameIsKept() {
+        assertEquals(4.0, hueOf("red", 4.0).hueDeg, 0.0)
+        assertEquals(290.0, hueOf("purple", 290.0).hueDeg, 0.0)
+        // The detector mixes these two names up; the trail must not change with them.
+        assertEquals(hueOf("blue", 215.0), hueOf("lightblue", 215.0))
+    }
+
+    @Test
+    fun aBallWithoutANamedColorKeepsItsLearnedHue() {
+        for (name in listOf("unknown", null)) {
+            assertEquals(40.0, hueOf(name, 40.0).hueDeg, 0.0)
+            assertEquals(1.0, hueOf(name, null).lightness, 0.0)
+        }
     }
 
     // ---- against the web's own drawing (`tools/exportTrailGolden.ts`)

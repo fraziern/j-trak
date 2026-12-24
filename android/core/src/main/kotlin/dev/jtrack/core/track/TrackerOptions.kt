@@ -209,6 +209,8 @@ data class Track(
     val lastRisingSec: Double,
     val trail: List<TrailPoint>,
     val sizePx: Double,
+    /** The color class most of its recent boxes had (`unknown` never counts); null before any. For display only. */
+    val colorClassId: Int? = null,
 )
 
 /** The balls that are known for sure: in flight or caught (active), or held (dormant). */

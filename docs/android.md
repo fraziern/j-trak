@@ -15,7 +15,7 @@ Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../a
 ./gradlew :app:testDebugUnitTest # JVM unit tests of the app module
 ./gradlew :app:lintDebug        # Android lint
 ./gradlew :core:detekt          # static analysis on core (no unsafe casts, no !!)
-./gradlew ktlintCheck           # style, both modules (ktlintFormat fixes)
+./gradlew ktlintCheck           # style, all modules (ktlintFormat fixes)
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:connectedDebugAndroidTest -PjtrakEmulatorAbi=x86_64 # instrumented tests on an emulator (below)
 ```
@@ -34,7 +34,17 @@ To open the web app's dev pages (for example `/fpstest.html`) in the phone's Chr
 
 Debug builds use the Android debug key that Gradle creates; nothing to set up. Release signing (a keystore that never goes in the repo) comes in N10.
 
-**Measuring speed:** a debug build runs slower than a real one. `./gradlew :app:assembleRelease -PjtrakLocalRelease` makes `app/build/outputs/apk/release/app-release.apk`, a release build signed with the debug key, so `adb install -r` puts it over a debug build and keeps the setup and history. Then `adb shell cmd package compile -m speed -f dev.jtrack.app` compiles it fully, as the phone does by itself over time. Never distribute it. Every 5 s the app logs its rates (`adb logcat -s jtrak`): capture, detection, and how often the preview is shown and how long its conversion takes.
+**Measuring speed:** a debug build runs slower than a real one. `./gradlew :app:assembleRelease -PjtrakLocalRelease` makes `app/build/outputs/apk/release/app-release.apk`, a release build (shrunk by R8) signed with the debug key, so `adb install -r` puts it over a debug build and keeps the setup and history. Then `adb shell cmd package compile -m speed -f dev.jtrack.app` compiles it fully, as the phone does by itself over time. Never distribute it. Every 5 s the app logs its rates (`adb logcat -s jtrak`): capture, detection, and how often the preview is shown and how long its conversion takes.
+
+**R8:** `app/proguard-rules.pro` keeps ONNX Runtime's classes, because its native code finds them by name. A library that is reached from native code or by reflection needs a rule there too, and that only shows when the release build runs, so try one on a phone after adding a library.
+
+**Benchmarks:** the module `benchmark` drives a separate copy of the app (`dev.jtrack.app.benchmark`, a release build), so your own app, setup and history are not touched. Close J-Trak first, since both use the camera. With the phone awake and unlocked, and named by its serial from `adb devices`:
+
+```bash
+ANDROID_SERIAL=<phone> ./gradlew :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.jtrack.benchmark.SpeedTest
+```
+
+`SpeedTest` times five cold starts and the frames of three 15 s rounds. To record a Baseline Profile (the code Android compiles at install), run the class `BaselineProfile` with `-PjtrakProfile`, which keeps the names, and copy the `*-baseline-prof.txt` it leaves under `benchmark/build/outputs/connected_android_test_additional_output/` to `app/src/main/baseline-prof.txt`.
 
 ## Checks
 

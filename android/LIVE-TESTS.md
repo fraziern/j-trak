@@ -305,6 +305,34 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ---
 
+## N9: release build and screen work (branch `feature/android-n9-performance`, benchmarked, live test open)
+
+Build and install the shrunk release build over your app (setup and history stay). From `android/`, in PowerShell:
+
+```powershell
+./gradlew :app:assembleRelease -PjtrakLocalRelease
+adb -s RFCY715QAPR install -r app/build/outputs/apk/release/app-release.apk
+adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
+```
+
+1. **It runs.** Open the app. [ ] Your setup and history are still there. [ ] The picture shows, and balls get boxes or trails (the detector works in the shrunk build). [ ] No line starting with `error:`.
+2. **The controls keep up.** Play a one-minute round with sound on. [ ] Points, hits, tempo and the clock change as they did before. [ ] Hits flash and sound at once. [ ] Stop shows the summary.
+3. **Settings while the camera runs.** Open the menu, change a trail look, and move a target. [ ] Each shows at once.
+4. **Leave and return.** Go Home during a round, wait 10 s, come back. [ ] The picture returns.
+5. **Speed.** Let the phone cool for 5 minutes, then start a round, run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app reset`, and after 30 s of juggling run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app` and `adb -s RFCY715QAPR logcat -d -s jtrak`. Before: 1.06% janky, p90 8 ms, p95 9 ms, preview 37 to 38 per second, conversion 11 to 16 ms, detections 20 falling to 14 per second.
+
+**Result:**
+
+## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
+
+Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue and purple). Install the build as in the N9 section above. Settings: a trail look that uses the ball's color.
+
+1. **Each ball keeps its color.** Play a one-minute round. [ ] The purple ball's trail is purple, not red or orange. [ ] The blue ball's is blue. [ ] The red ball's is red.
+2. **No flicker.** [ ] A trail does not change color during a throw. (A rare short change, when the detector misnames a ball, can still happen.)
+3. **White balls.** Play a short round with the white ones. [ ] Their trails are white.
+
+**Result:** (2026-12-23, on the Fold) The user: "trail colors look right now".
+
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 
 Menu button, scroll to **Advanced**.
