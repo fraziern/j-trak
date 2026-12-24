@@ -334,7 +334,7 @@ Install the build as in the N9 section above. Settings: Tracker details on, targ
 5. **A round.** Play a one-minute round. [ ] It never rests during the countdown or the round. [ ] The first throws count. [ ] With the summary up, it rests.
 6. **Heat.** Let the phone cool again, then leave the app open for 2 minutes with no balls moving. Heat after 45 s: [ ] and after 2 minutes: [ ] (the `thermal` value; before, "moderate" after 45 s).
 
-**Result:**
+**Result:** (2026-12-23, on the Fold) Step 6, on battery, no balls in view, from the app's log: "none" from the start until 145 s, "light" at 150 s; it rested at 4 to 6 detections per second the whole time (step 1). Steps 2 to 5 are open.
 
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
