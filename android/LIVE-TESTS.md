@@ -335,8 +335,8 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 ## Settings tray (branch `fix/android-settings-tray`, built, not yet tested)
 
-1. **Scrolling back up.** Open the settings and scroll to the bottom. Pull the list back to its top, slowly and then with quick flicks, and keep pulling at the top. [ ] The tray never moves down.
-2. **Closing it.** [ ] Dragging the handle down, tapping outside and Back each still close it.
+1. **Scrolling back up.** Open the settings and scroll to the bottom. Pull the list back to its top, slowly and then with quick flicks. [ ] The swipe that reaches the top does not move the tray.
+2. **Closing it.** With the list at its top, lift your finger and swipe down in the middle of the tray. [ ] It closes (it may stop half open first). [ ] Android's own panel stays out of it. [ ] Tapping outside and Back each still close it.
 3. **History.** Open the history, tap **Settings**, and repeat 1 and 2. [ ] The same.
 
 **Result:**

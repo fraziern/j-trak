@@ -82,7 +82,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -985,7 +984,7 @@ private fun SettingsSheet(
     if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
     ModalBottomSheet(onDismissRequest = close) {
         Column(
-            Modifier.padding(horizontal = 24.dp).nestedScroll(KeepSheetOpen).verticalScroll(rememberScrollState()),
+            Modifier.padding(horizontal = 24.dp).sheetScroll(),
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
             Stepper("Round length", drillLabel(g.round.drillSec), idle, { game.stepDrill(-1) }, { game.stepDrill(1) })

@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -55,9 +52,9 @@ import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
 import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.pipeline.shownRoundOf
-import dev.jtrack.app.ui.KeepSheetOpen
 import dev.jtrack.app.ui.SwitchRow
 import dev.jtrack.app.ui.dashboard.RoundDashboard
+import dev.jtrack.app.ui.sheetScroll
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.APP_WEB
 import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
@@ -461,13 +458,7 @@ private fun SettingsSheet(
     close: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = close) {
-        Column(
-            Modifier
-                .padding(horizontal = 24.dp)
-                .nestedScroll(KeepSheetOpen)
-                .verticalScroll(rememberScrollState())
-                .testTag(HISTORY_SETTINGS_SHEET),
-        ) {
+        Column(Modifier.padding(horizontal = 24.dp).testTag(HISTORY_SETTINGS_SHEET).sheetScroll()) {
             Text("Round cards", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             SwitchRow("Peak thumbnails", thumbnails, onChange = onThumbnails)
             Text("Charts to show", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))

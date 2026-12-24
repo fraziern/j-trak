@@ -182,14 +182,25 @@ class HistoryTest {
     private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(HISTORY_SETTINGS_SHEET)))
 
     @Test
-    fun pullingTheSettingsBackToTheirTopDoesNotCloseThem() {
+    fun onlyASwipeFromTheTopOfTheSettingsClosesThem() {
         show()
         compose.onNodeWithText("Settings").performClick()
         val list = compose.onNodeWithTag(HISTORY_SETTINGS_SHEET)
-        repeat(2) { list.performTouchInput { swipeUp() } }
-        repeat(4) { list.performTouchInput { swipeDown() } } // more than it takes to reach the top
+        list.performTouchInput { swipeUp() } // opens the sheet fully
+        inSheet("Round cards").performScrollTo()
+        // A little down the list, then one swipe that goes far past its top.
+        list.performTouchInput { swipeUp(startY = bottom - 1, endY = bottom - 200, durationMillis = 600) }
+        list.performTouchInput { swipeDown() }
         compose.waitForIdle()
-        inSheet("Peak thumbnails").assertIsDisplayed()
+        inSheet("Round cards").assertIsDisplayed()
+        // From the top: at most half open after the first, closed after the second.
+        repeat(2) {
+            if (compose.onAllNodesWithTag(HISTORY_SETTINGS_SHEET).fetchSemanticsNodes().isNotEmpty()) {
+                list.performTouchInput { swipeDown() }
+                compose.waitForIdle()
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(HISTORY_SETTINGS_SHEET).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
