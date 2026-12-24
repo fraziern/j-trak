@@ -327,25 +327,25 @@ adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
 
 Install the build as in the N9 section above. Settings: Tracker details on, targets set. Let the phone cool for 5 minutes first.
 
-1. **It rests.** Open the app and put the balls down or hold them still. [ ] After a few seconds the `detect` line says about 5/s and "(resting)".
-2. **It wakes.** Juggle without starting a round. [ ] "(resting)" goes away. [ ] Throws leave dots and make their sounds as before; at most the first one or two are missing. [ ] About 5 s after you stop, it rests again.
-3. **Match my throws.** Juggle about 10 throws, then use Match my throws in the settings. [ ] It sets a sensible tempo.
-4. **Setting targets.** Turn Edit targets on. [ ] It does not rest. Turn it off. [ ] It rests again.
-5. **A round.** Play a one-minute round. [ ] It never rests during the countdown or the round. [ ] The first throws count. [ ] With the summary up, it rests.
+1. **It rests.** Open the app and put the balls down or hold them still. [x] After a few seconds the `detect` line says about 5/s and "(resting)".
+2. **It wakes.** Juggle without starting a round. [x] "(resting)" goes away. [x] Throws leave dots and make their sounds as before; at most the first one or two are missing. [x] About 5 s after you stop, it rests again.
+3. **Match my throws.** Juggle about 10 throws, then use Match my throws in the settings. [x] It sets a sensible tempo.
+4. **Setting targets.** Turn Edit targets on. [x] It does not rest. Turn it off. [x] It rests again.
+5. **A round.** Play a one-minute round. [x] It never rests during the countdown or the round. [x] The first throws count. [x] With the summary up, it rests.
 6. **Heat.** Let the phone cool again, then leave the app open for 2 minutes with no balls moving. Heat after 45 s: [ ] and after 2 minutes: [ ] (the `thermal` value; before, "moderate" after 45 s).
 
-**Result:** (2026-12-23, on the Fold) Step 6, on battery, no balls in view, from the app's log: "none" from the start until 145 s, "light" at 150 s; it rested at 4 to 6 detections per second the whole time (step 1). Steps 2 to 5 are open.
+**Result:** (2026-12-23, on the Fold) Step 6, on battery, no balls in view, from the app's log: "none" from the start until 145 s, "light" at 150 s; it rested at 4 to 6 detections per second the whole time (step 1). Steps 2 to 5 passed (2026-12-24).
 
 ## N9: preview cap and heat comparison (branch `feature/android-n9-heat`)
 
 Install the build as in the N9 section above. Tracker details on, targets set. In the settings, hold the title **Advanced** for a second: Preview, Detections and Detector threads appear below it.
 
 1. **The picture.** Juggle with Preview at 30/s, then at "No cap". [x] 30/s looks smooth enough, trails and hit flashes too.
-2. **Threads.** Set Detector threads to 2. [ ] The picture stops for a moment and comes back. [ ] Close the app and open it again: the setting is still 2. Set it back to 4.
+2. **Threads.** Set Detector threads to 2. [x] The picture stops for a moment and comes back. [x] Close the app and open it again: the setting is still 2. Set it back to 4.
 3. **Heat, preview.** On battery, `thermal` at "none", no balls moving: open the app for 3 minutes with Preview at "No cap". Cool down for the same time, then again with 30/s. Plug the phone in after each run, so the log can be read.
 4. **Heat, rounds.** No juggling needed: a round runs the detector at full speed with no balls in view. Round length off, Record the camera in rounds off, Preview at 30/s. After 15 minutes of cooling, unplugged with the screen off, start a round, leave it for 8 minutes, press Stop and plug the phone in. Once with Detections at "No cap", once at 15/s.
 
-**Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Step 4: the 15/s cap saves little: about 4% less power over the first 5 minutes, and the same warming (+5.8 °C without the cap, +5.7 °C with it); details in SPEC N9. Detection in rounds stays uncapped _(user, 2026-12-24)_. Step 1: 30/s looks smooth enough. Step 2 is open.
+**Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Step 4: the 15/s cap saves little: about 4% less power over the first 5 minutes, and the same warming (+5.8 °C without the cap, +5.7 °C with it); details in SPEC N9. Detection in rounds stays uncapped _(user, 2026-12-24)_. Step 1: 30/s looks smooth enough. Step 2 passed.
 
 ## N9: slow icon and beep delay (branch `feature/android-n9-heat`)
 
