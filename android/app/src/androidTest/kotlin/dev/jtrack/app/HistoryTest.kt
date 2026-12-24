@@ -30,6 +30,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -177,6 +180,28 @@ class HistoryTest {
     }
 
     private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(HISTORY_SETTINGS_SHEET)))
+
+    @Test
+    fun onlyASwipeFromTheTopOfTheSettingsClosesThem() {
+        show()
+        compose.onNodeWithText("Settings").performClick()
+        val list = compose.onNodeWithTag(HISTORY_SETTINGS_SHEET)
+        list.performTouchInput { swipeUp() } // opens the sheet fully
+        inSheet("Round cards").performScrollTo()
+        // A little down the list, then one swipe that goes far past its top.
+        list.performTouchInput { swipeUp(startY = bottom - 1, endY = bottom - 200, durationMillis = 600) }
+        list.performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        inSheet("Round cards").assertIsDisplayed()
+        // From the top: at most half open after the first, closed after the second.
+        repeat(2) {
+            if (compose.onAllNodesWithTag(HISTORY_SETTINGS_SHEET).fetchSemanticsNodes().isNotEmpty()) {
+                list.performTouchInput { swipeDown() }
+                compose.waitForIdle()
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(HISTORY_SETTINGS_SHEET).fetchSemanticsNodes().isEmpty() }
+    }
 
     @Test
     fun showsFourChartsAndTheOthersWhenSwitchedOn() {

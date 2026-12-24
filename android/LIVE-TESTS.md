@@ -315,10 +315,10 @@ adb -s RFCY715QAPR install -r app/build/outputs/apk/release/app-release.apk
 adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
 ```
 
-1. **It runs.** Open the app. [ ] Your setup and history are still there. [ ] The picture shows, and balls get boxes or trails (the detector works in the shrunk build). [ ] No line starting with `error:`.
-2. **The controls keep up.** Play a one-minute round with sound on. [ ] Points, hits, tempo and the clock change as they did before. [ ] Hits flash and sound at once. [ ] Stop shows the summary.
-3. **Settings while the camera runs.** Open the menu, change a trail look, and move a target. [ ] Each shows at once.
-4. **Leave and return.** Go Home during a round, wait 10 s, come back. [ ] The picture returns.
+1. **It runs.** Open the app. [x ] Your setup and history are still there. [ x] The picture shows, and balls get boxes or trails (the detector works in the shrunk build). [ x] No line starting with `error:`.
+2. **The controls keep up.** Play a one-minute round with sound on. [ x] Points, hits, tempo and the clock change as they did before. [ x] Hits flash and sound at once. [x ] Stop shows the summary.
+3. **Settings while the camera runs.** Open the menu, change a trail look, and move a target. [ x] Each shows at once.
+4. **Leave and return.** Go Home during a round, wait 10 s, come back. [x ] The picture returns.
 5. **Speed.** Let the phone cool for 5 minutes, then start a round, run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app reset`, and after 30 s of juggling run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app` and `adb -s RFCY715QAPR logcat -d -s jtrak`. Before: 1.06% janky, p90 8 ms, p95 9 ms, preview 37 to 38 per second, conversion 11 to 16 ms, detections 20 falling to 14 per second.
 
 **Result:**
@@ -333,6 +333,14 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 
 **Result:** (2026-12-23, on the Fold) The user: "trail colors look right now".
 
+## Settings tray (branch `fix/android-settings-tray`, tested 2026-12-23)
+
+1. **Scrolling back up.** Open the settings and scroll to the bottom. Pull the list back to its top, slowly and then with quick flicks. [ ] The swipe that reaches the top does not move the tray.
+2. **Closing it.** With the list at its top, lift your finger and swipe down in the middle of the tray. [ ] It closes (it may stop half open first). [ ] Android's own panel stays out of it. [ ] Tapping outside and Back each still close it.
+3. **History.** Open the history, tap **Settings**, and repeat 1 and 2. [ ] The same.
+
+**Result:** (2026-12-23, on the Fold) The user: "the tray closes right now".
+
 ## Beep delay (branch `exp/android-tracker-rise`, built, not yet tested)
 
 Menu button, scroll to **Advanced**.
@@ -343,7 +351,7 @@ Menu button, scroll to **Advanced**.
 4. **Off.** Set it back to Off. [ ] Tones come as soon as each peak is found, as before.
 5. **Saved.** Set 120 ms, close the app completely and reopen. [ ] It still reads 120 ms.
 
-**Result:** (write here)
+**Result:** passed
 
 ## Record the camera in rounds (branch `exp/android-tracker-rise`, built, not yet tested)
 
@@ -356,7 +364,7 @@ Menu button, scroll to **Advanced**. Tracker details on.
 5. **Background.** Start a round, then press Home mid-round. [ ] On return the files for that round are there and the MP4 plays (it ended cleanly).
 6. **Off.** Turn it off. [ ] The camera restarts, the HUD line no longer says "records rounds", and the next round makes no MP4.
 
-**Result:** (write here)
+**Result:** passed
 
 ## Shutter (branch `exp/android-tracker-rise`, built, not yet tested)
 
