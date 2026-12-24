@@ -345,7 +345,7 @@ Install the build as in the N9 section above. Tracker details on, targets set. I
 3. **Heat, preview.** On battery, `thermal` at "none", no balls moving: open the app for 3 minutes with Preview at "No cap". Cool down for the same time, then again with 30/s. Plug the phone in after each run, so the log can be read.
 4. **Heat, rounds.** No juggling needed: a round runs the detector at full speed with no balls in view. Round length off, Record the camera in rounds off, Preview at 30/s. After 15 minutes of cooling, unplugged with the screen off, start a round, leave it for 8 minutes, press Stop and plug the phone in. Once with Detections at "No cap", once at 15/s.
 
-**Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Steps 1, 2 and 4 are open.
+**Result:** (2026-12-24, on the Fold) Step 3: no difference between "No cap" and 30/s at rest (about 1,020 and 1,010 mA, 38.3 °C skin temperature after 8 minutes in both, always "none"). Step 4: the 15/s cap saves little: about 4% less power over the first 5 minutes, and the same warming (+5.8 °C without the cap, +5.7 °C with it); details in SPEC N9. Steps 1 and 2 are open, and step 4 with fewer detector threads.
 
 ## Trail colors (branch `fix/android-trail-colors`, tested 2026-12-23)
 
