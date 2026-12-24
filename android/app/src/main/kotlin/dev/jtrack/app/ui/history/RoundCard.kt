@@ -144,6 +144,7 @@ private fun CardText(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             BigNumber("%,d".format(r.points), "pts", textScale)
             text.hit?.let { BigNumber(it, "hit", textScale) }
+            BigNumber("%,d".format(text.throws), if (text.throws == 1) "throw" else "throws", textScale)
             if (best) {
                 Text(
                     "★ Best",
@@ -155,7 +156,7 @@ private fun CardText(
             }
         }
         Text(text.what, color = Color.White, fontSize = 14.sp * textScale)
-        Text(listOfNotNull(ended, text.drops).joinToString(" · "), color = MUTED, fontSize = 13.sp * textScale)
+        Text(listOfNotNull(ended, text.tempo).joinToString(" · "), color = MUTED, fontSize = 13.sp * textScale)
     }
 }
 

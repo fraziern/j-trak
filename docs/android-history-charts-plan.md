@@ -28,6 +28,8 @@ Off by default, switched on in the panel: **Tempo** (BPM), **Longest run without
   - Tapping a day shows its date, minutes and rounds.
   - It ignores the Length, Balls and Pattern filters (practice is practice) and says so. It does follow **Played in**.
 
+**No drops per minute (2026-12-24).** The user had the Drops per minute chart removed, so three charts show by default and six can be chosen.
+
 **Shorter (2026-12-21).** The user asked for a more compact calendar with about half the days, without full weeks per column, and round cards of at most two lines with icons. The calendar now has three-day columns and puts a tapped day's details in place of its summary line. A card shows the date, length, balls and pattern, then points, share of hits, drops per minute and spread (`roundCardNumbers`), with icon buttons for Open, Edit and Delete; long lines end in an ellipsis.
 
 Six charts leave the screen entirely: Points, Peak height and width spread, Time juggling, Throws, and the two start-to-end changes. Their data stays in the records and the export, and points and throws still show in the tiles or round cards.

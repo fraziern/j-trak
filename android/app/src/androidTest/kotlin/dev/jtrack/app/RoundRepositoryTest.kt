@@ -9,6 +9,7 @@ import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
 import dev.jtrack.core.game.MAX_RECORDS
 import dev.jtrack.core.game.parseExport
+import dev.jtrack.core.game.roundStops
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,6 +69,20 @@ class RoundRepositoryTest {
             val out = StringWriter()
             assertEquals(3, repo.export(out))
             assertEquals(parseExport(golden), parseExport(out.toString()))
+        }
+
+    @Test
+    fun fillsInTheStopsOfRoundsSavedWithoutThemOnce() =
+        runBlocking {
+            repo.import(golden)
+            val before = repo.records()
+            assertEquals(2, repo.fillStops()) // the third has no detail
+            val after = repo.records()
+            assertNull(after[1].stops)
+            val detail = repo.detail(after[0].endedAtMs)!!
+            assertEquals(roundStops(detail.throws, detail.endSec), after[0].stops)
+            assertEquals(before, after.map { it.copy(stops = null) })
+            assertEquals(0, repo.fillStops())
         }
 
     @Test

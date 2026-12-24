@@ -35,20 +35,37 @@ class HistoryTrendsTest {
     }
 
     @Test
-    fun fourChartsShowByDefault() {
+    fun threeChartsShowByDefault() {
         assertEquals(
-            listOf(HistoryChartId.SPREAD, HistoryChartId.DROPS, HistoryChartId.ACCURACY, HistoryChartId.PRACTICE),
+            listOf(HistoryChartId.SPREAD, HistoryChartId.ACCURACY, HistoryChartId.PRACTICE),
             DEFAULT_HISTORY_CHARTS.toList(),
         )
     }
 
     @Test
+    fun theTilesLeaveOutDropsPerMinute() {
+        assertEquals(
+            listOf("rounds", "best points", "average points", "accuracy", "last 5 rounds", "longest run"),
+            appKpis(listOf(round("2026-12-20T12:00:00Z", analysis = analysis(0.4)))).map { it.label },
+        )
+    }
+
+    @Test
+    fun theLongestRunIsTheOneWithoutAStop() {
+        val r = round("2026-12-20T12:00:00Z", analysis = analysis(0.4))
+
+        fun run(records: List<RoundRecord>) = appKpis(records).single { it.label == "longest run" }.value
+        assertEquals("7", run(listOf(r.copy(stops = RoundStops(1, 7)), r.copy(stops = RoundStops(2, 5)), r)))
+        assertEquals("–", run(listOf(r)))
+    }
+
+    @Test
     fun everyLineChartHasAWebSpecAndComesInOrder() {
-        val rounds = List(3) { round("2026-12-20T12:00:00Z", analysis = analysis(0.4)) }
+        val rounds = List(3) { round("2026-12-20T12:00:00Z", analysis = analysis(0.4)).copy(stops = RoundStops(1, 7)) }
         val charts = trendCharts(rounds, HistoryChartId.entries.toSet())
         assertEquals(HistoryChartId.entries - HistoryChartId.PRACTICE, charts.map { it.id })
         assertEquals(
-            listOf("0.40 radii", "1.5 /min", "50%", "180 BPM", "8 throws", "12%"),
+            listOf("0.40 radii", "50%", "180 BPM", "7 throws", "12%"),
             charts.map { it.text(it.trend.last()) },
         )
     }

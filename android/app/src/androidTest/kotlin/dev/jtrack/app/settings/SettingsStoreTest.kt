@@ -55,7 +55,7 @@ class SettingsStoreTest {
                 assertEquals(charts, store.loadPrefs().historyCharts)
             }
             assertEquals(DEFAULT_HISTORY_CHARTS, historyChartsOf(null))
-            assertEquals(setOf(HistoryChartId.DROPS), historyChartsOf(setOf("DROPS", "A_LATER_CHART")))
+            assertEquals(setOf(HistoryChartId.BEAT), historyChartsOf(setOf("BEAT", "DROPS", "A_LATER_CHART")))
         }
 
     @Test

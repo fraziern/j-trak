@@ -10,13 +10,16 @@ import kotlin.math.sqrt
 /** A third of a round needs this many throws before its accuracy or spread is compared. */
 const val MIN_THIRD_THROWS = 3
 
-/** Throws in a row with no drop (a gap of [DROP_SEC] or more) between them, oldest first. */
-fun runLengths(throwTimesSec: List<Double>): List<Int> {
+/** Throws in a row with no drop (a gap of [minSec] or more) between them, oldest first. */
+fun runLengths(
+    throwTimesSec: List<Double>,
+    minSec: Double = DROP_SEC,
+): List<Int> {
     val times = throwTimesSec.sorted()
     val runs = ArrayList<Int>()
     var current = 0
     times.forEachIndexed { i, t ->
-        if (i > 0 && t - times[i - 1] >= DROP_SEC) {
+        if (i > 0 && t - times[i - 1] >= minSec) {
             runs.add(current)
             current = 0
         }
