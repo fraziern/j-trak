@@ -33,7 +33,6 @@ import dev.jtrack.app.settings.SettingsStore
 import dev.jtrack.app.ui.CameraRequest
 import dev.jtrack.app.ui.LiveScreen
 import dev.jtrack.app.ui.postureOf
-import dev.jtrack.core.detect.YuvColorSpace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -134,12 +133,9 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         updateDisplayRotation() // it may have turned while the app was away
-        // Dev: `am start ... --es clip <file name in the app's external files dir> [--es cs BT709_LIMITED]` runs a clip
-        val clip = intent.getStringExtra("clip")
+        val clip = clipLaunch(BuildConfig.DEBUG, intent::getStringExtra)
         if (clip != null) {
-            val space =
-                intent.getStringExtra("cs")?.let { name -> YuvColorSpace.entries.firstOrNull { it.name.equals(name, true) } }
-            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip), space ?: YuvColorSpace.BT601_FULL)
+            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip.file), clip.colorSpace)
             return
         }
         val granted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED

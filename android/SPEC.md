@@ -14,7 +14,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
-> | N10 | Started (2026-12-25): the application ID, icon, release signing and the About screen are built, not yet run on the Fold. Open: the dev extras in debug builds only, the user guide, developer verification and the first release. |
+> | N10 | Started (2026-12-25): the application ID, icon, release signing and the About screen are built, not yet run on the Fold; the dev extras work in debug builds only. Open: the user guide and the first release. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Not started. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
@@ -345,7 +345,7 @@ From the best-practices review (2026-12-19):
 
 - **Developer verification** (section 10, [DEPLOYMENT.md](DEPLOYMENT.md) section 4) is decided before the application ID and signing key are final, because both are registered with Google.
 - **`android:appCategory="game"`** (A-D10), checked on the inner screen with `targetSdk` 37.
-- **Security:** the dev extras of `MainActivity` (`clip`, `cs`) work in debug builds only; today any app on the phone can send them.
+- **Security:** the dev extras of `MainActivity` (`clip`, `cs`) work in debug builds only, since any app on the phone can send them *(built 2026-12-25, `ClipLaunch.kt`)*.
 - **16 KB memory pages:** every native library must be aligned for them ([required for Google Play updates](https://developer.android.com/guide/practices/page-sizes) from February 1, 2027). Checked 2026-12-19: all four in the APK are (`zipalign -c -P 16 4`); check again when ONNX Runtime is updated.
 
 *Done when:* a signed release APK installs on the Fold from a clean state and passes N11.
