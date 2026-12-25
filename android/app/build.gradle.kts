@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -10,6 +12,16 @@ ksp {
     // The schema is kept in git so a later change can be migrated and tested
     arg("room.schemaLocation", "$projectDir/schemas")
 }
+
+// Where the release key and its password are, outside the repo (DEPLOYMENT.md section 3). Without the file a release
+// APK is built unsigned, which no phone installs.
+val signingFile =
+    file(
+        providers
+            .environmentVariable("JTRAK_SIGNING_PROPERTIES")
+            .orElse(providers.systemProperty("user.home").map { "$it/.jtrak/signing.properties" })
+            .get(),
+    )
 
 android {
     namespace = "dev.jtrack.app"
@@ -29,13 +41,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (signingFile.isFile) {
+            val signing = Properties().apply { signingFile.inputStream().use { load(it) } }
+
+            fun value(name: String) = requireNotNull(signing.getProperty(name)) { "$signingFile has no $name" }
+            create("release") {
+                storeFile = file(value("storeFile"))
+                storePassword = value("storePassword")
+                keyAlias = value("keyAlias")
+                keyPassword = value("storePassword") // a PKCS12 keystore has one password for both
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // For measuring on your own phone only: -PjtrakLocalRelease installs over a debug build (docs/android.md)
-            if (providers.gradleProperty("jtrakLocalRelease").isPresent) signingConfig = signingConfigs.getByName("debug")
+            val local = providers.gradleProperty("jtrakLocalRelease").isPresent
+            signingConfig = signingConfigs.findByName(if (local) "debug" else "release")
         }
         // The release build under its own application ID, for :benchmark to install, clear and remove: the app you play
         // with keeps its setup and history. -PjtrakProfile keeps the names, to make a Baseline Profile from.

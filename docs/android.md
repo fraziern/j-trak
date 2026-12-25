@@ -32,7 +32,7 @@ To open the web app's dev pages (for example `/fpstest.html`) in the phone's Chr
 
 ## Signing
 
-Debug builds use the Android debug key that Gradle creates; nothing to set up. Release signing (a keystore that never goes in the repo) comes in N10.
+Debug builds use the Android debug key that Gradle creates; nothing to set up. Release builds use the release key, which is kept outside the repo ([android/DEPLOYMENT.md](../android/DEPLOYMENT.md) section 3); without it they come out unsigned.
 
 **Measuring speed:** a debug build runs slower than a real one. `./gradlew :app:assembleRelease -PjtrakLocalRelease` makes `app/build/outputs/apk/release/app-release.apk`, a release build (shrunk by R8) signed with the debug key, so `adb install -r` puts it over a debug build and keeps the setup and history. Then `adb shell cmd package compile -m speed -f net.nickfrazier.jtrak` compiles it fully, as the phone does by itself over time. Never distribute it. Every 5 s the app logs its rates (`adb logcat -s jtrak`): capture, detection, and how often the preview is shown and how long its conversion takes.
 

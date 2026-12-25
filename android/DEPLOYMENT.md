@@ -2,7 +2,7 @@
 
 How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 
-> **Status (2026-12-23): the app builds and runs as a debug build** (N5 and N6 are built, their live tests are open); a release build shrunk by R8 exists for measuring (see [../docs/android.md](../docs/android.md), "Signing"), but there is no release signing or distribution yet. Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
+> **Status (2026-12-23): the app builds and runs as a debug build** (N5 and N6 are built, their live tests are open); a release build shrunk by R8 exists for measuring (see [../docs/android.md](../docs/android.md), "Signing"), and release builds are signed with the release key (section 3, 2026-12-25), but nothing is distributed yet. Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
 
 ## 1. What ships
 
@@ -35,14 +35,35 @@ Prerequisites as above, plus `android/local.properties` (see [../docs/android.md
 ```bash
 ./gradlew :core:test                 # the pure logic, on the PC, no device
 ./gradlew :app:assembleDebug         # a debug APK
-./gradlew :app:assembleRelease       # planned (N10): a signed release APK (needs the signing setup in section 3)
+./gradlew :app:assembleRelease       # a release APK, signed if the key is set up (section 3)
 ```
 
 `docs/android.md` has the contributor setup, including how to use `adb reverse` and a device.
 
 ## 3. Signing
 
-**Planned.** The release keystore lives outside the repository (never commit a keystore, its passwords or `keystore.properties`). `android/` reads its location and passwords from an uncommitted file or from environment variables. This file will say how to create one and how to keep it safe; losing it means users cannot upgrade in place. Debug builds use the SDK's auto-generated debug key.
+**Built (N10, 2026-12-25).** The release key lives outside the repository, in `.jtrak/` in the home folder of the PC that makes releases, so every worktree finds it:
+
+- `jtrak-release.jks`: the keystore (PKCS12, one RSA 4096 key, alias `jtrak`, valid until 2076, owner `CN=J-Trak`).
+- `signing.properties`: `storeFile` (its full path), `storePassword` and `keyAlias`.
+
+`./gradlew :app:assembleRelease` reads them and writes `app/build/outputs/apk/release/app-release.apk`. To keep the properties file elsewhere, name it in the environment variable `JTRAK_SIGNING_PROPERTIES`. Without the file the build still works but makes `app-release-unsigned.apk`, which no phone installs. `-PjtrakLocalRelease` signs with the debug key instead, for measuring only; never distribute that one.
+
+Check an APK before publishing it: `apksigner verify --print-certs app-release.apk` (in the SDK's build-tools) must print this SHA-256 certificate digest, which is public:
+
+```
+9d5fc48ed6ac3d0f07d9b04f50eac1aa7e278985fce969c8bfc29308a9c60117
+```
+
+**Back up both files, together, in two places that are not this PC** (for example a password manager and an encrypted USB stick). Android installs an update only if it has the same key: if the key or its password is lost, users have to uninstall the app, losing their history, to get a new version. If somebody else gets both files they can sign an app that phones accept as an update to ours. Never commit them, paste the password into a chat or an issue, or make a second key for the same application ID.
+
+Someone who builds the app from source makes their own key and properties file:
+
+```bash
+keytool -genkeypair -keystore my.jks -storetype PKCS12 -alias jtrak -keyalg RSA -keysize 4096 -validity 18250
+```
+
+Debug builds use the SDK's auto-generated debug key.
 
 ## 4. Install and distribution
 
@@ -87,5 +108,5 @@ The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.
 
 - `fixtures-private/`, recorded clips, labels or logs (git-ignored; the Android build must not include them).
 - `training/weights/` (`.pt` files) and the pretrained `yolo*` models.
-- Any keystore, `keystore.properties`, `CLAUDE.local.md` or `.env*` files.
+- Any keystore, `signing.properties`, `CLAUDE.local.md` or `.env*` files.
 - The debug-only spike apps (`tools/android-fps`, `tools/android-detect`).
