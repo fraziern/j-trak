@@ -12,7 +12,18 @@ import androidx.compose.ui.unit.dp
 internal object ControlIcons {
     val Settings =
         lineIcon("Settings", "M3 7H13M19 7H21M3 17H5M11 17H21" + circle(16f, 7f, 3f) + circle(8f, 17f, 3f))
-    val Balls = lineIcon("Balls", circle(12f, 6.5f, 3.7f) + circle(6.5f, 16f, 3.7f) + circle(17.5f, 16f, 3.7f))
+    private val threeBalls = ballsIcon(3.7f, 12f to 6.5f, 6.5f to 16f, 17.5f to 16f)
+    private val fourBalls = ballsIcon(3.6f, 7f to 7f, 17f to 7f, 7f to 17f, 17f to 17f)
+    private val fiveBalls = ballsIcon(3.2f, 5.5f to 5.5f, 18.5f to 5.5f, 12f to 12f, 5.5f to 18.5f, 18.5f to 18.5f)
+
+    /** As many balls as [count], one of `BALL_COUNTS`. */
+    fun balls(count: Int): ImageVector =
+        when (count) {
+            4 -> fourBalls
+            5 -> fiveBalls
+            else -> threeBalls
+        }
+
     val Timer = lineIcon("Timer", "M12 13.5V9.5M9.5 2.5H14.5" + circle(12f, 13.5f, 7.5f))
     val Edit = lineIcon("Edit", "M4 20L5 15.5L16 4.5L19.5 8L8.5 19ZM13.5 7L17 10.5")
 
@@ -33,6 +44,11 @@ private fun circle(
     y: Float,
     r: Float,
 ): String = "M${x - r} ${y}A$r $r 0 1 1 ${x + r} ${y}A$r $r 0 1 1 ${x - r} ${y}Z"
+
+private fun ballsIcon(
+    r: Float,
+    vararg centers: Pair<Float, Float>,
+): ImageVector = lineIcon("${centers.size} balls", centers.joinToString("") { (x, y) -> circle(x, y, r) })
 
 private fun lineIcon(
     name: String,

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +41,7 @@ import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.core.game.ArcadeKind
 import dev.jtrack.core.game.ArcadePopup
+import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import org.junit.Assert.assertEquals
@@ -260,6 +263,18 @@ class ControlsTest {
     fun aMilestoneFitsUnderTheScoreAtTheLargestTextSize() {
         showPanel(TextSize.HUGE.scale)
         assertMilestoneSlides("inner-huge")
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h80dp-420dpi")
+    fun theBallsIconShowsAsManyBallsAsAreSet() {
+        for (n in BALL_COUNTS) assertEquals("$n balls", ControlIcons.balls(n).name)
+        show {
+            Row(
+                Modifier.background(Color.Black),
+            ) { for (n in BALL_COUNTS) Icon(ControlIcons.balls(n), null, Modifier.size(80.dp), Color.White) }
+        }
+        draw("balls")
     }
 
     @Test

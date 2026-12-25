@@ -316,7 +316,11 @@ private fun Milestone(
         val bonus = if (shown.points > 0) "+${shown.points}" else ""
         val line = if (bonus.isEmpty()) text else "$text $bonus"
         BoxWithConstraints(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            OutlinedText(line, fitted(line, maxWidth, maxSp), Modifier.rainbowShimmer())
+            val size = fitted(line, maxWidth - 4.dp, maxSp)
+            // Room for the outline, which would be cut off at the edges.
+            Box(Modifier.padding(horizontal = 2.dp)) {
+                OutlinedText(line, size, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
+            }
         }
     }
 }
@@ -362,10 +366,11 @@ private fun OutlinedText(
     text: String,
     size: TextUnit,
     fill: Modifier = Modifier,
+    outlineEm: Float = OUTLINE_EM,
 ) {
     val style = LocalTextStyle.current.copy(fontSize = size, lineHeight = size * LINE_HEIGHT, fontWeight = FontWeight.Bold)
     // Half of the line is under the letters.
-    val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * OUTLINE_EM) }
+    val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * outlineEm) }
     val outline = style.copy(drawStyle = Stroke(width = linePx, join = StrokeJoin.Round))
     Box {
         Text(text, Modifier.clearAndSetSemantics {}, color = Color.Black, style = outline, maxLines = 1, softWrap = false)
@@ -375,6 +380,9 @@ private fun OutlinedText(
 
 private val OUTLINE_MIN = 1.5.dp
 private const val OUTLINE_EM = 0.045f
+
+/** Thicker, because the rainbow's light colors are lost on a light picture. */
+private const val MILESTONE_OUTLINE_EM = 0.15f
 
 /** [maxSp], or less when [text] in bold would not fit in [width]. */
 @Composable
@@ -419,7 +427,7 @@ private fun SetupControls(
 ) {
     val balls = g.options.ballCount
     IconControl(ControlIcons.Settings, "Settings", "Settings", onClick = openMenu)
-    IconControl(ControlIcons.Balls, "$balls balls", "Balls: $balls. Tap to change.") {
+    IconControl(ControlIcons.balls(balls), "$balls balls", "Balls: $balls. Tap to change.") {
         game.changeOptions { it.copy(ballCount = nextBallCount(it.ballCount)) }
     }
     val sec = g.round.drillSec

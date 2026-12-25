@@ -449,7 +449,7 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 ## Camera-style controls (branch `feature/android-camera-controls`, built, not yet tested)
 
 1. **Cover screen.** [ ] Settings, balls and round length are left of the picture; the modes, Edit targets, Start and Suggest right of it. [ ] Nothing covers the picture, and no label is cut off.
-2. **Tap each.** [ ] Balls steps 3, 4, 5, 3. [ ] The round length steps through its choices. [ ] The chosen mode turns white. [ ] Edit targets turns white and reads Done until tapped again.
+2. **Tap each.** [ ] Balls steps 3, 4, 5, 3, and its icon shows that many balls. [ ] The round length steps through its choices. [ ] The chosen mode turns white. [ ] Edit targets turns white and reads Done until tapped again.
 3. **Settings.** Open them and scroll down and up fast, several times. [ ] They never close by themselves. [ ] The cross, Back and a tap beside the panel each close them. [ ] The Pattern field can still be read with the keyboard up.
 4. **A round, from where you juggle.** [ ] Stop is where Start was. [ ] You can read the clock and the score. [ ] They do not cover your throws or the targets.
 5. **Unfold.** [ ] The picture fills the width, with the controls under it. [ ] In a round the clock and score are large under the picture. [ ] The dashboard afterwards fills the screen.
