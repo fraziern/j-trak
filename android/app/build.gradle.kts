@@ -23,6 +23,18 @@ val signingFile =
             .get(),
     )
 
+/** What git answers, or "" without git or a repository (a source archive). */
+fun git(vararg args: String): String =
+    runCatching {
+        providers
+            .exec {
+                commandLine("git", *args)
+                isIgnoreExitValue = true
+            }.standardOutput.asText
+            .get()
+            .trim()
+    }.getOrDefault("")
+
 android {
     namespace = "dev.jtrack.app"
     compileSdk = 36
@@ -39,6 +51,9 @@ android {
         // For the instrumented tests on an x86_64 emulator only: -PjtrakEmulatorAbi=x86_64 (docs/android.md)
         providers.gradleProperty("jtrakEmulatorAbi").orNull?.let { ndk.abiFilters += it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The About screen links the source at the commit the APK was built from (AGPL, DEPLOYMENT.md section 8).
+        buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "HEAD")}\"")
+        buildConfigField("boolean", "GIT_CHANGED", git("status", "--porcelain", "--untracked-files=no").isNotEmpty().toString())
     }
 
     signingConfigs {
@@ -84,6 +99,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets {
@@ -111,6 +127,9 @@ abstract class CopyWebAssets : DefaultTask() {
     @get:InputDirectory
     abstract val publicDir: DirectoryProperty
 
+    @get:InputFile
+    abstract val license: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -129,6 +148,7 @@ abstract class CopyWebAssets : DefaultTask() {
         src.resolve("sounds").listFiles { f -> f.extension == "wav" }.orEmpty().forEach {
             it.copyTo(out.resolve("sounds/${it.name}"), overwrite = true)
         }
+        license.get().asFile.copyTo(out.resolve("licenses/agpl-3.0.txt"), overwrite = true) // for the About screen
     }
 }
 
@@ -153,6 +173,7 @@ abstract class CheckNoNetwork : DefaultTask() {
 
 val copyWebAssets by tasks.registering(CopyWebAssets::class) {
     publicDir.set(rootProject.layout.projectDirectory.dir("../public"))
+    license.set(rootProject.layout.projectDirectory.file("../LICENSE"))
 }
 
 // Registered through the variant API so every task that reads the assets (merge, lint) depends on the copy.

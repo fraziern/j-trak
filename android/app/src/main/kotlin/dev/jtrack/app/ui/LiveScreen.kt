@@ -108,6 +108,7 @@ import dev.jtrack.app.settings.MAX_BEEP_DELAY_MS
 import dev.jtrack.app.settings.PREVIEW_CHOICES_PER_SEC
 import dev.jtrack.app.settings.THREAD_CHOICES
 import dev.jtrack.app.settings.TextSize
+import dev.jtrack.app.ui.about.AboutScreen
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
@@ -268,6 +269,7 @@ fun LiveScreen(
     val shownRound by pipeline.shownRound.collectOnMain()
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
+    var aboutOpen by remember { mutableStateOf(false) }
     val historyNote by pipeline.historyNote.collectOnMain()
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
@@ -398,13 +400,14 @@ fun LiveScreen(
         }
         shown?.let {
             if (sheetOpen) {
-                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { historyOpen = true }) { sheetOpen = false } }
+                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { historyOpen = true }, { aboutOpen = true }) { sheetOpen = false } }
             }
         }
         if (camera.access != CameraAccess.GRANTED) {
             val place = Modifier.align(Alignment.Center).padding(RAIL_MARGIN)
             CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, { historyOpen = true }, place)
         }
+        if (aboutOpen) AboutScreen(textScale, { aboutOpen = false }, Modifier.fillMaxSize())
         if (historyOpen) {
             // Kept here too: without the camera there is no picture whose copy of the settings would change.
             var charts by remember {
@@ -786,6 +789,7 @@ private fun SettingsPanel(
     g: ControlsView,
     resetApp: () -> Unit,
     openHistory: () -> Unit,
+    openAbout: () -> Unit,
     close: () -> Unit,
 ) {
     val game = pipeline.game
@@ -897,6 +901,13 @@ private fun SettingsPanel(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
         ) { Text("Round history") }
+        OutlinedButton(
+            onClick = {
+                close()
+                openAbout()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+        ) { Text("About and licenses") }
         OutlinedButton(
             onClick = { confirmReset = true },
             enabled = idle,
