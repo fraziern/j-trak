@@ -249,7 +249,7 @@ class ControlsTest {
     @Test
     @Config(qualifiers = COVER)
     fun aMilestoneSlidesOutUnderTheScoreOnThePicture() {
-        show { RoundOverlay(controls, true, 1f, Modifier.width(690.dp).fillMaxHeight().background(Color.Gray)) }
+        show { RoundOverlay(controls, true, 1f, Modifier.width(690.dp).fillMaxHeight().background(Color(0xFFE8E8E4))) }
         assertMilestoneSlides("cover")
     }
 

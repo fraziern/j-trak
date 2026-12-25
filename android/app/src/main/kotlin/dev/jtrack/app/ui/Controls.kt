@@ -38,6 +38,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,7 +56,9 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -283,14 +286,14 @@ internal fun RoundScore(
         Column(horizontalAlignment = Alignment.End) {
             BigText(points, fitted(points, width, maxSp * textScale))
             for (line in listOf("${s.hits}/${s.scored} hits", "streak ${s.streak}, best ${s.bestStreak}")) {
-                Text(line, color = Color.White, fontSize = fitted(line, width, maxSp * SMALL_TEXT_SHARE * textScale), maxLines = 1)
+                OutlinedText(line, fitted(line, width, maxSp * SMALL_TEXT_SHARE * textScale))
             }
         }
     }
 }
 
 /**
- * A milestone ("10 throws") on a card that slides out from under the score, stays a moment and slides back up. It hangs
+ * A milestone ("10 throws") that slides out from under the score, stays a moment and slides back up. It hangs
  * below without taking room, so the score does not move.
  */
 @Composable
@@ -301,7 +304,7 @@ internal fun Milestone(
     modifier: Modifier = Modifier,
 ) {
     val popup = g.popup
-    val last = remember { arrayOfNulls<ArcadePopup>(1) } // what the card says on its way back up
+    val last = remember { arrayOfNulls<ArcadePopup>(1) } // what it says on its way back up
     if (popup != null) last[0] = popup
     AnimatedVisibility(
         visible = popup != null,
@@ -317,22 +320,14 @@ internal fun Milestone(
         val shown = last[0] ?: return@AnimatedVisibility
         val text = milestoneText(shown)
         val bonus = if (shown.points > 0) "+${shown.points}" else ""
-        BoxWithConstraints(Modifier.padding(top = 4.dp)) {
-            val side = 14.dp
-            val size = fitted("$text $bonus", maxWidth - side * 2, maxSp * MILESTONE_TEXT_SHARE * textScale)
-            Row(
-                Modifier
-                    .background(Color(0xCC000000), RoundedCornerShape(14.dp))
-                    .padding(horizontal = side, vertical = 4.dp)
-                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            ) {
-                BigText(if (bonus.isEmpty()) text else "$text $bonus", size, Modifier.rainbowShimmer())
-            }
+        val line = if (bonus.isEmpty()) text else "$text $bonus"
+        BoxWithConstraints(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            BigText(line, fitted(line, maxWidth, maxSp * MILESTONE_TEXT_SHARE * textScale), Modifier.rainbowShimmer())
         }
     }
 }
 
-/** Light tints, all easy to read on the dark card; the last is the first again, so the colors run on without a seam. */
+/** Light tints, all easy to read in their dark outline; the last is the first again, so the colors run on without a seam. */
 private val RAINBOW =
     listOf(0xFFFF9A9A, 0xFFFFCB7D, 0xFFFFF38A, 0xFF8DF5A6, 0xFF7FDDFF, 0xFFC4AEFF, 0xFFFF9FDD, 0xFFFF9A9A).map { Color(it) }
 
@@ -374,17 +369,29 @@ internal fun milestoneText(p: ArcadePopup): String =
 private fun BigText(
     text: String,
     size: TextUnit,
-    modifier: Modifier = Modifier,
-) = Text(
-    text,
-    modifier,
-    color = Color.White,
-    fontSize = size,
-    lineHeight = size * 1.1f,
-    fontWeight = FontWeight.Bold,
-    maxLines = 1,
-    softWrap = false,
-)
+    fill: Modifier = Modifier,
+) = OutlinedText(text, size, FontWeight.Bold, fill)
+
+/** White text with a thin dark outline, so it floats on the picture and still reads on a white wall. [fill]: for the white only. */
+@Composable
+private fun OutlinedText(
+    text: String,
+    size: TextUnit,
+    weight: FontWeight = FontWeight.Medium,
+    fill: Modifier = Modifier,
+) {
+    val style = LocalTextStyle.current.copy(fontSize = size, lineHeight = size * 1.15f, fontWeight = weight)
+    // Half of the line is under the letters.
+    val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * OUTLINE_EM) }
+    val outline = style.copy(drawStyle = Stroke(width = linePx, join = StrokeJoin.Round))
+    Box {
+        Text(text, Modifier.clearAndSetSemantics {}, color = Color.Black, style = outline, maxLines = 1, softWrap = false)
+        Text(text, fill, color = Color.White, style = style, maxLines = 1, softWrap = false)
+    }
+}
+
+private val OUTLINE_MIN = 1.5.dp
+private const val OUTLINE_EM = 0.045f
 
 /** [maxSp], or less when [text] in bold would not fit in [width]. */
 @Composable

@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -635,20 +634,12 @@ internal fun RoundOverlay(
                 )
             RoundPhase.RUNNING, RoundPhase.ENDING ->
                 if (stats) {
-                    // Dark behind the text, to read it on a white wall; neither may reach the middle, where the balls are.
-                    val card =
-                        Modifier
-                            .padding(
-                                start = 8.dp,
-                                top = 8.dp,
-                                end = 8.dp,
-                            ).background(Color(0x99000000), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 10.dp)
-                    val most = maxWidth * STATS_WIDTH
-                    Box(Modifier.align(Alignment.TopStart).widthIn(max = most).then(card)) { RoundClock(g, STATS_TEXT_SP, textScale) }
-                    Column(Modifier.align(Alignment.TopEnd).widthIn(max = most), horizontalAlignment = Alignment.End) {
-                        Box(card) { RoundScore(g, STATS_TEXT_SP, textScale) }
-                        Milestone(g, STATS_TEXT_SP, textScale, Modifier.padding(horizontal = 8.dp))
+                    // Neither may reach the middle, where the balls are.
+                    val most = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = maxWidth * STATS_WIDTH)
+                    Box(Modifier.align(Alignment.TopStart).then(most)) { RoundClock(g, STATS_TEXT_SP, textScale) }
+                    Column(Modifier.align(Alignment.TopEnd).then(most), horizontalAlignment = Alignment.End) {
+                        RoundScore(g, STATS_TEXT_SP, textScale)
+                        Milestone(g, STATS_TEXT_SP, textScale)
                     }
                 }
             RoundPhase.IDLE, RoundPhase.OVER -> Unit
