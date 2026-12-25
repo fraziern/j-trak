@@ -5,7 +5,7 @@ plugins {
 }
 
 // Speed tests of the app's benchmark build on a phone (docs/android.md). They install and remove
-// dev.jtrack.app.benchmark, never the app itself.
+// net.nickfrazier.jtrak.benchmark, never the app itself.
 android {
     namespace = "dev.jtrack.benchmark"
     compileSdk = 36

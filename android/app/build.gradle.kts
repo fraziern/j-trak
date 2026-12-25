@@ -16,8 +16,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // Placeholder: the application ID and name are an open question (SPEC section 10, N10).
-        applicationId = "dev.jtrack.app"
+        // Permanent once released (SPEC section 10). The Kotlin package and namespace keep the old name on purpose.
+        applicationId = "net.nickfrazier.jtrak"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

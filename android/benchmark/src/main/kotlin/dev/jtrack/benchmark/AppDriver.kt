@@ -7,7 +7,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 
 /** The app's benchmark build: its own application ID, so the app you play with is left alone. */
-internal const val PACKAGE = "dev.jtrack.app.benchmark"
+internal const val PACKAGE = "net.nickfrazier.jtrak.benchmark"
 private const val WAIT_MS = 20_000L
 
 internal fun MacrobenchmarkScope.allowCamera() {
