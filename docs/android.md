@@ -165,6 +165,7 @@ For each recorded round, `rounds/` gets `round-<start>.mp4`, `round-<start>.vide
 
 ## Notes
 
+- The launcher icon is the web app's with a thin green ring, like the targets in this app. `node tools/makeIcons.ts` writes both; change it there, not in `res/`.
 - The application ID is `net.nickfrazier.jtrak` and the app's display name is J-Trak. The Kotlin package and namespace are still `dev.jtrack.app`, so class names in commands use that. Builds from before the change have the ID `dev.jtrack.app`: Android treats them as another app, so the new one installs beside the old one and starts with empty settings and history. Export the history from the old app before uninstalling it, and pull any recorded rounds from its folder.
 - The app declares no `INTERNET` permission, by design.
 - ESLint and Prettier do not touch the Kotlin sources; Prettier still checks this folder's Markdown.
