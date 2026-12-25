@@ -220,7 +220,7 @@ class ControlsTest {
 
     private fun milestoneTop(): Float? =
         compose
-            .onAllNodesWithText("50 in a row +100")
+            .onAllNodesWithText("50 in a row")
             .fetchSemanticsNodes()
             .firstOrNull()
             ?.positionInRoot
@@ -243,17 +243,19 @@ class ControlsTest {
         assertTrue("it slides, step by step: $tops", tops.distinct().size > 5)
         draw("$name-sliding")
         compose.mainClock.advanceTimeBy(500)
-        val card = compose.onNodeWithText("50 in a row +100").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithText("50 in a row").getUnclippedBoundsInRoot()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val bonus = compose.onNodeWithText("+100", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$bonus on $screen", bonus.bottom <= screen.bottom && bonus.right <= screen.right)
         assertTrue("$card under $score", card.top >= score.bottom)
         assertTrue("$card on $screen", card.bottom <= screen.bottom && card.left >= screen.left && card.right <= screen.right)
         assertEquals(score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
         draw("$name-milestone")
         controls = controls.copy(popup = null)
         compose.mainClock.advanceTimeBy(140)
-        compose.onNodeWithText("50 in a row +100").assertExists() // on its way up
+        compose.onNodeWithText("50 in a row").assertExists() // on its way up
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("50 in a row +100").assertDoesNotExist()
+        compose.onNodeWithText("50 in a row").assertDoesNotExist()
     }
 
     @Test

@@ -81,7 +81,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -249,7 +251,7 @@ private fun RoundPanel(
             val clockSp = minOf(PANEL_TEXT_SP * textScale, most)
             RoundStats(g, clockSp)
             // The room a milestone hangs in.
-            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * MILESTONE_SHARE * LINE_HEIGHT).sp.toDp() }))
+            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * (MILESTONE_SHARE + BONUS_SHARE) * LINE_HEIGHT).sp.toDp() }))
         }
     }
 }
@@ -258,11 +260,12 @@ private const val PANEL_TEXT_SP = 84f
 
 /** The score's and a milestone's largest text size, as a share of the clock's. */
 private const val SCORE_SHARE = 0.75f
-private const val MILESTONE_SHARE = 0.55f
+private const val MILESTONE_SHARE = 1f
+private const val BONUS_SHARE = 0.5f
 private const val LINE_HEIGHT = 1.15f
 
-/** The height of the clock, the score and a milestone together, in clock text sizes. */
-private const val STACK_LINES = (1f + SCORE_SHARE + MILESTONE_SHARE) * LINE_HEIGHT
+/** The height of the clock, the score and a milestone together, in clock text sizes; the clock's arrow makes its line taller. */
+private const val STACK_LINES = (1f + SCORE_SHARE + MILESTONE_SHARE + BONUS_SHARE) * LINE_HEIGHT + 0.1f
 
 /**
  * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, and under that
@@ -284,7 +287,7 @@ internal fun RoundStats(
             }
             val points = "${g.summary.totalScore} pts"
             OutlinedText(points, fitted(points, width, clockSp * SCORE_SHARE))
-            Milestone(g, clockSp * MILESTONE_SHARE)
+            Milestone(g, clockSp)
         }
     }
 }
@@ -313,13 +316,14 @@ internal fun RoundStatsPlaceholder(
 private const val PLACEHOLDER_ALPHA = 0.55f
 
 /**
- * A milestone ("10 throws") that slides out from under the score, stays a moment and slides back up. It hangs
- * below without taking room, so the score does not move.
+ * A milestone ("10 throws") that slides out from under the score, stays a moment and slides back up. It is as large as
+ * the clock, to be read from where one juggles, with its bonus on a line of its own, which would make the text smaller.
+ * It hangs below without taking room, so the score does not move.
  */
 @Composable
 private fun Milestone(
     g: ControlsView,
-    maxSp: Float,
+    clockSp: Float,
 ) {
     val popup = g.popup
     val last = remember { arrayOfNulls<ArcadePopup>(1) } // what it says on its way back up
@@ -337,13 +341,13 @@ private fun Milestone(
     ) {
         val shown = last[0] ?: return@AnimatedVisibility
         val text = milestoneText(shown)
-        val bonus = if (shown.points > 0) "+${shown.points}" else ""
-        val line = if (bonus.isEmpty()) text else "$text $bonus"
-        BoxWithConstraints(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            val size = fitted(line, maxWidth - 4.dp, maxSp)
-            // Room for the outline, which would be cut off at the edges.
-            Box(Modifier.padding(horizontal = 2.dp)) {
-                OutlinedText(line, size, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
+        BoxWithConstraints(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            val size = measuredFit(text, maxWidth - OUTLINE_ROOM * 2, clockSp * MILESTONE_SHARE)
+            Column(Modifier.padding(horizontal = OUTLINE_ROOM), horizontalAlignment = Alignment.End) {
+                OutlinedText(text, size, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
+                if (shown.points > 0) {
+                    OutlinedText("+${shown.points}", (clockSp * BONUS_SHARE).sp, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
+                }
             }
         }
     }
@@ -397,7 +401,15 @@ private fun OutlinedText(
     val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * outlineEm) }
     val outline = style.copy(drawStyle = Stroke(width = linePx, join = StrokeJoin.Round))
     Box {
-        Text(text, Modifier.clearAndSetSemantics {}, color = Color.Black, style = outline, maxLines = 1, softWrap = false)
+        Text(
+            text,
+            Modifier.clearAndSetSemantics {},
+            color = Color.Black,
+            style = outline,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible, // the line goes past the letters' own width
+        )
         Text(text, fill, color = Color.White, style = style, maxLines = 1, softWrap = false)
     }
 }
@@ -407,6 +419,24 @@ private const val OUTLINE_EM = 0.045f
 
 /** Thicker, because the rainbow's light colors are lost on a light picture. */
 private const val MILESTONE_OUTLINE_EM = 0.15f
+
+/** Beside a milestone, for its outline, which would be cut off at the edges. */
+private val OUTLINE_ROOM = 4.dp
+
+/** Like [fitted], but by the text's real width, so it gets as large as it can. */
+@Composable
+private fun measuredFit(
+    text: String,
+    width: Dp,
+    maxSp: Float,
+): TextUnit {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.copy(fontSize = maxSp.sp, fontWeight = FontWeight.Bold)
+    val fullPx = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+    val roomPx = with(LocalDensity.current) { width.toPx() }
+    // A little less than fits, because letter widths do not shrink exactly with the size.
+    return if (fullPx <= roomPx) maxSp.sp else (maxSp * roomPx / fullPx * 0.98f).sp
+}
 
 /** [maxSp], or less when [text] in bold would not fit in [width]. */
 @Composable

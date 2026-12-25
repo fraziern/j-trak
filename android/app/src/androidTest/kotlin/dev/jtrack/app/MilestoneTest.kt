@@ -47,7 +47,7 @@ class MilestoneTest {
             ) { RoundStats(g, 48f) }
         }
         compose.mainClock.advanceTimeBy(1000)
-        val at = compose.onNodeWithText("50 in a row +100").fetchSemanticsNode().boundsInRoot
+        val at = compose.onNodeWithText("50 in a row").fetchSemanticsNode().boundsInRoot
         val image = compose.onNodeWithTag("picture").captureToImage()
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
         File(dir, "milestone.png").outputStream().use {
