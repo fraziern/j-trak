@@ -75,20 +75,23 @@ class SheetScrollTest {
         val list = compose.onNodeWithTag(LIST)
         val top = list.getBoundsInRoot().top
         val range = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-        compose.mainClock.autoAdvance = false
-        list.performTouchInput { swipeUp(durationMillis = 60) }
-        var frames = 0
-        while (range.value() < range.maxValue() && frames++ < 300) compose.mainClock.advanceTimeByFrame()
-        assertEquals("the list glided to its end", range.maxValue(), range.value(), 0f)
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        // The sheet settles for about 18 frames, from a frame or two after the list stops.
+        for (gapFrames in listOf(3, 6, 9, 12, 15)) {
+            compose.mainClock.autoAdvance = false
+            list.performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f, durationMillis = 50) }
+            var frames = 0
+            while (range.value() < range.maxValue() && frames++ < 300) compose.mainClock.advanceTimeByFrame()
+            assertEquals("the list glided to its end", range.maxValue(), range.value(), 0f)
+            repeat(gapFrames) { compose.mainClock.advanceTimeByFrame() }
 
-        list.performTouchInput { swipe(center, center + Offset(0f, 300f), durationMillis = 200) }
-        val scrolledPx = range.value()
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        assertTrue("the list got the swipe", scrolledPx < range.maxValue())
-        assertTrue("the sheet is open", open)
-        assertEquals("the sheet stays", top.value, list.getBoundsInRoot().top.value, 1f)
+            list.performTouchInput { swipe(center, center + Offset(0f, 300f), durationMillis = 200) }
+            val scrolledPx = range.value()
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertTrue("$gapFrames frames later: the sheet is open", open)
+            assertTrue("$gapFrames frames later: the list got the swipe", scrolledPx < range.maxValue())
+            assertEquals("$gapFrames frames later: the sheet stays", top.value, list.getBoundsInRoot().top.value, 1f)
+        }
     }
 
     @Test
