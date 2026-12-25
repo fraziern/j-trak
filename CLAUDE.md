@@ -76,7 +76,7 @@ Several agents work on this repo at the same time, each in its own git worktree,
 - **Merge or push only when the user asks.** Before either: `git fetch`, merge the target branch into yours, rerun the tests, then merge. One agent merges at a time; if the target moved meanwhile, start again from `git fetch`.
 - **Never force-push, and never rebase a branch that is pushed or that another worktree uses.** If a push is rejected, fetch and integrate.
 - **On a conflict, keep what both sides meant**; ask the user when they contradict. `android/SPEC.md`, `docs/android.md`, `android/LIVE-TESTS.md` and `LiveScreen.kt` change often, so keep edits there small.
-- **Devices and ports are shared.** Name the emulator with `ANDROID_SERIAL`, do not run instrumented tests while another agent is using it, and expect port 5173 to be taken.
+- **Ports are shared.** Expect port 5173 to be taken.
 - Gitignored files are not in a new worktree: copy `CLAUDE.local.md` and `android/local.properties`, and run `npm install`.
 
 ## Conventions

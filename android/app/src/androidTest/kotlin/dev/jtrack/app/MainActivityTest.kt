@@ -178,6 +178,17 @@ class MainActivityTest {
     }
 
     @Test
+    fun aboutOpensFromTheSettingsAndBackStaysInTheApp() {
+        launchWithTargets()
+        openSettings()
+        compose.onNodeWithText("About and licenses").performScrollTo().performClick()
+        waitFor(hasText("About J-Trak"))
+        pressBack()
+        waitUntilGone(hasText("About J-Trak"))
+        waitFor(hasContentDescription("Start"))
+    }
+
+    @Test
     fun leavingTheAppEndsTheRoundAndTheCameraComesBack() {
         launchWithTargets()
         compose.onNodeWithContentDescription("Start").performClick()

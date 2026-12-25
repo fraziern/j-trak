@@ -16,12 +16,21 @@ ksp {
 // Where the release key and its password are, outside the repo (DEPLOYMENT.md section 3). Without the file a release
 // APK is built unsigned, which no phone installs.
 val signingFile =
-    file(
+    providers.environmentVariable("JTRAK_SIGNING_PROPERTIES").orNull?.let { named ->
+        file(named).also { check(it.isFile) { "JTRAK_SIGNING_PROPERTIES names a file that is not there: $it" } }
+    } ?: file("${System.getProperty("user.home")}/.jtrak/signing.properties")
+
+/** What git answers, or "" without git or a repository (a source archive). */
+fun git(vararg args: String): String =
+    runCatching {
         providers
-            .environmentVariable("JTRAK_SIGNING_PROPERTIES")
-            .orElse(providers.systemProperty("user.home").map { "$it/.jtrak/signing.properties" })
-            .get(),
-    )
+            .exec {
+                commandLine("git", *args)
+                isIgnoreExitValue = true
+            }.standardOutput.asText
+            .get()
+            .trim()
+    }.getOrDefault("")
 
 android {
     namespace = "dev.jtrack.app"
@@ -39,6 +48,11 @@ android {
         // For the instrumented tests on an x86_64 emulator only: -PjtrakEmulatorAbi=x86_64 (docs/android.md)
         providers.gradleProperty("jtrakEmulatorAbi").orNull?.let { ndk.abiFilters += it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The About screen links the source at the commit the APK was built from (AGPL, DEPLOYMENT.md section 8).
+        buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "HEAD")}\"")
+        // New files count too, as they are built in; other folders (docs, clips) do not change the app.
+        val changes = git("status", "--porcelain", "--", ":/android", ":/public", ":/LICENSE")
+        buildConfigField("boolean", "GIT_CHANGED", changes.isNotEmpty().toString())
     }
 
     signingConfigs {
@@ -84,6 +98,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets {
@@ -111,6 +126,9 @@ abstract class CopyWebAssets : DefaultTask() {
     @get:InputDirectory
     abstract val publicDir: DirectoryProperty
 
+    @get:InputFile
+    abstract val license: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -129,6 +147,7 @@ abstract class CopyWebAssets : DefaultTask() {
         src.resolve("sounds").listFiles { f -> f.extension == "wav" }.orEmpty().forEach {
             it.copyTo(out.resolve("sounds/${it.name}"), overwrite = true)
         }
+        license.get().asFile.copyTo(out.resolve("licenses/agpl-3.0.txt"), overwrite = true) // for the About screen
     }
 }
 
@@ -153,6 +172,7 @@ abstract class CheckNoNetwork : DefaultTask() {
 
 val copyWebAssets by tasks.registering(CopyWebAssets::class) {
     publicDir.set(rootProject.layout.projectDirectory.dir("../public"))
+    license.set(rootProject.layout.projectDirectory.file("../LICENSE"))
 }
 
 // Registered through the variant API so every task that reads the assets (merge, lint) depends on the copy.

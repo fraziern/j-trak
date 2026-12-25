@@ -14,7 +14,8 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
-> | N10, N11 | Not started. |
+> | N10 | Started (2026-12-25): the application ID, icon, release signing and the About screen are built, not yet run on the Fold. Open: the dev extras in debug builds only, the user guide, developer verification and the first release. |
+> | N11 | Not started. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
@@ -339,7 +340,7 @@ Budgets (to confirm from a first measured run): capture 60 fps; at least 20 dete
 *Done when:* a 10-minute off-charger session on the Fold holds the budgets in its last minute, or the heat limit is measured and written in the user guide. *Met the second way (2026-12-24): a warm phone detects 14 to 15 times per second, under the budget of 20 ([user guide](../docs/user-guide.md#android-app-heat-in-long-rounds)). Measured with no balls in view.*
 
 ### N10 Packaging and release (M)
-The application ID and name decided; an adaptive icon from `tools/makeIcons.ts` *(built 2026-12-25: the web app's icon with the green ring of the app's targets)*; release signing (the keystore never in the repo) *(built 2026-12-25, DEPLOYMENT.md section 3)*; R8 as set up in N9; arm64-only splits or an App Bundle (the ONNX Runtime library is 36 MB and a model about 10 MB); an About screen with the source link and the AGPL, ONNX Runtime (MIT) and model-weights notices; docs: a README section, an Android section in `docs/user-guide.md`, `docs/android.md`, and `android/DEPLOYMENT.md` brought from "planned" to as built.
+The application ID and name decided; an adaptive icon from `tools/makeIcons.ts` *(built 2026-12-25: the web app's icon with the green ring of the app's targets)*; release signing (the keystore never in the repo) *(built 2026-12-25, DEPLOYMENT.md section 3)*; R8 as set up in N9; arm64-only splits or an App Bundle (the ONNX Runtime library is 36 MB and a model about 10 MB); an About screen with the source link and the AGPL, ONNX Runtime (MIT) and model-weights notices *(built 2026-12-25, not yet run on the Fold)*; docs: a README section, an Android section in `docs/user-guide.md`, `docs/android.md`, and `android/DEPLOYMENT.md` brought from "planned" to as built.
 From the best-practices review (2026-12-19):
 
 - **Developer verification** (section 10, [DEPLOYMENT.md](DEPLOYMENT.md) section 4) is decided before the application ID and signing key are final, because both are registered with Google.

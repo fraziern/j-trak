@@ -460,3 +460,14 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 10. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the rainbow (or not). [ ] The clock, score and milestones, now without a background, still read against a bright wall.
 
 **Result:**
+
+## N10: icon, About and the signed build (branch `feature/android-about`, built, not yet tested)
+
+The new application ID makes this another app than the J-Trak from before 2026-12-25: that one stays, with its history.
+
+1. **Icon.** Install the debug build. [ ] The J-Trak with the green ring is in the app list and on the home screen, and reads well at that size. [ ] It also looks right with themed icons on, if you use them.
+2. **About.** Settings, scroll down, **About and licenses**. [ ] It shows the version and a commit. [ ] **Source code** opens that commit on GitHub (only for a pushed commit). [ ] Every license opens, and the long "Software inside ONNX Runtime" scrolls smoothly. [ ] Back closes the license, then the screen, and the camera picture is there.
+3. **History.** Export the history in the old app and import it in the new one. [ ] The rounds are all there.
+4. **Signed build.** Android does not install it over a debug build: export the history, uninstall the debug build, then `adb -s RFCY715QAPR install android/app/build/outputs/apk/release/app-release.apk`. [ ] It installs, the camera starts, and a round plays with sounds and is saved. [ ] The imported history is there.
+
+**Result:**

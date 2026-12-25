@@ -45,9 +45,9 @@ Prerequisites as above, plus `android/local.properties` (see [../docs/android.md
 **Built (N10, 2026-12-25).** The release key lives outside the repository, in `.jtrak/` in the home folder of the PC that makes releases, so every worktree finds it:
 
 - `jtrak-release.jks`: the keystore (PKCS12, one RSA 4096 key, alias `jtrak`, valid until 2076, owner `CN=J-Trak`).
-- `signing.properties`: `storeFile` (its full path), `storePassword` and `keyAlias`.
+- `signing.properties`: `storeFile` (its full path, with forward slashes on Windows too: a backslash is an escape in this file), `storePassword` and `keyAlias`.
 
-`./gradlew :app:assembleRelease` reads them and writes `app/build/outputs/apk/release/app-release.apk`. To keep the properties file elsewhere, name it in the environment variable `JTRAK_SIGNING_PROPERTIES`. Without the file the build still works but makes `app-release-unsigned.apk`, which no phone installs. `-PjtrakLocalRelease` signs with the debug key instead, for measuring only; never distribute that one.
+`./gradlew :app:assembleRelease` reads them and writes `app/build/outputs/apk/release/app-release.apk`. To keep the properties file elsewhere, name it in the environment variable `JTRAK_SIGNING_PROPERTIES` (the build fails if that file is missing). Without either the build still works but makes `app-release-unsigned.apk`, which no phone installs. `-PjtrakLocalRelease` signs with the debug key instead, for measuring only; never distribute that one.
 
 Check an APK before publishing it: `apksigner verify --print-certs app-release.apk` (in the SDK's build-tools) must print this SHA-256 certificate digest, which is public:
 
@@ -98,8 +98,9 @@ ONNX Runtime's library asks for network access and carries a usage-reporting com
 
 The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.0 too. Whoever distributes the APK must let its users get the corresponding source:
 
-- **Planned:** an About screen links the source repository at the exact commit the APK was built from, and shows the version.
-- Keep `LICENSE` with the source; ship the license and notice texts for third-party components in the app (About screen).
+- **Built (N10, 2026-12-25):** the About screen (Settings, **About and licenses**) shows the version and links the source repository at the exact commit the APK was built from. **Build a release from a clean checkout of a commit that is pushed**: otherwise the link leads nowhere, or the screen says "with local changes" because the linked source is not what was built.
+- The About screen also has the full license and notice texts, readable offline. They are in `android/app/src/main/assets/licenses/`; the AGPL text is copied from `LICENSE` at build time.
+- **After adding or updating a dependency**, list what ships with `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` and update `NOTICES` in `AboutScreen.kt`. For ONNX Runtime, replace `onnxruntime-third-party.txt` with `ThirdPartyNotices.txt` from the new version's tag in its repository: the library does not contain it. Protocol Buffers (BSD-3-Clause) ships inside DataStore.
 - **kotlinx-serialization-json** (Apache-2.0) is a dependency of `core` (it reads and writes the web app's settings, history and track-log JSON); its types are not part of the module's public API.
 - **ONNX Runtime** is MIT-licensed. **Kotlin, AndroidX, Compose, Room, DataStore** are Apache-2.0, which is compatible with AGPL-3.0. Any other dependency is checked against CLAUDE.md before it is added.
 - The fine-tuned weights ship with the app and are covered by the AGPL; the private training footage stays private (web SPEC D12).
