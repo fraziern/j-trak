@@ -383,9 +383,10 @@ Same room, balls and shirt as the rounds of 2026-12-23 16:52 to 16:58 (red, blue
 2. **The edges.** Scroll down a bit and swipe down with your thumb at the very left or right edge of the tray. [ ] The list scrolls and the tray stays.
 3. **Small scrolls.** Open the settings (they now open all the way at once), flick up a little and straight back down. [ ] The tray stays open.
 4. **Closing it.** At the top of the list, wait a second and swipe down. [ ] It closes. [ ] Tapping outside and Back still close it.
-5. **History.** Open the history, tap **Settings**, and repeat 1 to 4. [ ] The same.
+5. **Right after a glide.** Flick the list and, the moment it stops, swipe down, at the bottom and part way. [ ] The list scrolls and the tray stays.
+6. **History.** Open the history, tap **Settings**, and repeat 1 to 5. [ ] The same.
 
-**Result:** (not run yet)
+**Result:** (2026-12-24, on the Fold) Still closed early. A recording showed why: step 5, which is new, and the fix for it are in the SPEC under "Settings tray". (Not run yet with that fix.)
 
 ## Settings tray (branch `fix/android-settings-tray`, tested 2026-12-23)
 

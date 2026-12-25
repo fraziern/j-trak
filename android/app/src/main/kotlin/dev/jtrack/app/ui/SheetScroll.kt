@@ -1,6 +1,7 @@
 package dev.jtrack.app.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -12,7 +13,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -21,11 +27,16 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * A bottom sheet with a list, which scrolling the list does not close by accident (see [SheetPull]). It opens all the way
  * at once: from half open, a flick up only opened it further, and the way back down then closed it. The side margins
- * belong to the list ([listModifier]), because a swipe that starts beside the list always moves the sheet.
+ * belong to the list ([listModifier]), because a swipe that starts beside the list moves the sheet.
+ *
+ * The sheet takes swipes only while the list rests at its top. It settles, unseen, for a third of a second each time the
+ * list stops gliding, and takes any swipe that begins in that time for itself, wherever the list is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,9 +46,14 @@ internal fun ScrollingSheet(
     spacing: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val scroll = rememberScrollState()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetGesturesEnabled = restsAtTop(scroll),
+    ) {
         Column(
-            listModifier.fillMaxWidth().sheetScroll().padding(horizontal = SHEET_MARGIN),
+            listModifier.fillMaxWidth().sheetScroll(scroll).padding(horizontal = SHEET_MARGIN),
             verticalArrangement = Arrangement.spacedBy(spacing),
             content = content,
         )
@@ -46,10 +62,22 @@ internal fun ScrollingSheet(
 
 private val SHEET_MARGIN = 24.dp
 
+/** Whether the list is at its top, and has been for [SHEET_REST_MS] if it was scrolled before. */
+@Composable
+private fun restsAtTop(scroll: ScrollState): Boolean {
+    var rests by remember(scroll) { mutableStateOf(true) }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.value == 0 }.collectLatest { atTop ->
+            if (atTop && !rests) delay(SHEET_REST_MS)
+            rests = atTop
+        }
+    }
+    return rests
+}
+
 /** `verticalScroll` for the list in a bottom sheet: see [SheetPull]. */
 @Composable
-private fun Modifier.sheetScroll(): Modifier {
-    val scroll = rememberScrollState()
+private fun Modifier.sheetScroll(scroll: ScrollState): Modifier {
     val pull = remember(scroll) { SheetPull(SystemClock::uptimeMillis) { scroll.value == 0 } }
     return nestedScroll(pull).verticalScroll(scroll)
 }
