@@ -1,0 +1,227 @@
+package dev.jtrack.app.ui
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import dev.jtrack.app.pipeline.LiveGame
+import dev.jtrack.app.settings.TextSize
+import dev.jtrack.core.game.RoundMode
+import dev.jtrack.core.game.RoundPhase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+private const val COVER = "w960dp-h411dp-420dpi"
+private const val INNER = "w832dp-h282dp-420dpi" // the inner screen's part under the picture
+private const val SPLIT = "w400dp-h200dp-420dpi"
+private val ALL = listOf("Settings", "Start", "Edit targets", "Suggest targets", "Mode: basic", "Mode: beat", "Mode: sniper")
+
+/** The controls beside and under the picture. Each layout is also drawn to `build/controls/`, to look at. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = Application::class)
+class ControlsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val game = LiveGame().also { it.onFrame(1, 1280, 720) }
+    private var controls by mutableStateOf(game.snapshot().controls())
+    private var menuOpened = false
+    private lateinit var root: View
+    private val placed = mutableMapOf<WizardStep, Rect>()
+
+    private fun running() {
+        val s = controls.summary.copy(totalScore = 12_340, hits = 114, scored = 127, streak = 16, bestStreak = 38)
+        controls = controls.copy(summary = s, round = controls.round.copy(phase = RoundPhase.RUNNING, clockSec = 102, timed = false))
+    }
+
+    private fun showBars() =
+        show {
+            Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.SpaceBetween) {
+                SetupBar(game, controls) { menuOpened = true }
+                PlayBar(game, controls) { step, at -> placed[step] = at }
+            }
+        }
+
+    private fun showPanel(textScale: Float = 1f) =
+        show {
+            ControlPanel(game, controls, {
+                menuOpened = true
+            }, textScale, { step, at -> placed[step] = at }, Modifier.fillMaxSize().background(Color.Black))
+        }
+
+    private fun show(content: @Composable () -> Unit) =
+        compose.setContent {
+            root = LocalView.current
+            ControlsTheme(content)
+        }
+
+    private fun press(name: String) {
+        compose.onNodeWithContentDescription(name, substring = true).performClick()
+        controls = game.snapshot().controls()
+        compose.waitForIdle()
+    }
+
+    private fun draw(name: String) {
+        val file = File("build/controls/$name.png").also { it.parentFile?.mkdirs() }
+        compose.waitForIdle()
+        val picture = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { root.draw(Canvas(picture)) }
+        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Everything is on the screen, big enough to touch, and no control covers another. */
+    private fun assertLaidOut(names: List<String>) {
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val at = names.associateWith { compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot() }
+        for ((name, b) in at) {
+            assertTrue("$name is cut off: $b", b.left >= screen.left && b.top >= screen.top)
+            assertTrue("$name is cut off: $b", b.right <= screen.right && b.bottom <= screen.bottom)
+            for ((other, o) in at) {
+                if (other == name) continue
+                val apart = b.right <= o.left || o.right <= b.left || b.bottom <= o.top || o.bottom <= b.top
+                assertTrue("$name covers $other", apart)
+            }
+        }
+        val pressable = compose.onAllNodes(hasClickAction())
+        for (i in pressable.fetchSemanticsNodes().indices) pressable[i].assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun theBarsFitTheCoverScreen() {
+        showBars()
+        assertLaidOut(ALL)
+        compose.onNodeWithContentDescription("Start").assertHeightIsAtLeast(72.dp)
+        draw("cover")
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun stopIsWhereStartWasAndTheRestIsGone() {
+        showBars()
+        val start = compose.onNodeWithContentDescription("Start").getUnclippedBoundsInRoot()
+        running()
+        assertEquals(start, compose.onNodeWithContentDescription("Stop").getUnclippedBoundsInRoot())
+        for (name in ALL) compose.onNodeWithContentDescription(name).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun theControlsChangeTheGame() {
+        showBars()
+        press("Balls: 3")
+        assertEquals(4, game.options().ballCount)
+        press("Balls: 4")
+        press("Balls: 5")
+        assertEquals("after the last comes the first", 3, game.options().ballCount)
+        val length = controls.round.drillSec
+        press("Round length")
+        assertTrue(controls.round.drillSec != length)
+        press("Mode: sniper")
+        assertEquals(RoundMode.SNIPER, game.options().roundMode)
+        compose.onNodeWithContentDescription("Mode: sniper").assertIsSelected()
+        compose.onNodeWithContentDescription("Edit targets").assertIsOff()
+        press("Edit targets")
+        compose.onNodeWithContentDescription("Edit targets").assertIsOn()
+        draw("cover-editing")
+        press("Settings")
+        assertTrue(menuOpened)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun theTutorialKnowsWhereItsButtonsAre() {
+        showBars()
+        compose.waitForIdle()
+        assertEquals(setOf(WizardStep.SUGGEST, WizardStep.ADJUST, WizardStep.START), placed.keys)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h200dp-420dpi")
+    fun startIsInReachInAShortWindow() {
+        showBars()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        assertTrue(compose.onNodeWithContentDescription("Start").getUnclippedBoundsInRoot().bottom <= screen.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun thePanelFitsUnderThePicture() {
+        showPanel()
+        assertLaidOut(ALL)
+        draw("inner")
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun aRoundsClockAndScoreFitAtTheLargestTextSize() {
+        showPanel(TextSize.HUGE.scale)
+        running()
+        val stop = compose.onNodeWithContentDescription("Stop").getUnclippedBoundsInRoot()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        assertTrue(compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot().right <= stop.left)
+        val points = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
+        assertTrue("$points", points.left >= stop.right && points.right <= screen.right)
+        draw("inner-round-huge")
+    }
+
+    @Test
+    @Config(qualifiers = SPLIT)
+    fun startIsInReachInANarrowWindow() {
+        showPanel()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val start = compose.onNodeWithContentDescription("Start").getUnclippedBoundsInRoot()
+        assertTrue("$start", start.right <= screen.right && start.bottom <= screen.bottom)
+        draw("split")
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun aTapBesideTheSettingsClosesThemAndOneOnThemDoesNot() {
+        var open by mutableStateOf(true)
+        show { if (open) SidePanel("Settings", { open = false }) { Text("A row") } }
+        compose.onNodeWithText("A row").performTouchInput { click() }
+        compose.waitForIdle()
+        assertTrue(open)
+        compose.onRoot().performTouchInput { click(centerRight.copy(x = right - 40f)) }
+        compose.waitForIdle()
+        assertFalse(open)
+    }
+}

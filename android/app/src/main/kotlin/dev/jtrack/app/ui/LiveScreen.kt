@@ -7,14 +7,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -28,34 +26,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,30 +70,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -327,14 +312,16 @@ fun LiveScreen(
         if (phase == RoundPhase.OVER) closeSummary() else pipeline.game.stopRound()
     }
 
-    /** The picture with what is drawn over it; [railClear] keeps the text on it out from under a rail on the picture. */
+    /** The picture with what is drawn over it; [stats]: a round's clock and score too, when no panel shows them. */
     @Composable
     fun Picture(
         modifier: Modifier,
-        railClear: Dp,
+        stats: Boolean,
     ) {
         val inRound = phase == RoundPhase.STARTING || phase == RoundPhase.RUNNING || phase == RoundPhase.ENDING
         val slowIcon = inRound && hud.warning != null
+        // The room the clock and score take at the top; what else is up there goes below them.
+        val statsDp = if (stats && inRound && phase != RoundPhase.STARTING) (STATS_TEXT_SP * 1.1f).dp * textScale + 12.dp else 0.dp
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, Modifier)
             Hud(
@@ -343,15 +330,15 @@ fun LiveScreen(
                 shown?.options?.hudVisible ?: false,
                 inRound,
                 textScale,
-                Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp + railClear, bottom = 8.dp),
+                Modifier.padding(start = 8.dp, top = 8.dp + statsDp, end = 8.dp, bottom = 8.dp),
             )
             shown?.let {
-                RoundOverlay(closeSummary, it, savedRound, shownRound, textScale, railClear, Modifier.fillMaxSize())
+                RoundOverlay(it, stats, textScale, Modifier.fillMaxSize())
                 it.message?.let { m ->
                     // Clear of the slow icon on the left, or of the warning's line.
                     val start = if (slowIcon) SLOW_ICON_SIZE * textScale + 32.dp else 12.dp
                     val top = if (!slowIcon && (hud.warning != null || hud.error != null)) 52.dp else 12.dp
-                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = start, top = top, end = 12.dp + railClear))
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = start, top = top + statsDp, end = 12.dp))
                 }
                 tutorialStep?.let { step ->
                     Tutorial(
@@ -361,7 +348,7 @@ fun LiveScreen(
                         textScale,
                         { propped = true },
                         { wizardOn = false },
-                        Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp + railClear, bottom = 12.dp),
+                        Modifier.align(Alignment.BottomCenter).padding(12.dp),
                     )
                 }
             }
@@ -373,52 +360,37 @@ fun LiveScreen(
     // they stay; full screen they come and go (a sheet can bring them up), which must not move the picture.
     val split = LocalActivity.current?.isInMultiWindowMode == true
     val cutout = if (split) WindowInsets.displayCutout.union(WindowInsets.systemBars) else WindowInsets.displayCutout
-    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
-        when (posture.layout) {
-            Layout.COVER ->
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val fits = maxHeight >= RAIL_COLUMN_HEIGHT + RAIL_MARGIN * 2
-                    val rail = if (fits) Rail.COLUMN else Rail.TWO_COLUMNS
-                    val railWidth = if (fits) START_SIZE else TOUCH_MIN * 2 + GAP
-                    Picture(Modifier.fillMaxSize(), railWidth + RAIL_MARGIN * 2)
-                    shown?.let {
-                        val place = Modifier.align(Alignment.CenterEnd).padding(RAIL_MARGIN)
-                        Controls(pipeline.game, it, openMenu, rail, placed, place)
-                    }
-                }
-            Layout.INNER ->
-                Row(Modifier.fillMaxSize()) {
-                    Picture(Modifier.weight(1f).fillMaxHeight(), 0.dp)
-                    shown?.let {
-                        Row(
-                            Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().padding(RAIL_MARGIN),
-                            horizontalArrangement = Arrangement.spacedBy(GAP),
-                        ) {
-                            StatsPanel(it, textScale, Modifier.weight(1f))
-                            Controls(pipeline.game, it, openMenu, Rail.COLUMN, placed, Modifier)
-                        }
-                    }
-                }
-            Layout.TABLETOP ->
-                Column(Modifier.fillMaxSize()) {
-                    // The picture fills the half above the hinge; the controls and stats the half below.
-                    // Clamped, in case the hinge lies outside the window (split screen): both halves stay usable.
-                    val screenDp = LocalConfiguration.current.screenHeightDp.dp
-                    val topDp =
-                        with(LocalDensity.current) { (posture.hingeTopPx - cutout.getTop(this)).toDp() }.coerceIn(
-                            screenDp * 0.25f,
-                            screenDp * 0.75f,
-                        )
-                    Picture(Modifier.height(topDp).fillMaxWidth(), 0.dp)
-                    shown?.let {
-                        Row(Modifier.weight(1f).fillMaxWidth().padding(RAIL_MARGIN), horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                            StatsPanel(it, textScale, Modifier.weight(1f))
-                            Controls(pipeline.game, it, openMenu, Rail.ROW, placed, Modifier)
-                        }
-                    }
-                }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(cutout)) {
+        val bars = posture.layout == Layout.COVER && maxWidth >= SIDE_BARS_MIN_WIDTH
+        // Above the hinge in tabletop, else the camera's 16:9 over the full width. Clamped, in case the hinge lies outside
+        // the window (split screen) or the window is low: the controls stay usable.
+        val pictureHeight =
+            if (posture.layout == Layout.TABLETOP) {
+                with(LocalDensity.current) { (posture.hingeTopPx - cutout.getTop(this)).toDp() }.coerceIn(
+                    maxHeight * 0.25f,
+                    maxHeight * 0.75f,
+                )
+            } else {
+                (maxWidth * CAMERA_ASPECT).coerceAtMost(maxHeight - PANEL_MIN_HEIGHT).coerceAtLeast(maxHeight * 0.25f)
+            }
+        if (bars) {
+            Row(Modifier.fillMaxSize()) {
+                shown?.let { SetupBar(pipeline.game, it, openMenu) }
+                Picture(Modifier.weight(1f).fillMaxHeight(), stats = true)
+                shown?.let { PlayBar(pipeline.game, it, placed) }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Picture(Modifier.height(pictureHeight).fillMaxWidth(), stats = false)
+                shown?.let { ControlPanel(pipeline.game, it, openMenu, textScale, placed, Modifier.weight(1f).fillMaxWidth()) }
+            }
         }
-        tutorialStep?.let { StepPointer(it, editing, buttonAt, below = posture.layout == Layout.TABLETOP) }
+        shown?.takeIf { it.round.phase == RoundPhase.OVER }?.let {
+            // Over the controls too, which are empty now; in tabletop it stays above the hinge.
+            val place = if (posture.layout == Layout.TABLETOP) Modifier.height(pictureHeight).fillMaxWidth() else Modifier.fillMaxSize()
+            RoundOver(closeSummary, it.round, savedRound, shownRound, textScale, place)
+        }
+        tutorialStep?.let { StepPointer(it, editing, buttonAt, below = !bars) }
         val resetApp = {
             pipeline.game.resetApp()
             pipeline.refreshView() // also with the camera stopped
@@ -427,7 +399,7 @@ fun LiveScreen(
         }
         shown?.let {
             if (sheetOpen) {
-                SettingsSheet(pipeline, it, resetApp, { historyOpen = true }) { sheetOpen = false }
+                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { historyOpen = true }) { sheetOpen = false } }
             }
         }
         if (camera.access != CameraAccess.GRANTED) {
@@ -486,31 +458,10 @@ private fun StepPointer(
     val at = buttonAt[step] ?: return
     when (step) {
         WizardStep.PROP, WizardStep.THROW -> Unit
-        WizardStep.SUGGEST -> ButtonPointer(at, Icons.Default.Star, "Tap Suggest targets", below)
+        WizardStep.SUGGEST -> ButtonPointer(at, ControlIcons.Suggest, "Tap Suggest targets", below)
         WizardStep.ADJUST ->
-            ButtonPointer(at, Icons.Default.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below)
+            ButtonPointer(at, ControlIcons.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below)
         WizardStep.START -> ButtonPointer(at, Icons.Default.PlayArrow, "Tap Start", below)
-    }
-}
-
-/** A round's clock, score, hits and streak, beside or under the picture when it has a panel; empty between rounds. */
-@Composable
-private fun StatsPanel(
-    g: ControlsView,
-    textScale: Float,
-    modifier: Modifier,
-) {
-    val r = g.round
-    val s = g.summary
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(GAP)) {
-        if (r.phase == RoundPhase.IDLE || r.phase == RoundPhase.STARTING) return@Column
-        if (r.phase != RoundPhase.OVER) {
-            val clock = formatClock(r.clockSec.toDouble())
-            Text(if (r.timed) clock else "$clock \u2191", color = Color.White, fontSize = 36.sp * textScale, fontWeight = FontWeight.Bold)
-        }
-        Text("${s.totalScore} pts", color = Color.White, fontSize = 28.sp * textScale, fontWeight = FontWeight.Bold)
-        Text("${s.hits}/${s.scored} hits", color = Color.White, fontSize = 18.sp * textScale)
-        Text("streak ${s.streak}, best ${s.bestStreak}", color = Color.White, fontSize = 18.sp * textScale)
     }
 }
 
@@ -664,112 +615,16 @@ private fun VideoCanvas(
     }
 }
 
-/** How the rail's buttons are laid out. */
-private enum class Rail { COLUMN, TWO_COLUMNS, ROW }
-
-/**
- * The controls as an icon rail on the right edge. Idle: start, the round length, suggest targets, edit targets,
- * reset, settings. During a round only Stop. [onPlaced] gets the place of the button a tutorial step points at.
- */
-@Composable
-private fun Controls(
-    game: LiveGame,
-    g: ControlsView,
-    openMenu: () -> Unit,
-    rail: Rail,
-    onPlaced: (WizardStep, Rect) -> Unit,
-    modifier: Modifier,
-) {
-    val start: @Composable () -> Unit = {
-        when (g.round.phase) {
-            RoundPhase.STARTING, RoundPhase.RUNNING -> RailButton(Icons.Default.Close, "Stop", size = START_SIZE) { game.stopRound() }
-            RoundPhase.ENDING, RoundPhase.OVER -> Unit
-            RoundPhase.IDLE ->
-                Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.START, it.boundsInRoot()) }) {
-                    StartButton(g.options.ballCount) { game.startRound() }
-                }
-        }
-    }
-    val length: @Composable () -> Unit = {
-        RailChip(drillChip(g.round.drillSec), "Round length: ${drillLabel(g.round.drillSec)}. Tap to change.") { game.cycleDrill() }
-    }
-    val suggest: @Composable () -> Unit = {
-        Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.SUGGEST, it.boundsInRoot()) }) {
-            RailButton(Icons.Default.Star, "Suggest targets") { game.suggestTargets() }
-        }
-    }
-    val edit: @Composable () -> Unit = {
-        val editing = g.editMode != EditMode.OFF
-        Box(Modifier.onGloballyPositioned { onPlaced(WizardStep.ADJUST, it.boundsInRoot()) }) {
-            RailButton(Icons.Default.Edit, "Edit targets", selected = editing) {
-                game.setEditMode(if (editing) EditMode.OFF else EditMode.TARGETS)
-            }
-        }
-    }
-    val settings: @Composable () -> Unit = { RailButton(Icons.Default.Menu, "Settings") { openMenu() } }
-
-    val idle = g.round.phase == RoundPhase.IDLE
-    val singles = listOf(start) + if (idle) listOf(length, suggest, edit, settings) else emptyList()
-    val gap = Arrangement.spacedBy(GAP)
-    if (rail == Rail.ROW) {
-        Row(
-            modifier.systemGestureExclusion().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = gap,
-            verticalAlignment = Alignment.CenterVertically,
-        ) { singles.forEach { it() } }
-        return
-    }
-    Column(
-        modifier.systemGestureExclusion().verticalScroll(rememberScrollState()),
-        verticalArrangement = gap,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (rail == Rail.TWO_COLUMNS && idle) {
-            start()
-            // What the tutorial points at is on the left, where its label has room.
-            Row(horizontalArrangement = gap) {
-                suggest()
-                length()
-            }
-            edit()
-            settings()
-        } else {
-            singles.forEach { it() }
-        }
-    }
-}
-
-/** The round length on its chip: the clock for a timed round, an infinity sign for an untimed run. */
-private fun drillChip(seconds: Int): String = if (seconds == 0) "\u221E" else formatClock(seconds.toDouble())
-
-@Composable
-private fun RailChip(
-    text: String,
-    description: String,
-    onClick: () -> Unit,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.size(TOUCH_MIN).semantics { contentDescription = description },
-    ) {
-        Text(text, fontSize = 13.sp)
-    }
-}
-
-/** The Start countdown's number, the round clock and score, and the summary of a finished round. */
+/** The Start countdown's number, and with [stats] the round's clock and score in the picture's top corners. */
 @Composable
 private fun RoundOverlay(
-    done: () -> Unit,
     g: ControlsView,
-    savedRound: String?,
-    shownRound: ShownRound?,
+    stats: Boolean,
     textScale: Float,
-    railClear: Dp,
     modifier: Modifier,
 ) {
     val r = g.round
-    Box(modifier) {
+    BoxWithConstraints(modifier) {
         when (r.phase) {
             RoundPhase.STARTING ->
                 Text(
@@ -780,32 +635,41 @@ private fun RoundOverlay(
                     modifier = Modifier.align(Alignment.Center),
                 )
             RoundPhase.RUNNING, RoundPhase.ENDING ->
-                Column(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 12.dp + railClear)
-                        .background(Color(0x99000000))
-                        .padding(8.dp),
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    val clock = formatClock(r.clockSec.toDouble())
-                    Text(
-                        if (r.timed) clock else "$clock \u2191",
-                        color = Color.White,
-                        fontSize = 36.sp * textScale,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text("${g.summary.totalScore} pts", color = Color.White, fontSize = 24.sp * textScale)
-                    Text("${g.summary.hits}/${g.summary.scored} hits", color = Color.White, fontSize = 16.sp * textScale)
-                    Text("streak ${g.summary.streak}", color = Color.White, fontSize = 16.sp * textScale)
+                if (stats) {
+                    // Dark behind the text, to read it on a white wall; neither may reach the middle, where the balls are.
+                    val card = Modifier.padding(8.dp).background(Color(0x99000000), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp)
+                    val most = maxWidth * STATS_WIDTH
+                    Box(Modifier.align(Alignment.TopStart).widthIn(max = most).then(card)) { RoundClock(g, STATS_TEXT_SP, textScale) }
+                    Box(Modifier.align(Alignment.TopEnd).widthIn(max = most).then(card)) { RoundScore(g, STATS_TEXT_SP, textScale) }
                 }
-            RoundPhase.OVER ->
-                if (shownRound != null) {
-                    RoundDashboard(shownRound, r.interruption, textScale, done, Modifier.fillMaxSize().padding(end = railClear))
-                } else {
-                    r.over?.let { RoundSummary(done, it, r, savedRound, textScale, Modifier.align(Alignment.Center)) }
-                }
-            RoundPhase.IDLE -> Unit
+            RoundPhase.IDLE, RoundPhase.OVER -> Unit
+        }
+    }
+}
+
+private const val STATS_TEXT_SP = 48f
+
+/** The most of the picture's width the clock, and the score, may take. */
+private const val STATS_WIDTH = 0.36f
+
+/** The camera picture's height as a share of its width. */
+private const val CAMERA_ASPECT = 9f / 16f
+
+/** The dashboard of a finished round, or its summary until (or unless) there is one. */
+@Composable
+private fun RoundOver(
+    done: () -> Unit,
+    r: RoundView,
+    savedRound: String?,
+    shownRound: ShownRound?,
+    textScale: Float,
+    modifier: Modifier,
+) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (shownRound != null) {
+            RoundDashboard(shownRound, r.interruption, textScale, done, Modifier.fillMaxSize())
+        } else {
+            r.over?.let { ControlsTheme { RoundSummary(done, it, r, savedRound, textScale, Modifier) } }
         }
     }
 }
@@ -835,68 +699,6 @@ private fun RoundSummary(
     }
 }
 
-@Composable
-private fun RailButton(
-    icon: ImageVector,
-    description: String,
-    selected: Boolean = false,
-    size: Dp = TOUCH_MIN,
-    onClick: () -> Unit,
-) {
-    FilledIconToggleButton(checked = selected, onCheckedChange = { onClick() }, modifier = Modifier.size(size)) {
-        Icon(icon, contentDescription = description)
-    }
-}
-
-/**
- * Start: a play triangle that almost fills the circle (the Material icon's fills only about half), with the Balls
- * setting in the middle in the button's color, so the ball count shows before every round. Still named "Start".
- */
-@Composable
-private fun StartButton(
-    ballCount: Int,
-    onClick: () -> Unit,
-) {
-    val colors = IconButtonDefaults.filledIconToggleButtonColors()
-    FilledIconToggleButton(
-        checked = false,
-        onCheckedChange = { onClick() },
-        colors = colors,
-        modifier =
-            Modifier.size(START_SIZE).semantics {
-                contentDescription = "Start"
-                stateDescription = "$ballCount balls"
-            },
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                // An equilateral triangle pointing right, its corners on a circle PLAY_RADIUS_FRAC of the button's
-                // radius around the center; the centroid is the center, so the number sits in its widest part.
-                val r = size.minDimension / 2 * PLAY_RADIUS_FRAC
-                val cx = size.width / 2
-                val cy = size.height / 2
-                val path =
-                    Path().apply {
-                        moveTo(cx + r, cy)
-                        lineTo(cx - r / 2, cy - r * SQRT3_HALF)
-                        lineTo(cx - r / 2, cy + r * SQRT3_HALF)
-                        close()
-                    }
-                drawPath(path, colors.contentColor)
-                drawPath(path, colors.contentColor, style = Stroke(width = r * PLAY_CORNER_FRAC, join = StrokeJoin.Round))
-            }
-            Text(
-                ballCount.toString(),
-                color = colors.containerColor,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clearAndSetSemantics {}, // the button says it
-            )
-        }
-    }
-}
-
-/** The status message, bottom center, clear of the rail. */
 @Composable
 private fun Message(
     text: String,
@@ -961,14 +763,6 @@ internal fun Hud(
 }
 
 internal val TOUCH_MIN = 48.dp
-private val START_SIZE = 72.dp
-
-/** The play triangle's corners, as a share of the Start button's radius; the rounded corners reach a bit past them. */
-private const val PLAY_RADIUS_FRAC = 0.78f
-
-/** The play triangle's corner rounding (a stroke width), as a share of its corner radius. */
-private const val PLAY_CORNER_FRAC = 0.18f
-private const val SQRT3_HALF = 0.8660254f
 private const val LONG_PRESS_MS = 800L
 private const val TAP_MS = 250L
 private const val DOUBLE_TAP_MS = 350L
@@ -979,15 +773,11 @@ private val RAIL_MARGIN = 12.dp
 /** The tempo stepper's step, in BPM. */
 private const val BPM_STEP = 5.0
 
-/** Start and the five other buttons in one column; a screen too short for it gets two columns. */
-private val RAIL_COLUMN_HEIGHT = START_SIZE + (TOUCH_MIN + GAP) * 5
-private val SIDE_PANEL_WIDTH = 300.dp
 internal val ROW_MIN = 56.dp
 
-/** The settings sheet: round length, ball count, auto-correct, trails, mirror, text size, haptics and the tracker details. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The settings, in a panel on the left: round length, ball count, auto-correct, trails, mirror, text size, haptics and the tracker details. */
 @Composable
-private fun SettingsSheet(
+private fun SettingsPanel(
     pipeline: LivePipeline,
     g: ControlsView,
     resetApp: () -> Unit,
@@ -999,7 +789,7 @@ private fun SettingsSheet(
     val idle = g.round.phase == RoundPhase.IDLE
     var confirmReset by remember { mutableStateOf(false) }
     if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
-    ScrollingSheet(close, spacing = GAP) {
+    SidePanel("Settings", close) {
         Stepper("Round length", drillLabel(g.round.drillSec), idle, { game.stepDrill(-1) }, { game.stepDrill(1) })
         val i = BALL_COUNTS.indexOf(o.ballCount)
         Stepper(
@@ -1109,8 +899,6 @@ private fun SettingsSheet(
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
         ) { Text("Reset app") }
-        Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) { Text("Close") }
-        Box(Modifier.size(GAP))
     }
 }
 
@@ -1177,11 +965,11 @@ private fun Stepper(
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_MIN), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), fontSize = 18.sp)
-        FilledIconButton(onClick = less, enabled = enabled, modifier = Modifier.size(ROW_MIN)) {
+        OutlinedIconButton(onClick = less, enabled = enabled, modifier = Modifier.size(ROW_MIN)) {
             Text("\u2212", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "$label: less" })
         }
         Text(value, Modifier.width(96.dp), fontSize = 18.sp, textAlign = TextAlign.Center)
-        FilledIconButton(onClick = more, enabled = enabled, modifier = Modifier.size(ROW_MIN)) {
+        OutlinedIconButton(onClick = more, enabled = enabled, modifier = Modifier.size(ROW_MIN)) {
             Icon(Icons.Default.Add, contentDescription = "$label: more")
         }
     }
@@ -1269,6 +1057,7 @@ private fun BeepDelayRow(
             onValueChange = { value = it },
             onValueChangeFinished = { commit(value.roundToInt()) },
             valueRange = 0f..MAX_BEEP_DELAY_MS.toFloat(),
+            colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest),
             steps = MAX_BEEP_DELAY_MS / BEEP_DELAY_STEP_MS - 1,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Beep delay" },
         )
