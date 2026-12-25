@@ -320,7 +320,7 @@ fun LiveScreen(
         val inRound = phase == RoundPhase.STARTING || phase == RoundPhase.RUNNING || phase == RoundPhase.ENDING
         val slowIcon = inRound && hud.warning != null
         // A message keeps clear of the clock in the top right corner.
-        val messageEnd = if (stats && inRound && phase != RoundPhase.STARTING) (STATS_TEXT_SP * 3).dp * textScale else 12.dp
+        val messageEnd = if (stats && phase != RoundPhase.OVER) (STATS_TEXT_SP * 3).dp * textScale else 12.dp
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, Modifier)
             Hud(
@@ -459,7 +459,8 @@ private fun StepPointer(
         WizardStep.PROP, WizardStep.THROW -> Unit
         WizardStep.SUGGEST -> ButtonPointer(at, ControlIcons.Suggest, "Tap Suggest targets", below)
         WizardStep.ADJUST ->
-            ButtonPointer(at, ControlIcons.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below)
+            // Always below: at the left it would cover the marked place of the clock and score.
+            ButtonPointer(at, ControlIcons.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below = true)
         WizardStep.START -> ButtonPointer(at, Icons.Default.PlayArrow, "Tap Start", below)
     }
 }
@@ -613,7 +614,7 @@ private fun VideoCanvas(
     }
 }
 
-/** The Start countdown's number, and with [stats] the round's clock and score in the picture's top right corner. */
+/** The Start countdown's number, and with [stats] the round's clock and score in the picture's top right corner (faded zeros before it). */
 @Composable
 internal fun RoundOverlay(
     g: ControlsView,
@@ -623,6 +624,17 @@ internal fun RoundOverlay(
 ) {
     val r = g.round
     BoxWithConstraints(modifier) {
+        if (stats && r.phase != RoundPhase.OVER) {
+            // All in one corner, to leave the picture to the balls.
+            val place =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(horizontal = STATS_MARGIN, vertical = 4.dp)
+                    .widthIn(max = maxWidth * STATS_WIDTH)
+            val clockSp = STATS_TEXT_SP * textScale
+            val waiting = r.phase == RoundPhase.IDLE || r.phase == RoundPhase.STARTING
+            if (waiting) RoundStatsPlaceholder(g, clockSp, place) else RoundStats(g, clockSp, place)
+        }
         when (r.phase) {
             RoundPhase.STARTING ->
                 Text(
@@ -632,13 +644,7 @@ internal fun RoundOverlay(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.Center),
                 )
-            RoundPhase.RUNNING, RoundPhase.ENDING ->
-                if (stats) {
-                    // All in one corner, to leave the picture to the balls.
-                    val place = Modifier.align(Alignment.TopEnd).padding(horizontal = STATS_MARGIN, vertical = 4.dp)
-                    RoundStats(g, STATS_TEXT_SP * textScale, place.widthIn(max = maxWidth * STATS_WIDTH))
-                }
-            RoundPhase.IDLE, RoundPhase.OVER -> Unit
+            RoundPhase.IDLE, RoundPhase.RUNNING, RoundPhase.ENDING, RoundPhase.OVER -> Unit
         }
     }
 }

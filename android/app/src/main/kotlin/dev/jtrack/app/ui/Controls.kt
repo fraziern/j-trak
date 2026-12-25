@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -287,6 +288,29 @@ internal fun RoundStats(
         }
     }
 }
+
+/**
+ * Before a round: faded zeros where [RoundStats] will have the clock and the score, so the targets are not set under them.
+ * The score has the digits a round's score usually gets to. Nothing for TalkBack, and touches go through to the picture.
+ */
+@Composable
+internal fun RoundStatsPlaceholder(
+    g: ControlsView,
+    clockSp: Float,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.alpha(PLACEHOLDER_ALPHA).clearAndSetSemantics {}) {
+        val clock = if (g.round.drillSec == 0) "0:00 \u2191" else "0:00"
+        val points = "0000 pts"
+        val width = maxWidth
+        Column(horizontalAlignment = Alignment.End) {
+            OutlinedText(clock, fitted(clock, width, clockSp))
+            OutlinedText(points, fitted(points, width, clockSp * SCORE_SHARE))
+        }
+    }
+}
+
+private const val PLACEHOLDER_ALPHA = 0.55f
 
 /**
  * A milestone ("10 throws") that slides out from under the score, stays a moment and slides back up. It hangs

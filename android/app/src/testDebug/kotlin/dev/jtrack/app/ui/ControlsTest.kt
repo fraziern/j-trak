@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,9 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
@@ -256,6 +261,28 @@ class ControlsTest {
     fun aMilestoneSlidesOutUnderTheScoreOnThePicture() {
         show { RoundOverlay(controls, true, 1f, Modifier.width(690.dp).fillMaxHeight().background(Color(0xFFE8E8E4))) }
         assertMilestoneSlides("cover")
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun fadedZerosShowWhereTheClockAndScoreWillBe() {
+        lateinit var zeros: LayoutCoordinates
+        show {
+            Box(Modifier.fillMaxSize().background(Color(0xFFE8E8E4))) {
+                RoundStatsPlaceholder(controls, 48f, Modifier.align(Alignment.TopEnd).onGloballyPositioned { zeros = it })
+                if (controls.round.phase == RoundPhase.RUNNING) RoundStats(controls, 48f, Modifier.align(Alignment.TopEnd))
+            }
+        }
+        compose.waitForIdle()
+        draw("placeholder")
+        val area = zeros.boundsInRoot()
+        compose.onNodeWithText("0000 pts").assertDoesNotExist() // not for TalkBack
+        val summary = controls.summary.copy(totalScore = 8_888)
+        controls = controls.copy(summary = summary, round = controls.round.copy(phase = RoundPhase.RUNNING, clockSec = 48, timed = true))
+        for (text in listOf("0:48", "8888 pts")) {
+            val b = compose.onNodeWithText(text, substring = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$text at $b is in $area", b.left >= area.left - 2 && b.bottom <= area.bottom + 2)
+        }
     }
 
     @Test
