@@ -445,3 +445,18 @@ A round's video used to begin with one frame of the round before it (see the 202
 Claude can check 2-4 from the pulled files: tell it when the two rounds are saved.
 
 **Result:** (2026-12-22, checked by Claude from the pulled files) Three rounds back to back outdoors, 8 and 10 s apart: each video's first frame is its own scene, every gap is 1/60 s (at most 2/60), and the sidecars' `fps` are 59.6-59.9. Step 4 not checked: the phone's log was cleared before it was read, so whether a leftover came and was dropped is unknown (before the fix, 2 of 9 rounds had one: watch new recordings). Recorded with the first version of the fix (no cap on the samples checked), which drops the same frames whenever there is a leftover.
+
+## Camera-style controls (branch `feature/android-camera-controls`, built, not yet tested)
+
+1. **Cover screen.** [ ] Settings, balls and round length are left of the picture; the modes, Edit targets, Start and Suggest right of it. [ ] Nothing covers the picture, and no label is cut off.
+2. **Tap each.** [ ] Balls steps 3, 4, 5, 3, and its icon shows that many balls. [ ] The round length steps through its choices. [ ] The chosen mode turns white. [ ] Edit targets turns white and reads Done until tapped again.
+3. **Settings.** Open them and scroll down and up fast, several times. [ ] They never close by themselves. [ ] The cross, Back and a tap beside the panel each close them. [ ] The Pattern field can still be read with the keyboard up.
+4. **A round, from where you juggle.** [ ] Stop is where Start was. [ ] You can read the clock and the score. [ ] They do not cover your throws or the targets.
+5. **Unfold.** [ ] The picture fills the width, with the controls under it. [ ] In a round the clock and score are large under the picture. [ ] The dashboard afterwards fills the screen.
+6. **Half folded on a table.** [ ] The picture is above the hinge and all the controls below it, also in a round.
+7. **Fold and unfold during a round.** [ ] The round goes on, and its clock and score stay.
+8. **Tutorial.** Settings, Reset app, then follow it on both screens. [ ] Each ring is around the right button, and its label is on the screen.
+9. **Placeholder (cover screen).** [ ] Between rounds a faded "0:00" and "0000 pts" are at the top right, where the clock and score come in the round. [ ] A target under them can still be dragged.
+10. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the rainbow (or not). [ ] The clock, score and milestones, now without a background, still read against a bright wall.
+
+**Result:**

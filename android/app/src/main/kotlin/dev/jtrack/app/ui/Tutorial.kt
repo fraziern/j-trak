@@ -24,11 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -43,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -58,7 +57,7 @@ import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 import kotlin.math.roundToInt
 
-/** The tutorial's purple: the selected rail button's own, lightened to read on the dark cards. */
+/** The tutorial's purple, which no control has, so what it points at stands out. */
 private val ACCENT = Color(0xFFD0BCFF)
 private val ON_ACCENT = Color(0xFF381E72)
 
@@ -198,14 +197,14 @@ private fun iconOf(step: WizardStep) =
     when (step) {
         WizardStep.PROP -> Icons.Default.Person
         WizardStep.THROW -> Icons.Default.Place
-        WizardStep.SUGGEST -> Icons.Default.Star
-        WizardStep.ADJUST -> Icons.Default.Edit
+        WizardStep.SUGGEST -> ControlIcons.Suggest
+        WizardStep.ADJUST -> ControlIcons.Edit
         WizardStep.START -> Icons.Default.PlayArrow
     }
 
 /**
- * Shows where a button of the rail is: a pulsing ring around [button] (root pixels) and a label with the button's
- * [icon], to its left, or [below] it when the rail is a row. Only drawn, so touches reach the button.
+ * Shows where one of the controls is: a pulsing ring around [button] (root pixels) and a label with the button's
+ * [icon], to its left, or [below] it when the controls are under the picture. Only drawn, so touches reach the button.
  */
 @Composable
 internal fun ButtonPointer(
@@ -223,8 +222,8 @@ internal fun ButtonPointer(
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         Canvas(Modifier.fillMaxSize()) {
-            val radius = button.width / 2 + (3.dp + 5.dp * pulse).toPx()
-            drawCircle(ACCENT, radius, button.center - origin, style = Stroke(width = 4.dp.toPx()))
+            val ring = button.translate(-origin.x, -origin.y).inflate((3.dp + 5.dp * pulse).toPx())
+            drawRoundRect(ACCENT, ring.topLeft, ring.size, CornerRadius(24.dp.toPx()), style = Stroke(width = 4.dp.toPx()))
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -237,7 +236,13 @@ internal fun ButtonPointer(
                         val gapPx = 14.dp.toPx()
                         val x = if (below) at.center.x - label.width / 2 else at.left - gapPx - label.width
                         val y = if (below) at.bottom + gapPx else at.center.y - label.height / 2
-                        layout(constraints.maxWidth, constraints.maxHeight) { label.place(x.roundToInt(), y.roundToInt()) }
+                        // On the screen, for a button near its edge.
+                        val maxX = (constraints.maxWidth - label.width).coerceAtLeast(0).toFloat()
+                        val maxY = (constraints.maxHeight - label.height).coerceAtLeast(0).toFloat()
+                        layout(
+                            constraints.maxWidth,
+                            constraints.maxHeight,
+                        ) { label.place(x.coerceIn(0f, maxX).roundToInt(), y.coerceIn(0f, maxY).roundToInt()) }
                     }.background(ACCENT, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {

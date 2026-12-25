@@ -2,7 +2,6 @@ package dev.jtrack.app.ui
 
 import android.os.SystemClock
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -44,7 +42,6 @@ import kotlinx.coroutines.flow.collectLatest
 internal fun ScrollingSheet(
     onDismiss: () -> Unit,
     listModifier: Modifier = Modifier,
-    spacing: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -57,7 +54,6 @@ internal fun ScrollingSheet(
     ) {
         Column(
             listModifier.fillMaxWidth().sheetScroll(scroll).padding(horizontal = SHEET_MARGIN),
-            verticalArrangement = Arrangement.spacedBy(spacing),
             content = content,
         )
     }
