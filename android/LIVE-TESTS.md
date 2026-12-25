@@ -42,7 +42,7 @@ The rail (right edge) now also has a play button (Start) and, under it, a chip w
 9. **Saved setup.** Close the app completely (swipe it away) and open it again. [x] The circles are where you left them, the pin is not purple (Practice is off), and the chip shows your length. Tap Start: [x] it counts down without Practice first.
 10. **Fold.** Start a 1-minute round, then fold and unfold the phone mid-round. [ ] The camera, the round clock and the score carry on (a brief flicker is fine).
 
-Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/dev.jtrack.app/files/rounds/` and scores it with `npm run eval:peaks`; that is the N5 "Done when" number.
+Back at the PC, Claude pulls the newest log with `adb pull /sdcard/Android/data/net.nickfrazier.jtrak/files/rounds/` and scores it with `npm run eval:peaks`; that is the N5 "Done when" number.
 
 **Result:** passed, skipped the fold test to do later.
 
@@ -312,14 +312,14 @@ Build and install the shrunk release build over your app (setup and history stay
 ```powershell
 ./gradlew :app:assembleRelease -PjtrakLocalRelease
 adb -s RFCY715QAPR install -r app/build/outputs/apk/release/app-release.apk
-adb -s RFCY715QAPR shell cmd package compile -m speed -f dev.jtrack.app
+adb -s RFCY715QAPR shell cmd package compile -m speed -f net.nickfrazier.jtrak
 ```
 
 1. **It runs.** Open the app. [x ] Your setup and history are still there. [ x] The picture shows, and balls get boxes or trails (the detector works in the shrunk build). [ x] No line starting with `error:`.
 2. **The controls keep up.** Play a one-minute round with sound on. [ x] Points, hits, tempo and the clock change as they did before. [ x] Hits flash and sound at once. [x ] Stop shows the summary.
 3. **Settings while the camera runs.** Open the menu, change a trail look, and move a target. [ x] Each shows at once.
 4. **Leave and return.** Go Home during a round, wait 10 s, come back. [x ] The picture returns.
-5. **Speed.** Let the phone cool for 5 minutes, then start a round, run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app reset`, and after 30 s of juggling run `adb -s RFCY715QAPR shell dumpsys gfxinfo dev.jtrack.app` and `adb -s RFCY715QAPR logcat -d -s jtrak`. Before: 1.06% janky, p90 8 ms, p95 9 ms, preview 37 to 38 per second, conversion 11 to 16 ms, detections 20 falling to 14 per second.
+5. **Speed.** Let the phone cool for 5 minutes, then start a round, run `adb -s RFCY715QAPR shell dumpsys gfxinfo net.nickfrazier.jtrak reset`, and after 30 s of juggling run `adb -s RFCY715QAPR shell dumpsys gfxinfo net.nickfrazier.jtrak` and `adb -s RFCY715QAPR logcat -d -s jtrak`. Before: 1.06% janky, p90 8 ms, p95 9 ms, preview 37 to 38 per second, conversion 11 to 16 ms, detections 20 falling to 14 per second.
 
 **Result:** (2026-12-23, on the Fold) Steps 1 to 4 passed. Step 5, 63 s with a round and three balls, phone at "moderate": 2,741 frames, 0.47% janky, p90 7 ms, p95 9 ms, p99 13 ms; camera 60 fps; preview 44 to 50 per second, conversion 7 to 10 ms; detections 12 to 16 per second. The phone went from "none" to "moderate" in 45 s, before the round began.
 
@@ -414,7 +414,7 @@ Menu button, scroll to **Advanced**. Tracker details on.
 
 1. **Switch.** [ ] **Record the camera in rounds** is off. Turn it on: [ ] the picture blinks as the camera restarts, the size note appears under it, and the HUD's camera line ends in "records rounds" (or "cannot record": report that). [ ] During a round the switch is grayed out.
 2. **Cost.** Note the HUD's capture fps and detections per second between rounds, then during a 1-minute round. [ ] About the same as with the switch off (about 55-60 fps and 13-15 detections a second in room 1).
-3. **Files.** After the round: `adb shell ls -l /sdcard/Android/data/dev.jtrack.app/files/rounds/`. [ ] A new `round-<start>.mp4` (about 120 MB for a minute), `round-<start>.video.json` and the round's `.log.json`.
+3. **Files.** After the round: `adb shell ls -l /sdcard/Android/data/net.nickfrazier.jtrak/files/rounds/`. [ ] A new `round-<start>.mp4` (about 120 MB for a minute), `round-<start>.video.json` and the round's `.log.json`.
 4. **Video.** Pull the folder and play the MP4 on the computer. [ ] Upright, not mirrored, smooth, the whole round from the first counted frame to the end, sharp enough to see the balls.
 5. **Background.** Start a round, then press Home mid-round. [ ] On return the files for that round are there and the MP4 plays (it ended cleanly).
 6. **Off.** Turn it off. [ ] The camera restarts, the HUD line no longer says "records rounds", and the next round makes no MP4.
@@ -438,7 +438,7 @@ Menu button, scroll to **Advanced**. Tracker details on.
 A round's video used to begin with one frame of the round before it (see the 2026-12-22 note in `android/SPEC.md`). Menu button, **Advanced**: **Record the camera in rounds** on. Before you start, `adb logcat -c` (or skip it and tell Claude the time of the rounds); do not restart the phone until the log is read.
 
 1. **Two rounds.** Play a short round (juggling not needed), and start a second one soon after the first ends, pointed at something else if you can (turn the phone or step aside), so a leftover frame would show. [ ] Both rounds save as usual.
-2. **First frames.** Pull `/sdcard/Android/data/dev.jtrack.app/files/rounds/` and open each MP4 in `http://localhost:5173/labeler.html` (or any player that steps frames). [ ] The first frame of the second video shows its own round, not the end of the first, and the next frame follows about 1/60 s later (no jump to tens of seconds).
+2. **First frames.** Pull `/sdcard/Android/data/net.nickfrazier.jtrak/files/rounds/` and open each MP4 in `http://localhost:5173/labeler.html` (or any player that steps frames). [ ] The first frame of the second video shows its own round, not the end of the first, and the next frame follows about 1/60 s later (no jump to tens of seconds).
 3. **Sidecar.** [ ] Each `round-<start>.video.json` has an `fps` near 60 (a leftover frame made it far lower: 26 or 41).
 4. **Log.** `adb logcat -d | grep "recorder: dropped"`. [ ] At most one pair of lines per round: how many ms before the start the leftover frame was (seconds, after a short gap between rounds), then how many frames were dropped before the first key frame (a few); none is fine too.
 

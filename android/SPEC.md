@@ -379,7 +379,7 @@ The first release (N5) and the full port (N11):
 ## 10. Open questions
 
 1. **Distribution:** sideload APKs only, or a store? It affects signing, a privacy policy and N10. *The user's idea (2026-12-19): start with a limited distribution account, get a verified one later.* Google supports that move in this direction only; whether the registered application ID and key carry over is not stated, so ask before registering (DEPLOYMENT.md section 4).
-2. **Application ID and app name.**
+2. **Application ID and app name.** *Decided (2026-12-24): the application ID is `net.nickfrazier.jtrak`; the Kotlin package and namespace stay `dev.jtrack.app`.* The name shown is J-Trak, still to be confirmed for the release.
 3. **Minimum Android version** (assumed 26), and whether phones other than the Fold are verified in v1.
 4. **Camera choice** (back camera, wide lens): v1 is the front camera, as decided in web M9; revisit in v2.
 5. **GPU or NPU path** (N9): worth the conversion work, or is the CPU enough with thermal-aware cadence?

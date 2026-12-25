@@ -242,7 +242,7 @@ class MainActivityTest {
     private fun pressBack() {
         val giveUpMs = SystemClock.elapsedRealtime() + FOCUS_TIMEOUT_MS
         var windows = shell("dumpsys window")
-        while (windows.lines().none { "mCurrentFocus=" in it && "dev.jtrack.app/" in it }) {
+        while (windows.lines().none { "mCurrentFocus=" in it && "net.nickfrazier.jtrak/" in it }) {
             if (SystemClock.elapsedRealtime() > giveUpMs) {
                 val focus = windows.lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it || "mFocusedWindow" in it }
                 val shown = windows.lines().filter { Regex("Window #\\d+ Window\\{").containsMatchIn(it) }
