@@ -1,5 +1,7 @@
 .gradle/
 build/
+# Copies made by the VS Code Java extension
+bin/
 local.properties
 *.keystore
 *.jks
