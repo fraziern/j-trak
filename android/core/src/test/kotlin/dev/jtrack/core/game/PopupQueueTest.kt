@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PopupQueueTest {
-    private fun popup(text: String) = ArcadePopup(ArcadeKind.TOSSES, text, 0)
+    private fun popup(text: String) = ArcadePopup(ArcadeKind.TOSSES, text, 10, 0)
 
     @Test
     fun popupsThatFireTogetherStartASpaceApart() {
@@ -54,5 +54,17 @@ class PopupQueueTest {
         q.advance(100.0)
         q.show(popup("b"))
         assertEquals("b", q.advance(0.5)?.text)
+    }
+
+    @Test
+    fun withAGapLongerThanAPopupLivesTheyTakeTurns() {
+        val q = PopupQueue(gapSec = POPUP_LIFE_SEC + 0.4)
+        q.show(popup("a"))
+        q.show(popup("b"))
+        assertEquals("a", q.advance(0.0)?.text)
+        assertEquals(null, q.advance(POPUP_LIFE_SEC + 0.1))
+        assertEquals(0, q.active(POPUP_LIFE_SEC + 0.1).size)
+        assertEquals("b", q.advance(POPUP_LIFE_SEC + 0.5)?.text)
+        assertEquals(listOf("b"), q.active(POPUP_LIFE_SEC + 0.6).map { it.popup.text })
     }
 }

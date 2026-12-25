@@ -28,7 +28,7 @@ import org.junit.Test
 
 private const val LIST = "sheet-list"
 
-/** The scrolling both settings sheets use, in a sheet whose list is longer than any screen. */
+/** The scrolling the history's settings sheet uses, in a sheet whose list is longer than any screen. */
 class SheetScrollTest {
     @get:Rule
     val compose = createComposeRule()
