@@ -7,7 +7,9 @@ import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -34,6 +37,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.settings.TextSize
+import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import org.junit.Assert.assertEquals
@@ -200,6 +205,65 @@ class ControlsTest {
         val points = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
         assertTrue("$points", points.left >= stop.right && points.right <= screen.right)
         draw("inner-round-huge")
+    }
+
+    private val streak = ArcadePopup(ArcadeKind.STREAK, "50 IN A ROW! +100", 50, 100)
+
+    private fun milestoneTop(): Float? =
+        compose
+            .onAllNodesWithText("50 in a row +100")
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.positionInRoot
+            ?.y
+
+    /** The milestone comes out right under the score, all of it on the screen, and goes away without moving the score. */
+    private fun assertMilestoneSlides(name: String) {
+        running()
+        val score = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
+        val streakLine = compose.onNodeWithText("streak 16, best 38").getUnclippedBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        controls = controls.copy(popup = streak)
+        val tops =
+            (1..12).mapNotNull {
+                compose.mainClock.advanceTimeByFrame()
+                milestoneTop()
+            }
+        assertEquals("it only moves down", tops.sorted(), tops)
+        assertTrue("it slides, step by step: $tops", tops.distinct().size > 5)
+        draw("$name-sliding")
+        compose.mainClock.advanceTimeBy(500)
+        val card = compose.onNodeWithText("50 in a row +100").getUnclippedBoundsInRoot()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        assertTrue("$card under $streakLine", card.top >= streakLine.bottom)
+        assertTrue("$card on $screen", card.bottom <= screen.bottom && card.left >= screen.left && card.right <= screen.right)
+        assertEquals(score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
+        draw("$name-milestone")
+        controls = controls.copy(popup = null)
+        compose.mainClock.advanceTimeBy(140)
+        compose.onNodeWithText("50 in a row +100").assertExists() // on its way up
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("50 in a row +100").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun aMilestoneSlidesOutUnderTheScoreOnThePicture() {
+        show { RoundOverlay(controls, true, 1f, Modifier.width(690.dp).fillMaxHeight().background(Color.Gray)) }
+        assertMilestoneSlides("cover")
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun aMilestoneFitsUnderTheScoreAtTheLargestTextSize() {
+        showPanel(TextSize.HUGE.scale)
+        assertMilestoneSlides("inner-huge")
+    }
+
+    @Test
+    fun milestonesSayWhatTheyCount() {
+        assertEquals("10 throws", milestoneText(ArcadePopup(ArcadeKind.TOSSES, "", 10, 0)))
+        assertEquals("35 on tempo", milestoneText(ArcadePopup(ArcadeKind.GROOVE, "", 35, 100)))
     }
 
     @Test

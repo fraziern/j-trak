@@ -8,6 +8,7 @@ import dev.jtrack.core.game.ActivePopup
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
 import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.DEFAULT_BALL_COUNT
 import dev.jtrack.core.game.DEFAULT_BPM
@@ -19,6 +20,7 @@ import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
+import dev.jtrack.core.game.POPUP_LIFE_SEC
 import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
 import dev.jtrack.core.game.Place
@@ -189,6 +191,9 @@ data class RoundView(
     val durationSec: Double,
 )
 
+/** Between two milestone messages, so one is back up under the score before the next comes down. */
+private const val POPUP_PAUSE_SEC = 0.4
+
 /** What the live screen draws of the game. */
 class GameView(
     val tSec: Double,
@@ -212,7 +217,8 @@ class GameView(
     val popups: List<ActivePopup> = emptyList(),
 ) {
     /** What the controls and texts show: equal to the one before unless one of them has to change. */
-    fun controls() = ControlsView(targets != null, marks.size, summary, editMode, message, round, options, setupRestored)
+    fun controls() =
+        ControlsView(targets != null, marks.size, summary, editMode, message, round, options, setupRestored, popups.lastOrNull()?.popup)
 }
 
 /**
@@ -229,6 +235,8 @@ data class ControlsView(
     val round: RoundView,
     val options: GameOptions,
     val setupRestored: Boolean,
+    /** The milestone message out under the score now. */
+    val popup: ArcadePopup? = null,
 )
 
 /**
@@ -243,7 +251,7 @@ class LiveGame(
     private val lock = Any()
     private val tracking = TrackingPipeline(expectedBalls) { null }
     private val scorer = RoundScorer(tracking.log).also { it.begin(false) }
-    private val popupQueue = PopupQueue()
+    private val popupQueue = PopupQueue(gapSec = POPUP_LIFE_SEC + POPUP_PAUSE_SEC)
     private val feedback = FeedbackLog()
     private val boxEditor = PatternBoxEditor()
     private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)

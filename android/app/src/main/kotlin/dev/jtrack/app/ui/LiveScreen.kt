@@ -600,7 +600,6 @@ private fun VideoCanvas(
         val g = v.game
         val trackerAids = g?.options?.hudVisible ?: true
         if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW, trackerAids)
-        if (g != null) drawPopups(g.popups)
         for (d in if (trackerAids) v.detections else emptyList()) {
             val xa = mapX(d.box.x1)
             val xb = mapX(d.box.x2)
@@ -617,7 +616,7 @@ private fun VideoCanvas(
 
 /** The Start countdown's number, and with [stats] the round's clock and score in the picture's top corners. */
 @Composable
-private fun RoundOverlay(
+internal fun RoundOverlay(
     g: ControlsView,
     stats: Boolean,
     textScale: Float,
@@ -637,10 +636,20 @@ private fun RoundOverlay(
             RoundPhase.RUNNING, RoundPhase.ENDING ->
                 if (stats) {
                     // Dark behind the text, to read it on a white wall; neither may reach the middle, where the balls are.
-                    val card = Modifier.padding(8.dp).background(Color(0x99000000), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp)
+                    val card =
+                        Modifier
+                            .padding(
+                                start = 8.dp,
+                                top = 8.dp,
+                                end = 8.dp,
+                            ).background(Color(0x99000000), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp)
                     val most = maxWidth * STATS_WIDTH
                     Box(Modifier.align(Alignment.TopStart).widthIn(max = most).then(card)) { RoundClock(g, STATS_TEXT_SP, textScale) }
-                    Box(Modifier.align(Alignment.TopEnd).widthIn(max = most).then(card)) { RoundScore(g, STATS_TEXT_SP, textScale) }
+                    Column(Modifier.align(Alignment.TopEnd).widthIn(max = most), horizontalAlignment = Alignment.End) {
+                        Box(card) { RoundScore(g, STATS_TEXT_SP, textScale) }
+                        Milestone(g, STATS_TEXT_SP, textScale, Modifier.padding(horizontal = 8.dp))
+                    }
                 }
             RoundPhase.IDLE, RoundPhase.OVER -> Unit
         }
@@ -842,7 +851,7 @@ private fun SettingsPanel(
             game.changeOptions { c -> c.copy(prefs = c.prefs.copy(doubleTapStart = it)) }
         }
         SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
-        SwitchRow("Arcade popups and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
+        SwitchRow("Milestone messages and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
         SwitchRow("Sound on a miss", o.missSound) { game.changeOptions { c -> c.copy(missSound = it) } }
         TrailRow(o.trailStyle) { game.changeOptions { c -> c.copy(trailStyle = it) } }
         SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }

@@ -1,6 +1,14 @@
 package dev.jtrack.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -35,27 +43,40 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -64,6 +85,8 @@ import androidx.compose.ui.unit.sp
 import dev.jtrack.app.pipeline.ControlsView
 import dev.jtrack.app.pipeline.EditMode
 import dev.jtrack.app.pipeline.LiveGame
+import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
@@ -213,7 +236,12 @@ private fun RoundPanel(
         val counting = g.round.phase != RoundPhase.STARTING
         Box(Modifier.weight(1f)) { if (counting && g.round.phase != RoundPhase.OVER) RoundClock(g, PANEL_TEXT_SP, textScale) }
         StartOrStop(game, g, if (margin > GAP) START_SIZE_LARGE else START_SIZE, onPlaced)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { if (counting) RoundScore(g, PANEL_TEXT_SP, textScale) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            if (counting) {
+                RoundScore(g, PANEL_TEXT_SP, textScale)
+                Milestone(g, PANEL_TEXT_SP, textScale)
+            }
+        }
     }
 }
 
@@ -261,11 +289,102 @@ internal fun RoundScore(
     }
 }
 
+/**
+ * A milestone ("10 throws") on a card that slides out from under the score, stays a moment and slides back up. It hangs
+ * below without taking room, so the score does not move.
+ */
+@Composable
+internal fun Milestone(
+    g: ControlsView,
+    maxSp: Float,
+    textScale: Float,
+    modifier: Modifier = Modifier,
+) {
+    val popup = g.popup
+    val last = remember { arrayOfNulls<ArcadePopup>(1) } // what the card says on its way back up
+    if (popup != null) last[0] = popup
+    AnimatedVisibility(
+        visible = popup != null,
+        enter = slideInVertically(tween(SLIDE_MS)) { -it },
+        exit = slideOutVertically(tween(SLIDE_MS)) { -it },
+        modifier =
+            modifier
+                .layout { measurable, constraints ->
+                    val card = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    layout(card.width, 0) { card.place(0, 0) }
+                }.clipToBounds(), // out from under the score's edge, not over it
+    ) {
+        val shown = last[0] ?: return@AnimatedVisibility
+        val text = milestoneText(shown)
+        val bonus = if (shown.points > 0) "+${shown.points}" else ""
+        BoxWithConstraints(Modifier.padding(top = 4.dp)) {
+            val side = 14.dp
+            val size = fitted("$text $bonus", maxWidth - side * 2, maxSp * MILESTONE_TEXT_SHARE * textScale)
+            Row(
+                Modifier
+                    .background(Color(0xCC000000), RoundedCornerShape(14.dp))
+                    .padding(horizontal = side, vertical = 4.dp)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            ) {
+                BigText(if (bonus.isEmpty()) text else "$text $bonus", size, Modifier.rainbowShimmer())
+            }
+        }
+    }
+}
+
+/** Light tints, all easy to read on the dark card; the last is the first again, so the colors run on without a seam. */
+private val RAINBOW =
+    listOf(0xFFFF9A9A, 0xFFFFCB7D, 0xFFFFF38A, 0xFF8DF5A6, 0xFF7FDDFF, 0xFFC4AEFF, 0xFFFF9FDD, 0xFFFF9A9A).map { Color(it) }
+
+/** Colors what it is on with a rainbow that runs through it. The time is read only while drawing, so nothing composes again. */
+@Composable
+private fun Modifier.rainbowShimmer(): Modifier {
+    val phase =
+        rememberInfiniteTransition(label = "rainbow").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(SHIMMER_MS, easing = LinearEasing)),
+            label = "phase",
+        )
+    return graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        val x = phase.value * size.width
+        // Slanted a little, so the colors sweep across the letters.
+        val rainbow = Brush.linearGradient(RAINBOW, Offset(x, 0f), Offset(x + size.width, size.height), TileMode.Repeated)
+        drawRect(rainbow, blendMode = BlendMode.SrcIn)
+    }
+}
+
+/** How long the rainbow takes to run through the text once. */
+private const val SHIMMER_MS = 1600
+
+private const val SLIDE_MS = 280
+
+/** The milestone's largest text size, as a share of the score's. */
+private const val MILESTONE_TEXT_SHARE = 0.55f
+
+internal fun milestoneText(p: ArcadePopup): String =
+    when (p.kind) {
+        ArcadeKind.TOSSES -> "${p.count} throws"
+        ArcadeKind.STREAK -> "${p.count} in a row"
+        ArcadeKind.GROOVE -> "${p.count} on tempo"
+    }
+
 @Composable
 private fun BigText(
     text: String,
     size: TextUnit,
-) = Text(text, color = Color.White, fontSize = size, lineHeight = size * 1.1f, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+    modifier: Modifier = Modifier,
+) = Text(
+    text,
+    modifier,
+    color = Color.White,
+    fontSize = size,
+    lineHeight = size * 1.1f,
+    fontWeight = FontWeight.Bold,
+    maxLines = 1,
+    softWrap = false,
+)
 
 /** [maxSp], or less when [text] in bold would not fit in [width]. */
 @Composable

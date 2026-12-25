@@ -29,7 +29,7 @@ class ArcadeTest {
         val t = ArcadeTracker()
         var last = emptyList<ArcadePopup>()
         for (i in 0 until 10) last = t.onThrow(i % 2 == 0, null)
-        assertEquals(listOf(ArcadePopup(ArcadeKind.TOSSES, "10 TOSSES!", 0)), last)
+        assertEquals(listOf(ArcadePopup(ArcadeKind.TOSSES, "10 TOSSES!", 10, 0)), last)
     }
 
     @Test

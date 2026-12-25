@@ -456,5 +456,6 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 6. **Half folded on a table.** [ ] The picture is above the hinge and all the controls below it, also in a round.
 7. **Fold and unfold during a round.** [ ] The round goes on, and its clock and score stay.
 8. **Tutorial.** Settings, Reset app, then follow it on both screens. [ ] Each ring is around the right button, and its label is on the screen.
+9. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the rainbow (or not).
 
 **Result:**

@@ -10,6 +10,8 @@ enum class ArcadeKind { TOSSES, STREAK, GROOVE }
 data class ArcadePopup(
     val kind: ArcadeKind,
     val text: String,
+    /** The throws in all, in a row or on tempo that earned it. */
+    val count: Int,
     /** Bonus points the message awards (Points mode); 0 for none. */
     val points: Int,
 )
@@ -58,12 +60,14 @@ class ArcadeTracker {
         streak = if (hit) streak + 1 else 0
         grooveRun = if (tempo == TempoClass.ON_TEMPO) grooveRun + 1 else 0
         if (isGroove(grooveRun)) {
-            popups.add(ArcadePopup(ArcadeKind.GROOVE, "IN THE GROOVE! +$ARCADE_BONUS_POINTS", ARCADE_BONUS_POINTS))
+            val text = "IN THE GROOVE! +$ARCADE_BONUS_POINTS"
+            popups.add(ArcadePopup(ArcadeKind.GROOVE, text, grooveRun, ARCADE_BONUS_POINTS))
         }
         if (hit && isStreakMilestone(streak)) {
-            popups.add(ArcadePopup(ArcadeKind.STREAK, "$streak IN A ROW! +$ARCADE_BONUS_POINTS", ARCADE_BONUS_POINTS))
+            val text = "$streak IN A ROW! +$ARCADE_BONUS_POINTS"
+            popups.add(ArcadePopup(ArcadeKind.STREAK, text, streak, ARCADE_BONUS_POINTS))
         }
-        if (isMilestone(tosses)) popups.add(ArcadePopup(ArcadeKind.TOSSES, "$tosses TOSSES!", 0))
+        if (isMilestone(tosses)) popups.add(ArcadePopup(ArcadeKind.TOSSES, "$tosses TOSSES!", tosses, 0))
         return popups
     }
 }
