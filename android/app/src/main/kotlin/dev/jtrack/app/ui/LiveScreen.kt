@@ -319,8 +319,8 @@ fun LiveScreen(
     ) {
         val inRound = phase == RoundPhase.STARTING || phase == RoundPhase.RUNNING || phase == RoundPhase.ENDING
         val slowIcon = inRound && hud.warning != null
-        // The room the clock and score take at the top; what else is up there goes below them.
-        val statsDp = if (stats && inRound && phase != RoundPhase.STARTING) (STATS_TEXT_SP * 1.1f).dp * textScale + 12.dp else 0.dp
+        // A message keeps clear of the clock in the top right corner.
+        val messageEnd = if (stats && inRound && phase != RoundPhase.STARTING) (STATS_TEXT_SP * 3).dp * textScale else 12.dp
         Box(modifier.background(Color.Black)) {
             VideoCanvas(pipeline, view, Modifier)
             Hud(
@@ -329,7 +329,7 @@ fun LiveScreen(
                 shown?.options?.hudVisible ?: false,
                 inRound,
                 textScale,
-                Modifier.padding(start = 8.dp, top = 8.dp + statsDp, end = 8.dp, bottom = 8.dp),
+                Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
             )
             shown?.let {
                 RoundOverlay(it, stats, textScale, Modifier.fillMaxSize())
@@ -337,7 +337,7 @@ fun LiveScreen(
                     // Clear of the slow icon on the left, or of the warning's line.
                     val start = if (slowIcon) SLOW_ICON_SIZE * textScale + 32.dp else 12.dp
                     val top = if (!slowIcon && (hud.warning != null || hud.error != null)) 52.dp else 12.dp
-                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = start, top = top + statsDp, end = 12.dp))
+                    Message(m, textScale, Modifier.align(Alignment.TopCenter).padding(start = start, top = top, end = messageEnd))
                 }
                 tutorialStep?.let { step ->
                     Tutorial(
@@ -613,7 +613,7 @@ private fun VideoCanvas(
     }
 }
 
-/** The Start countdown's number, and with [stats] the round's clock and score in the picture's top corners. */
+/** The Start countdown's number, and with [stats] the round's clock and score in the picture's top right corner. */
 @Composable
 internal fun RoundOverlay(
     g: ControlsView,
@@ -634,13 +634,9 @@ internal fun RoundOverlay(
                 )
             RoundPhase.RUNNING, RoundPhase.ENDING ->
                 if (stats) {
-                    // Neither may reach the middle, where the balls are.
-                    val most = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = maxWidth * STATS_WIDTH)
-                    Box(Modifier.align(Alignment.TopStart).then(most)) { RoundClock(g, STATS_TEXT_SP, textScale) }
-                    Column(Modifier.align(Alignment.TopEnd).then(most), horizontalAlignment = Alignment.End) {
-                        RoundScore(g, STATS_TEXT_SP, textScale)
-                        Milestone(g, STATS_TEXT_SP, textScale)
-                    }
+                    // All in one corner, to leave the picture to the balls.
+                    val place = Modifier.align(Alignment.TopEnd).padding(horizontal = STATS_MARGIN, vertical = 4.dp)
+                    RoundStats(g, STATS_TEXT_SP * textScale, place.widthIn(max = maxWidth * STATS_WIDTH))
                 }
             RoundPhase.IDLE, RoundPhase.OVER -> Unit
         }
@@ -649,7 +645,9 @@ internal fun RoundOverlay(
 
 private const val STATS_TEXT_SP = 48f
 
-/** The most of the picture's width the clock, and the score, may take. */
+private val STATS_MARGIN = 14.dp
+
+/** The most of the picture's width the clock and score may take. */
 private const val STATS_WIDTH = 0.36f
 
 /** The camera picture's height as a share of its width. */

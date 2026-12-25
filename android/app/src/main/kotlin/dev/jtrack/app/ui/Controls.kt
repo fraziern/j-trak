@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -192,7 +194,7 @@ internal fun ControlPanel(
     BoxWithConstraints(modifier.systemGestureExclusion(), contentAlignment = Alignment.Center) {
         val wide = maxWidth >= WIDE_PANEL_MIN
         when {
-            g.round.phase != RoundPhase.IDLE -> RoundPanel(game, g, textScale, onPlaced, if (wide) 24.dp else GAP)
+            g.round.phase != RoundPhase.IDLE -> RoundPanel(game, g, textScale, onPlaced, if (wide) 24.dp else GAP, maxHeight)
             else ->
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(vertical = GAP),
@@ -226,7 +228,7 @@ internal fun ControlPanel(
     }
 }
 
-/** The clock and the score, big enough to read while juggling, on either side of Stop. */
+/** The round's numbers, big enough to read while juggling, right of Stop, which stays where Start was. */
 @Composable
 private fun RoundPanel(
     game: LiveGame,
@@ -234,60 +236,54 @@ private fun RoundPanel(
     textScale: Float,
     onPlaced: (WizardStep, Rect) -> Unit,
     margin: Dp,
+    height: Dp,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = margin), Arrangement.spacedBy(GAP), Alignment.CenterVertically) {
-        val counting = g.round.phase != RoundPhase.STARTING
-        Box(Modifier.weight(1f)) { if (counting && g.round.phase != RoundPhase.OVER) RoundClock(g, PANEL_TEXT_SP, textScale) }
+        Box(Modifier.weight(1f))
         StartOrStop(game, g, if (margin > GAP) START_SIZE_LARGE else START_SIZE, onPlaced)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            if (counting) {
-                RoundScore(g, PANEL_TEXT_SP, textScale)
-                Milestone(g, PANEL_TEXT_SP, textScale)
-            }
+            if (g.round.phase == RoundPhase.STARTING) return@Column
+            // As large as the clock, the score and a milestone fit over each other.
+            val most = with(LocalDensity.current) { (height / STACK_LINES).toSp() }.value
+            val clockSp = minOf(PANEL_TEXT_SP * textScale, most)
+            RoundStats(g, clockSp)
+            // The room a milestone hangs in.
+            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * MILESTONE_SHARE * LINE_HEIGHT).sp.toDp() }))
         }
     }
 }
 
 private const val PANEL_TEXT_SP = 84f
 
-/** The size of the lines under the score, as a share of the score's largest size. */
-private const val SMALL_TEXT_SHARE = 0.3f
+/** The score's and a milestone's largest text size, as a share of the clock's. */
+private const val SCORE_SHARE = 0.75f
+private const val MILESTONE_SHARE = 0.55f
+private const val LINE_HEIGHT = 1.15f
 
-/** The round's clock, with an up arrow when it counts up. At most [maxSp], and as wide as there is room for. */
-@Composable
-internal fun RoundClock(
-    g: ControlsView,
-    maxSp: Float,
-    textScale: Float,
-) {
-    val clock = formatClock(g.round.clockSec.toDouble())
-    val text = if (g.round.timed) clock else "$clock \u2191"
-    BoxWithConstraints {
-        val dot = 14.dp
-        val width = maxWidth - dot - GAP
-        Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(dot).background(Color(0xFFFF453A), CircleShape))
-            BigText(text, fitted(text, width, maxSp * textScale))
-        }
-    }
-}
+/** The height of the clock, the score and a milestone together, in clock text sizes. */
+private const val STACK_LINES = (1f + SCORE_SHARE + MILESTONE_SHARE) * LINE_HEIGHT
 
-/** The round's score, hits and streak. */
+/**
+ * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, and under that
+ * the milestones as they come. The clock is [clockSp] large, or as large as there is room for.
+ */
 @Composable
-internal fun RoundScore(
+internal fun RoundStats(
     g: ControlsView,
-    maxSp: Float,
-    textScale: Float,
+    clockSp: Float,
+    modifier: Modifier = Modifier,
 ) {
-    val s = g.summary
-    val points = "${s.totalScore} pts"
-    BoxWithConstraints {
+    BoxWithConstraints(modifier) {
         val width = maxWidth
         Column(horizontalAlignment = Alignment.End) {
-            BigText(points, fitted(points, width, maxSp * textScale))
-            for (line in listOf("${s.hits}/${s.scored} hits", "streak ${s.streak}, best ${s.bestStreak}")) {
-                OutlinedText(line, fitted(line, width, maxSp * SMALL_TEXT_SHARE * textScale))
+            if (g.round.phase != RoundPhase.OVER) {
+                val clock = formatClock(g.round.clockSec.toDouble())
+                val text = if (g.round.timed) clock else "$clock \u2191"
+                OutlinedText(text, fitted(text, width, clockSp))
             }
+            val points = "${g.summary.totalScore} pts"
+            OutlinedText(points, fitted(points, width, clockSp * SCORE_SHARE))
+            Milestone(g, clockSp * MILESTONE_SHARE)
         }
     }
 }
@@ -297,11 +293,9 @@ internal fun RoundScore(
  * below without taking room, so the score does not move.
  */
 @Composable
-internal fun Milestone(
+private fun Milestone(
     g: ControlsView,
     maxSp: Float,
-    textScale: Float,
-    modifier: Modifier = Modifier,
 ) {
     val popup = g.popup
     val last = remember { arrayOfNulls<ArcadePopup>(1) } // what it says on its way back up
@@ -311,7 +305,7 @@ internal fun Milestone(
         enter = slideInVertically(tween(SLIDE_MS)) { -it },
         exit = slideOutVertically(tween(SLIDE_MS)) { -it },
         modifier =
-            modifier
+            Modifier
                 .layout { measurable, constraints ->
                     val card = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
                     layout(card.width, 0) { card.place(0, 0) }
@@ -322,7 +316,7 @@ internal fun Milestone(
         val bonus = if (shown.points > 0) "+${shown.points}" else ""
         val line = if (bonus.isEmpty()) text else "$text $bonus"
         BoxWithConstraints(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            BigText(line, fitted(line, maxWidth, maxSp * MILESTONE_TEXT_SHARE * textScale), Modifier.rainbowShimmer())
+            OutlinedText(line, fitted(line, maxWidth, maxSp), Modifier.rainbowShimmer())
         }
     }
 }
@@ -355,9 +349,6 @@ private const val SHIMMER_MS = 1600
 
 private const val SLIDE_MS = 280
 
-/** The milestone's largest text size, as a share of the score's. */
-private const val MILESTONE_TEXT_SHARE = 0.55f
-
 internal fun milestoneText(p: ArcadePopup): String =
     when (p.kind) {
         ArcadeKind.TOSSES -> "${p.count} throws"
@@ -365,22 +356,14 @@ internal fun milestoneText(p: ArcadePopup): String =
         ArcadeKind.GROOVE -> "${p.count} on tempo"
     }
 
-@Composable
-private fun BigText(
-    text: String,
-    size: TextUnit,
-    fill: Modifier = Modifier,
-) = OutlinedText(text, size, FontWeight.Bold, fill)
-
 /** White text with a thin dark outline, so it floats on the picture and still reads on a white wall. [fill]: for the white only. */
 @Composable
 private fun OutlinedText(
     text: String,
     size: TextUnit,
-    weight: FontWeight = FontWeight.Medium,
     fill: Modifier = Modifier,
 ) {
-    val style = LocalTextStyle.current.copy(fontSize = size, lineHeight = size * 1.15f, fontWeight = weight)
+    val style = LocalTextStyle.current.copy(fontSize = size, lineHeight = size * LINE_HEIGHT, fontWeight = FontWeight.Bold)
     // Half of the line is under the letters.
     val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * OUTLINE_EM) }
     val outline = style.copy(drawStyle = Stroke(width = linePx, join = StrokeJoin.Round))

@@ -201,7 +201,8 @@ class ControlsTest {
         running()
         val stop = compose.onNodeWithContentDescription("Stop").getUnclippedBoundsInRoot()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        assertTrue(compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot().right <= stop.left)
+        val clock = compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot()
+        assertTrue("$clock", clock.left >= stop.right && clock.right <= screen.right && clock.top >= screen.top)
         val points = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
         assertTrue("$points", points.left >= stop.right && points.right <= screen.right)
         draw("inner-round-huge")
@@ -221,7 +222,8 @@ class ControlsTest {
     private fun assertMilestoneSlides(name: String) {
         running()
         val score = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
-        val streakLine = compose.onNodeWithText("streak 16, best 38").getUnclippedBoundsInRoot()
+        val clock = compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot()
+        assertTrue("the score $score is under the clock $clock", score.top >= clock.bottom && score.right == clock.right)
         compose.mainClock.autoAdvance = false
         controls = controls.copy(popup = streak)
         val tops =
@@ -235,7 +237,7 @@ class ControlsTest {
         compose.mainClock.advanceTimeBy(500)
         val card = compose.onNodeWithText("50 in a row +100").getUnclippedBoundsInRoot()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        assertTrue("$card under $streakLine", card.top >= streakLine.bottom)
+        assertTrue("$card under $score", card.top >= score.bottom)
         assertTrue("$card on $screen", card.bottom <= screen.bottom && card.left >= screen.left && card.right <= screen.right)
         assertEquals(score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
         draw("$name-milestone")
