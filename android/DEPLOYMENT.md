@@ -45,9 +45,9 @@ Prerequisites as above, plus `android/local.properties` (see [../docs/android.md
 **Built (N10, 2026-12-25).** The release key lives outside the repository, in `.jtrak/` in the home folder of the PC that makes releases, so every worktree finds it:
 
 - `jtrak-release.jks`: the keystore (PKCS12, one RSA 4096 key, alias `jtrak`, valid until 2076, owner `CN=J-Trak`).
-- `signing.properties`: `storeFile` (its full path), `storePassword` and `keyAlias`.
+- `signing.properties`: `storeFile` (its full path, with forward slashes on Windows too: a backslash is an escape in this file), `storePassword` and `keyAlias`.
 
-`./gradlew :app:assembleRelease` reads them and writes `app/build/outputs/apk/release/app-release.apk`. To keep the properties file elsewhere, name it in the environment variable `JTRAK_SIGNING_PROPERTIES`. Without the file the build still works but makes `app-release-unsigned.apk`, which no phone installs. `-PjtrakLocalRelease` signs with the debug key instead, for measuring only; never distribute that one.
+`./gradlew :app:assembleRelease` reads them and writes `app/build/outputs/apk/release/app-release.apk`. To keep the properties file elsewhere, name it in the environment variable `JTRAK_SIGNING_PROPERTIES` (the build fails if that file is missing). Without either the build still works but makes `app-release-unsigned.apk`, which no phone installs. `-PjtrakLocalRelease` signs with the debug key instead, for measuring only; never distribute that one.
 
 Check an APK before publishing it: `apksigner verify --print-certs app-release.apk` (in the SDK's build-tools) must print this SHA-256 certificate digest, which is public:
 

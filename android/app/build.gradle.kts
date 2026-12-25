@@ -16,12 +16,9 @@ ksp {
 // Where the release key and its password are, outside the repo (DEPLOYMENT.md section 3). Without the file a release
 // APK is built unsigned, which no phone installs.
 val signingFile =
-    file(
-        providers
-            .environmentVariable("JTRAK_SIGNING_PROPERTIES")
-            .orElse(providers.systemProperty("user.home").map { "$it/.jtrak/signing.properties" })
-            .get(),
-    )
+    providers.environmentVariable("JTRAK_SIGNING_PROPERTIES").orNull?.let { named ->
+        file(named).also { check(it.isFile) { "JTRAK_SIGNING_PROPERTIES names a file that is not there: $it" } }
+    } ?: file("${System.getProperty("user.home")}/.jtrak/signing.properties")
 
 /** What git answers, or "" without git or a repository (a source archive). */
 fun git(vararg args: String): String =
@@ -53,7 +50,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The About screen links the source at the commit the APK was built from (AGPL, DEPLOYMENT.md section 8).
         buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "HEAD")}\"")
-        buildConfigField("boolean", "GIT_CHANGED", git("status", "--porcelain", "--untracked-files=no").isNotEmpty().toString())
+        // New files count too, as they are built in; other folders (docs, clips) do not change the app.
+        val changes = git("status", "--porcelain", "--", ":/android", ":/public", ":/LICENSE")
+        buildConfigField("boolean", "GIT_CHANGED", changes.isNotEmpty().toString())
     }
 
     signingConfigs {
