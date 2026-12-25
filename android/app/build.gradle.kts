@@ -67,6 +67,7 @@ android {
     testOptions {
         // The window library's classes use android.graphics.Rect; its stubs return defaults in JVM tests.
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true // for Robolectric, which draws the settings tray in a JVM test
     }
 }
 
@@ -152,6 +153,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.window)
@@ -162,6 +164,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest) // the activity createComposeRule starts
     testImplementation(libs.junit)
+    testDebugImplementation(platform(libs.androidx.compose.bom)) // debug only: it has the activity createComposeRule starts
+    testDebugImplementation(libs.androidx.compose.ui.test.junit4)
+    testDebugImplementation(libs.robolectric)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)

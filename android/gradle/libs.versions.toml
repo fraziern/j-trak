@@ -4,11 +4,14 @@ kotlin = "2.2.20"
 ktlintPlugin = "13.1.0"
 detekt = "1.23.8"
 composeBom = "2025.09.00"
+# Newer than the BOM's 1.3.2: the settings trays need ModalBottomSheet's sheetGesturesEnabled.
+material3 = "1.4.0"
 datastore = "1.1.7"
 activityCompose = "1.11.0"
 coreKtx = "1.17.0"
 lifecycle = "2.9.4"
 junit = "4.13.2"
+robolectric = "4.16"
 onnxruntime = "1.32.0"
 serializationJson = "1.9.0"
 window = "1.4.0"
@@ -28,7 +31,8 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
-androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-material-icons = { module = "androidx.compose.material:material-icons-core" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
 androidx-window = { module = "androidx.window:window", version.ref = "window" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
@@ -47,6 +51,7 @@ androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", 
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

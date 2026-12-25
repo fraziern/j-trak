@@ -53,7 +53,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -1000,123 +999,118 @@ private fun SettingsSheet(
     val idle = g.round.phase == RoundPhase.IDLE
     var confirmReset by remember { mutableStateOf(false) }
     if (confirmReset) ConfirmReset(resetApp) { confirmReset = false }
-    ModalBottomSheet(onDismissRequest = close) {
-        Column(
-            Modifier.padding(horizontal = 24.dp).sheetScroll(),
-            verticalArrangement = Arrangement.spacedBy(GAP),
-        ) {
-            Stepper("Round length", drillLabel(g.round.drillSec), idle, { game.stepDrill(-1) }, { game.stepDrill(1) })
-            val i = BALL_COUNTS.indexOf(o.ballCount)
+    ScrollingSheet(close, spacing = GAP) {
+        Stepper("Round length", drillLabel(g.round.drillSec), idle, { game.stepDrill(-1) }, { game.stepDrill(1) })
+        val i = BALL_COUNTS.indexOf(o.ballCount)
+        Stepper(
+            "Balls",
+            o.ballCount.toString(),
+            idle,
+            { BALL_COUNTS.getOrNull(i - 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
+            { BALL_COUNTS.getOrNull(i + 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
+        )
+        ModeRow(o.roundMode, idle) { game.setRoundMode(it) }
+        if (o.roundMode == RoundMode.BEAT) {
+            val bpm = o.bpm.toInt()
             Stepper(
-                "Balls",
-                o.ballCount.toString(),
-                idle,
-                { BALL_COUNTS.getOrNull(i - 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
-                { BALL_COUNTS.getOrNull(i + 1)?.let { game.changeOptions { c -> c.copy(ballCount = it) } } },
-            )
-            ModeRow(o.roundMode, idle) { game.setRoundMode(it) }
-            if (o.roundMode == RoundMode.BEAT) {
-                val bpm = o.bpm.toInt()
-                Stepper(
-                    "Tempo",
-                    "$bpm BPM",
-                    true,
-                    { game.setBpm(o.bpm - BPM_STEP) },
-                    { game.setBpm(o.bpm + BPM_STEP) },
-                )
-                OutlinedButton(
-                    onClick = { game.matchThrows() },
-                    enabled = idle,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-                ) { Text("Match my throws") }
-                SwitchRow("Pulse with the beat", o.metronomePulse) { game.changeOptions { c -> c.copy(metronomePulse = it) } }
-                SwitchRow("Ripple on a hit on tempo", o.metronomeRipple) { game.changeOptions { c -> c.copy(metronomeRipple = it) } }
-                SwitchRow("Tail on the ticks on tempo", o.metronomeTail) { game.changeOptions { c -> c.copy(metronomeTail = it) } }
-            }
-            PatternRow(o.pattern, idle) { game.setPattern(it) }
-            val sizes = TextSize.entries
-            val t = sizes.indexOf(o.prefs.textSize)
-            Stepper(
-                "Text size",
-                o.prefs.textSize.label,
+                "Tempo",
+                "$bpm BPM",
                 true,
-                { sizes.getOrNull(t - 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(textSize = it)) } } },
-                { sizes.getOrNull(t + 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(textSize = it)) } } },
+                { game.setBpm(o.bpm - BPM_STEP) },
+                { game.setBpm(o.bpm + BPM_STEP) },
             )
-            val counts = COUNTDOWN_CHOICES_S
-            val c = counts.indexOf(o.prefs.countdownSec)
-            Stepper(
-                "Countdown",
-                "${o.prefs.countdownSec} s",
-                idle,
-                { counts.getOrNull(c - 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(countdownSec = it)) } } },
-                { counts.getOrNull(c + 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(countdownSec = it)) } } },
-            )
-            SwitchRow("Spoken cues", o.prefs.spoken) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(spoken = it)) } }
-            SwitchRow("Double tap starts a round", o.prefs.doubleTapStart) {
-                game.changeOptions { c -> c.copy(prefs = c.prefs.copy(doubleTapStart = it)) }
-            }
-            SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
-            SwitchRow("Arcade popups and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
-            SwitchRow("Sound on a miss", o.missSound) { game.changeOptions { c -> c.copy(missSound = it) } }
-            TrailRow(o.trailStyle) { game.changeOptions { c -> c.copy(trailStyle = it) } }
-            SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
-            SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
-            // Hidden: holding the title shows the heat-test settings. They stay shown while one is not at its default.
-            var heatTest by remember { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = { game.matchThrows() },
+                enabled = idle,
+                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+            ) { Text("Match my throws") }
+            SwitchRow("Pulse with the beat", o.metronomePulse) { game.changeOptions { c -> c.copy(metronomePulse = it) } }
+            SwitchRow("Ripple on a hit on tempo", o.metronomeRipple) { game.changeOptions { c -> c.copy(metronomeRipple = it) } }
+            SwitchRow("Tail on the ticks on tempo", o.metronomeTail) { game.changeOptions { c -> c.copy(metronomeTail = it) } }
+        }
+        PatternRow(o.pattern, idle) { game.setPattern(it) }
+        val sizes = TextSize.entries
+        val t = sizes.indexOf(o.prefs.textSize)
+        Stepper(
+            "Text size",
+            o.prefs.textSize.label,
+            true,
+            { sizes.getOrNull(t - 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(textSize = it)) } } },
+            { sizes.getOrNull(t + 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(textSize = it)) } } },
+        )
+        val counts = COUNTDOWN_CHOICES_S
+        val c = counts.indexOf(o.prefs.countdownSec)
+        Stepper(
+            "Countdown",
+            "${o.prefs.countdownSec} s",
+            idle,
+            { counts.getOrNull(c - 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(countdownSec = it)) } } },
+            { counts.getOrNull(c + 1)?.let { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(countdownSec = it)) } } },
+        )
+        SwitchRow("Spoken cues", o.prefs.spoken) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(spoken = it)) } }
+        SwitchRow("Double tap starts a round", o.prefs.doubleTapStart) {
+            game.changeOptions { c -> c.copy(prefs = c.prefs.copy(doubleTapStart = it)) }
+        }
+        SwitchRow("Auto-correct targets", o.autoCorrect) { game.changeOptions { c -> c.copy(autoCorrect = it) } }
+        SwitchRow("Arcade popups and sounds", o.arcadePopups) { game.changeOptions { c -> c.copy(arcadePopups = it) } }
+        SwitchRow("Sound on a miss", o.missSound) { game.changeOptions { c -> c.copy(missSound = it) } }
+        TrailRow(o.trailStyle) { game.changeOptions { c -> c.copy(trailStyle = it) } }
+        SwitchRow("Mirror the picture", o.mirror) { game.changeOptions { c -> c.copy(mirror = it) } }
+        SwitchRow("Buzz on hit and miss", o.prefs.haptics) { game.changeOptions { c -> c.copy(prefs = c.prefs.copy(haptics = it)) } }
+        // Hidden: holding the title shows the heat-test settings. They stay shown while one is not at its default.
+        var heatTest by remember { mutableStateOf(false) }
+        Text(
+            "Advanced",
+            style = MaterialTheme.typography.titleMedium,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { heatTest = true }) }
+                    .padding(vertical = GAP),
+        )
+        if (heatTest || o.prefs.heatTest) HeatTestRows(game, o.prefs, idle)
+        SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
+        BeepDelayRow(o.prefs.beepDelayMs) { ms -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(beepDelayMs = ms)) } }
+        Stepper(
+            "Shutter",
+            shutterText(o.prefs.shutter),
+            idle,
+            { shutterStep(o.prefs.shutter, -1)?.let { s -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(shutter = s)) } } },
+            { shutterStep(o.prefs.shutter, 1)?.let { s -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(shutter = s)) } } },
+        )
+        Text(
+            "A faster shutter blurs the balls less; the picture gets grainier, not darker (up to the camera's limit). " +
+                "Its brightness is set from the light when you pick it.",
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // For development: the camera restarts so its session has the recorder (or not).
+        SwitchRow("Record the camera in rounds", o.prefs.recordCamera, enabled = idle) {
+            game.changeOptions { c -> c.copy(prefs = c.prefs.copy(recordCamera = it)) }
+            pipeline.restartCamera()
+        }
+        if (o.prefs.recordCamera) {
             Text(
-                "Advanced",
-                style = MaterialTheme.typography.titleMedium,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .pointerInput(Unit) { detectTapGestures(onLongPress = { heatTest = true }) }
-                        .padding(vertical = GAP),
-            )
-            if (heatTest || o.prefs.heatTest) HeatTestRows(game, o.prefs, idle)
-            SwitchRow("Tracker details", o.hudVisible) { game.changeOptions { c -> c.copy(hudVisible = it) } }
-            BeepDelayRow(o.prefs.beepDelayMs) { ms -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(beepDelayMs = ms)) } }
-            Stepper(
-                "Shutter",
-                shutterText(o.prefs.shutter),
-                idle,
-                { shutterStep(o.prefs.shutter, -1)?.let { s -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(shutter = s)) } } },
-                { shutterStep(o.prefs.shutter, 1)?.let { s -> game.changeOptions { c -> c.copy(prefs = c.prefs.copy(shutter = s)) } } },
-            )
-            Text(
-                "A faster shutter blurs the balls less; the picture gets grainier, not darker (up to the camera's limit). " +
-                    "Its brightness is set from the light when you pick it.",
+                "Each round's video is saved on this phone next to its log (rounds folder), about 120 MB a minute.",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // For development: the camera restarts so its session has the recorder (or not).
-            SwitchRow("Record the camera in rounds", o.prefs.recordCamera, enabled = idle) {
-                game.changeOptions { c -> c.copy(prefs = c.prefs.copy(recordCamera = it)) }
-                pipeline.restartCamera()
-            }
-            if (o.prefs.recordCamera) {
-                Text(
-                    "Each round's video is saved on this phone next to its log (rounds folder), about 120 MB a minute.",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            OutlinedButton(
-                onClick = {
-                    close()
-                    openHistory()
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-            ) { Text("Round history") }
-            OutlinedButton(
-                onClick = { confirmReset = true },
-                enabled = idle,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-            ) { Text("Reset app") }
-            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) { Text("Close") }
-            Box(Modifier.size(GAP))
         }
+        OutlinedButton(
+            onClick = {
+                close()
+                openHistory()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+        ) { Text("Round history") }
+        OutlinedButton(
+            onClick = { confirmReset = true },
+            enabled = idle,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+        ) { Text("Reset app") }
+        Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN)) { Text("Close") }
+        Box(Modifier.size(GAP))
     }
 }
 

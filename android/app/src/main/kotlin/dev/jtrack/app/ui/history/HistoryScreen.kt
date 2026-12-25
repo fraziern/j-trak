@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,9 +51,9 @@ import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
 import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.pipeline.shownRoundOf
+import dev.jtrack.app.ui.ScrollingSheet
 import dev.jtrack.app.ui.SwitchRow
 import dev.jtrack.app.ui.dashboard.RoundDashboard
-import dev.jtrack.app.ui.sheetScroll
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.APP_WEB
 import dev.jtrack.core.game.DEFAULT_HISTORY_CHARTS
@@ -458,12 +457,10 @@ private fun SettingsSheet(
     onThumbnails: (Boolean) -> Unit,
     close: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = close) {
-        Column(Modifier.padding(horizontal = 24.dp).testTag(HISTORY_SETTINGS_SHEET).sheetScroll()) {
-            Text("Round cards", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            SwitchRow("Peak thumbnails", thumbnails, onChange = onThumbnails)
-            Text("Charts to show", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-            for (id in HistoryChartId.entries) SwitchRow(id.title, id in charts) { onChart(id, it) }
-        }
+    ScrollingSheet(close, Modifier.testTag(HISTORY_SETTINGS_SHEET)) {
+        Text("Round cards", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        SwitchRow("Peak thumbnails", thumbnails, onChange = onThumbnails)
+        Text("Charts to show", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        for (id in HistoryChartId.entries) SwitchRow(id.title, id in charts) { onChart(id, it) }
     }
 }

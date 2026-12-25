@@ -9,7 +9,8 @@ import org.junit.Test
 
 class SheetScrollTest {
     private var scrolledPx = 0f
-    private val pull = SheetPull { scrolledPx == 0f }
+    private var nowMs = 10_000L
+    private val pull = SheetPull({ nowMs }) { scrolledPx == 0f }
 
     /** Moves the finger by [yPx] over a list scrolled down by [scrolledPx]; returns what is left for the sheet. */
     private fun drag(
@@ -55,9 +56,27 @@ class SheetScrollTest {
         scrolledPx = 100f
         drag(150f)
         lift()
+        nowMs += SHEET_REST_MS
         assertEquals(80f, drag(80f), 0f)
         lift()
         assertEquals(4000f, flingLeft(4000f), 0f)
+    }
+
+    @Test
+    fun aQuickFlickAfterTheOneThatReachedTheTopDoesNotMoveIt() {
+        scrolledPx = 100f
+        drag(150f)
+        lift()
+        nowMs += SHEET_REST_MS - 1
+        assertEquals(0f, drag(80f), 0f)
+        assertEquals("the rest of that flick too", 0f, drag(80f), 0f)
+        lift()
+        assertEquals(0f, flingLeft(4000f), 0f)
+    }
+
+    @Test
+    fun aSheetWhoseListNeverMovedCanBeSwipedAwayAtOnce() {
+        assertEquals(80f, drag(80f), 0f)
     }
 
     @Test
