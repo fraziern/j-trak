@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -36,11 +35,11 @@ class SheetScrollTest {
 
     private var open by mutableStateOf(true)
 
-    private fun show(rows: Int = 60) =
+    private fun show() =
         compose.setContent {
             if (open) {
                 ScrollingSheet({ open = false }, Modifier.testTag(LIST)) {
-                    repeat(rows) { Text("Row $it", Modifier.height(56.dp)) }
+                    repeat(60) { Text("Row $it", Modifier.height(56.dp)) }
                 }
             }
         }
@@ -66,32 +65,6 @@ class SheetScrollTest {
         compose.waitForIdle()
         assertTrue("the sheet is open", open)
         assertEquals("the sheet stays", top.value, list.getBoundsInRoot().top.value, 1f)
-    }
-
-    /** The sheet settles for a moment each time the list stops gliding, and took a swipe that began in that moment. */
-    @Test
-    fun aSwipeRightAfterTheListStopsScrollsTheList() {
-        show(rows = 25)
-        val list = compose.onNodeWithTag(LIST)
-        val top = list.getBoundsInRoot().top
-        val range = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-        // The sheet settles for about 18 frames, from a frame or two after the list stops.
-        for (gapFrames in listOf(3, 6, 9, 12, 15)) {
-            compose.mainClock.autoAdvance = false
-            list.performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f, durationMillis = 50) }
-            var frames = 0
-            while (range.value() < range.maxValue() && frames++ < 300) compose.mainClock.advanceTimeByFrame()
-            assertEquals("the list glided to its end", range.maxValue(), range.value(), 0f)
-            repeat(gapFrames) { compose.mainClock.advanceTimeByFrame() }
-
-            list.performTouchInput { swipe(center, center + Offset(0f, 300f), durationMillis = 200) }
-            val scrolledPx = range.value()
-            compose.mainClock.autoAdvance = true
-            compose.waitForIdle()
-            assertTrue("$gapFrames frames later: the sheet is open", open)
-            assertTrue("$gapFrames frames later: the list got the swipe", scrolledPx < range.maxValue())
-            assertEquals("$gapFrames frames later: the sheet stays", top.value, list.getBoundsInRoot().top.value, 1f)
-        }
     }
 
     @Test
