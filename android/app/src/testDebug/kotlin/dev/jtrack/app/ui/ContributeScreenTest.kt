@@ -5,7 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.view.View
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -14,11 +19,13 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import dev.jtrack.app.contribute.ClipDetails
 import dev.jtrack.app.contribute.Contributions
@@ -30,6 +37,7 @@ import dev.jtrack.core.contribute.BallKind
 import dev.jtrack.core.contribute.CONSENT_TERMS
 import dev.jtrack.core.contribute.Lighting
 import dev.jtrack.core.contribute.recordedRounds
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -45,6 +53,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.util.zip.ZipFile
+import kotlin.coroutines.CoroutineContext
 
 private const val PAGE = "https://example.org/send"
 
@@ -71,16 +80,35 @@ class ContributeScreenTest {
             Contributions(ApplicationProvider.getApplicationContext(), CoroutineScope(Dispatchers.IO)) { folder.root }
     }
 
-    private fun show() {
+    /** The file picker: keeps what was asked, for the test to answer. */
+    private val picker =
+        object : ActivityResultRegistryOwner {
+            var code = 0
+            var fileName = ""
+            override val activityResultRegistry =
+                object : ActivityResultRegistry() {
+                    override fun <I, O> onLaunch(
+                        requestCode: Int,
+                        contract: ActivityResultContract<I, O>,
+                        input: I,
+                        options: ActivityOptionsCompat?,
+                    ) {
+                        code = requestCode
+                        fileName = input.toString()
+                    }
+                }
+        }
+
+    private fun show(setContent: (@Composable () -> Unit) -> Unit = { compose.setContent(it) }) {
         val uris =
             object : UriHandler {
                 override fun openUri(uri: String) {
                     opened += uri
                 }
             }
-        compose.setContent {
+        setContent {
             root = LocalView.current
-            CompositionLocalProvider(LocalUriHandler provides uris) {
+            CompositionLocalProvider(LocalUriHandler provides uris, LocalActivityResultRegistryOwner provides picker) {
                 ControlsTheme { ContributeScreen(contributions, 1f, 4, false, {}, {}, Modifier.fillMaxSize(), PAGE) }
             }
         }
@@ -113,6 +141,47 @@ class ContributeScreenTest {
         draw("agreed")
         compose.onNodeWithText(CONSENT_TERMS[0]).performScrollTo().performClick()
         save.assertIsNotEnabled()
+    }
+
+    @Test
+    fun thePickedFileGetsTheAnswersAlsoWhenTheScreenWasMadeAgain() {
+        val restoration = StateRestorationTester(compose)
+        show { restoration.setContent(it) }
+        compose.onNodeWithText("Choose").performScrollTo().performClick()
+        compose.onNodeWithText("Plain").performScrollTo().performClick()
+        for (term in CONSENT_TERMS) compose.onNodeWithText(term).performScrollTo().performClick()
+        compose.onNodeWithText("Save the file").performScrollTo().performClick()
+        val id = picker.fileName.removePrefix("j-trak-clip-").removeSuffix(".zip")
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor("Save the file")
+        val zip = File(folder.root, "out.zip")
+        compose.runOnUiThread { picker.activityResultRegistry.dispatchResult(picker.code, Uri.fromFile(zip)) }
+        waitFor("Keep the ID $id")
+        val json = ZipFile(zip).use { z -> z.getInputStream(z.getEntry("submission.json")).reader().readText() }
+        assertTrue(json, "\"$id\"" in json && "\"plain\"" in json && "round-20261226-140500.mp4" in json)
+    }
+
+    @Test
+    fun theClipCannotBeLeftWhileItIsSaved() {
+        val waiting = mutableListOf<Runnable>()
+        val held =
+            object : CoroutineDispatcher() {
+                override fun dispatch(
+                    context: CoroutineContext,
+                    block: Runnable,
+                ) {
+                    waiting += block
+                }
+            }
+        contributions = Contributions(ApplicationProvider.getApplicationContext(), CoroutineScope(held)) { folder.root }
+        show()
+        compose.onNodeWithText("Choose").performScrollTo().performClick()
+        pack(File(folder.root, "out.zip"))
+        waitFor("Saving...")
+        compose.onNodeWithText("Back").assertIsNotEnabled()
+        waiting.single().run()
+        waitFor("It has not been sent yet")
+        compose.onNodeWithText("Back").assertIsEnabled()
     }
 
     private fun pack(target: File) =

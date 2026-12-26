@@ -38,7 +38,7 @@ data class ClipDetails(
     val balls: BallKind,
     val lighting: Lighting,
     val note: String,
-)
+) : java.io.Serializable // so the form survives the activity being made again behind the file picker
 
 sealed interface PackState {
     data object Idle : PackState
@@ -55,7 +55,7 @@ sealed interface PackState {
 }
 
 /**
- * The recorded rounds in [roundsDir], and packing one into a zip where the player chooses. The app sends nothing: it has
+ * The recorded rounds in [roundsDir] (called off the main thread; it may wait for a round being saved), and packing one into a zip where the player chooses. The app sends nothing: it has
  * no network permission (SPEC A-D7), so the player uploads the zip in their browser.
  */
 class Contributions(

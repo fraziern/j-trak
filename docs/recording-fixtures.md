@@ -100,7 +100,7 @@ The Android app's **Help improve tracking** gives players a zip to send (content
 
 1. **Treat it as a stranger's file.** Unzip it into a new, empty folder outside the repo and check that it holds only the files listed there. `submission.json` must have a `consentVersion`; without it, delete the zip.
 2. **Watch the whole video.** Delete it if someone who looks under 18 can be seen, or if it shows anything besides juggling that the sender would not want kept.
-3. **Move it in under a standard name with the ID in it**, for example `20261226_sent-k7m2xq9abc_phonecam_3b_01.mp4`, with its `.video.json` under the same name, in `fixtures-private/train/` or `test/`. Put the track log in `fixtures-private/logs/phone-rounds/`.
+3. **Move it in under a standard name with the ID in it**, for example `20261226_sent-k7m2xq9abc_phonecam_3b_01.mp4`, with its `.video.json` under the same name, in `fixtures-private/train/` or `test/`. Put the track log in `fixtures-private/logs/phone-rounds/` as `<the same name>.log.json`, so that a search for the ID finds it.
 4. **Add it to the clip log** (section 6) with its ID, `consentVersion`, ball kind, lighting and note.
 
-**When a sender asks for deletion**, they give the ID: delete every file with it in its name (video, sidecar, labels, peak marks, dataset images), the track log, the zip and the copy on the submission page, and its row in the clip log. Weights already trained with it stay (the sender agreed to that), but the next training run must not include it.
+**When a sender asks for deletion**, they give the ID: delete every file with it in its name (video, sidecar, track log, labels, peak marks, dataset images), the zip and the copy on the submission page, and its row in the clip log. Weights already trained with it stay (the sender agreed to that), but the next training run must not include it.

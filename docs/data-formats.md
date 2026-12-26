@@ -65,5 +65,8 @@ new text here; never change an old one.
 **Version 1 (2026-12-26):**
 
 1. Everyone who can be seen in this video is 18 or older and agrees to it being sent. That includes me.
-2. The J-Trak project may keep this video and use it to train and test ball detection and tracking. The video is not
-   published. Detection models trained with it are published, and stay public if the video is deleted later.
+2. The J-Trak project may keep this file (the video and what is listed below) and use it to train and test ball
+   detection and tracking. The file is not published. Detection models trained with it are published, and stay public if the video is deleted later.
+
+Listed below it: the video, the tracker's log of the round, when it was recorded, the answers, the phone's model and the
+app's version.

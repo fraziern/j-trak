@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -272,7 +273,7 @@ fun LiveScreen(
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
-    var contributeOpen by remember { mutableStateOf(false) }
+    var contributeOpen by rememberSaveable { mutableStateOf(false) }
     val historyNote by pipeline.historyNote.collectOnMain()
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.

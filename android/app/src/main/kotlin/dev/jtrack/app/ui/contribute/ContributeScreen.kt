@@ -39,10 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,13 +110,24 @@ fun ContributeScreen(
     page: String = SUBMISSION_PAGE,
 ) {
     var rounds by remember { mutableStateOf<List<RecordedRound>?>(null) }
-    var picked by remember { mutableStateOf<RecordedRound?>(null) }
+    // Saved, as the form is: the activity may be made again behind the file picker, whose answer must find the form.
+    var pickedName by rememberSaveable { mutableStateOf<String?>(null) }
+    val picked = rounds?.find { it.video.name == pickedName }
+    val packing = contributions.state.collectAsStateWithLifecycle().value == PackState.Packing
     var deleting by remember { mutableStateOf<RecordedRound?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(contributions) { rounds = contributions.rounds() }
 
-    // Back goes to the list first, then closes the screen.
-    val back = { if (picked != null) picked = null else onClose() }
+    // Back goes to the list first, then closes the screen. Not while a file is saved: its result belongs to this clip.
+    val back = {
+        if (packing) {
+            Unit
+        } else if (picked != null) {
+            pickedName = null
+        } else {
+            onClose()
+        }
+    }
     BackHandler(onBack = back)
     deleting?.let { round ->
         ConfirmDelete({ deleting = null }) {
@@ -143,7 +154,9 @@ fun ContributeScreen(
                 fontSize = 22.sp * textScale,
                 fontWeight = FontWeight.Bold,
             )
-            Button(onClick = back, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text(if (picked == null) "Done" else "Back") }
+            Button(onClick = back, enabled = !packing, modifier = Modifier.heightIn(min = TOUCH_MIN)) {
+                Text(if (picked == null) "Done" else "Back")
+            }
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
@@ -155,7 +168,7 @@ fun ContributeScreen(
                 if (round == null) {
                     RoundList(rounds, textScale, recording, onRecording, { deleting = it }) {
                         contributions.reset()
-                        picked = it
+                        pickedName = it.video.name
                     }
                 } else {
                     ClipForm(contributions, round, ballCount, textScale, page)
@@ -218,11 +231,11 @@ private fun ColumnScope.ClipForm(
 ) {
     val state by contributions.state.collectAsStateWithLifecycle()
     var watching by remember { mutableStateOf(false) }
-    var details by remember {
+    var details by rememberSaveable {
         mutableStateOf(ClipDetails(startBalls.coerceIn(BALL_COUNTS), BallKind.LED_ON, Lighting.BRIGHT, ""))
     }
-    val agreed = remember { mutableStateListOf(*Array(CONSENT_TERMS.size) { false }) }
-    val id = remember { submissionId(SecureRandom()) }
+    var agreed by rememberSaveable { mutableStateOf(List(CONSENT_TERMS.size) { false }) }
+    val id = rememberSaveable { submissionId(SecureRandom()) }
     val save =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
             uri?.let { contributions.pack(it, id, round, details) }
@@ -252,7 +265,10 @@ private fun ColumnScope.ClipForm(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = TOUCH_MIN)
-                .toggleable(value = agreed[i], role = Role.Checkbox, onValueChange = { agreed[i] = it }),
+                .toggleable(value = agreed[i], role = Role.Checkbox, onValueChange = { on ->
+                    agreed =
+                        agreed.mapIndexed { j, was -> if (j == i) on else was }
+                }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -261,8 +277,8 @@ private fun ColumnScope.ClipForm(
         }
     }
     Line(
-        "The file holds the video, the tracker's log of the round, your answers above, your phone's model and the app's " +
-            "version. It has no name or location.",
+        "The file holds the video, the tracker's log of the round, when it was recorded, your answers above, your phone's " +
+            "model and the app's version. Your name and location are not added.",
         textScale,
         color = MUTED,
     )

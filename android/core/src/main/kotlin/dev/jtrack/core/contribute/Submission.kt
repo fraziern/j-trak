@@ -28,9 +28,9 @@ const val CONSENT_VERSION = 1
 val CONSENT_TERMS: List<String> =
     listOf(
         "Everyone who can be seen in this video is 18 or older and agrees to it being sent. That includes me.",
-        "The J-Trak project may keep this video and use it to train and test ball detection and tracking. " +
-            "The video is not published. Detection models trained with it are published, and stay public if the " +
-            "video is deleted later.",
+        "The J-Trak project may keep this file (the video and what is listed below) and use it to train and test " +
+            "ball detection and tracking. The file is not published. Detection models trained with it are " +
+            "published, and stay public if the video is deleted later.",
     )
 
 enum class BallKind(
