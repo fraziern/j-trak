@@ -1,7 +1,7 @@
 # Data formats
 
-Files the app writes and reads, and that the web app and the Android app share. All are JSON, made and read on the
-device; nothing is sent anywhere.
+Files the app writes and reads, and that the web app and the Android app share. They are made and read on the device; the
+apps send nothing anywhere.
 
 ## History export (`j-trak-history-<date>.json`)
 
@@ -44,3 +44,26 @@ All coordinates are unmirrored video pixels; `mirrored` says how the round was s
 same JSON. A file the Android app writes can be imported on the web by choosing it in **Import…**.
 
 A history that passes through a web build older than the `app` field loses it: those rounds come back marked as web rounds.
+
+## Clip submission (`j-trak-clip-<id>.zip`)
+
+Written by **Help improve tracking** in the Android app (Android SPEC A-D11) for a player to send in. Code:
+`android/core/.../contribute/Submission.kt`. The zip holds:
+
+- `submission.json`: `format` (`"j-trak-clip-submission"`), `version` (1), `id` (10 random letters and digits),
+  `consentVersion`, `video` (the MP4's name), `ballCount`, `balls` (`"led-on"`, `"led-off"` or `"plain"`), `lighting`
+  (`"bright"`, `"dim"` or `"outdoors"`), `note`, `appVersion`, `commit` and `phone` (maker and model).
+- `round-<start>.mp4` and `round-<start>.video.json`: the recording and what ties its clock to the log
+  ([android.md](android.md)).
+- `round-<end>.log.json`: the round's track log. It is missing for a round that was canceled.
+
+### Consent versions
+
+`consentVersion` says which terms the sender agreed to. When `CONSENT_TERMS` changes, raise `CONSENT_VERSION` and add the
+new text here; never change an old one.
+
+**Version 1 (2026-12-26):**
+
+1. Everyone who can be seen in this video is 18 or older and agrees to it being sent. That includes me.
+2. The J-Trak project may keep this video and use it to train and test ball detection and tracking. The video is not
+   published. Detection models trained with it are published, and stay public if the video is deleted later.

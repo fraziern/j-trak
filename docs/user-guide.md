@@ -54,6 +54,19 @@ The detector (settings drawer) runs a YOLO model in your browser on WebGPU, fall
 - **The installed app shows `ERR_CONNECTION_REFUSED`:** it was probably installed from the dev server (`localhost:5173`), which has no offline cache, or its cache is missing. Install it from a production build as in the [README](../README.md#installing).
 - **Reporting a bad track:** with the tracker HUD on or off, **Save track log** in the settings drawer downloads a JSON record of what the tracker saw and decided (positions only, no video). Press it right after the problem, so the moment is easy to find.
 
+## Android app: sending in a video
+
+If the app misses throws or mixes up balls, a video of it helps to improve the detection. The app sends nothing by itself: it saves a file, and you send it.
+
+_Not open yet: the page to send videos to is still being set up, and release builds show this only once it is there._
+
+1. In Settings, **Help improve tracking**, switch on **Record the camera in rounds** and play a round of about a minute (about 120 MB, without sound).
+2. Open **Help improve tracking** again, press **Choose** beside the round, watch what you are about to send, and fill in the balls and the light.
+3. Read and tick both terms, then **Save the file** and **Open the page**, and add the file there.
+4. Keep the ID in the file's name: with it you can ask for the video to be deleted.
+
+Recordings stay on your phone until you press **Delete** beside them, so switch recording off when you are done.
+
 ## Android app: heat in long rounds
 
 The Android app is still in development and has no guide of its own yet. Tracking works the processor hard, so the phone gets warm in a round and then looks for the balls less often. Measured on a Galaxy Z Fold 7, on battery and starting cool: about 19 times per second at first and about 15 after three to four minutes. In a 12-minute round limited to 15 per second it was still 14 at the end. Rounds at 12 to 14 per second still caught nearly every throw.

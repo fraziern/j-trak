@@ -54,6 +54,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 | A-D8 | **AGPL-3.0**, like the repo. Dependencies must be AGPL-compatible; the model weights and datasets too. | CLAUDE.md. |
 | A-D10 | **The app is a game** (`android:appCategory="game"`, set in N10). *(user, 2026-12-19: "I am thinking this will be classified as a game")* | It scores rounds against targets. Android exempts games from the rule that ignores an orientation lock on large screens, so the app can stay landscape-only when it targets API 37 ([Android 17](https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17)). |
 | A-D9 | **v1 targets the Galaxy Z Fold 7** (front camera, landscape, cover and inner screens). Other phones work if Camera2 allows, but are not verified. | The device the 9.2 measurements were made on. |
+| A-D11 | **Players can send in recorded rounds; the app only packs them.** *(user, 2026-12-26)* **Help improve tracking** saves one recorded round as a zip after the player agrees to the terms, and the player uploads it in their browser. The videos stay private and are used for training and testing; weights trained on them are published (web SPEC D12). Android first, the web app later. | More rooms, lights and balls than our own clips have, without a server and without giving up A-D7. |
 
 ## 2. Defaults chosen
 
@@ -349,6 +350,12 @@ From the best-practices review (2026-12-19):
 - **16 KB memory pages:** every native library must be aligned for them ([required for Google Play updates](https://developer.android.com/guide/practices/page-sizes) from February 1, 2027). Checked 2026-12-19: all four in the APK are (`zipalign -c -P 16 4`); check again when ONNX Runtime is updated.
 
 *Done when:* a signed release APK installs on the Fold from a clean state and passes N11.
+
+### N10b Help improve tracking (S)
+*(user, 2026-12-26; A-D11)* Settings, **Help improve tracking**: the recorded rounds (the recorder from N6, with its switch here too), each with **Choose** and **Delete**. A chosen round can be watched, gets a ball count, kind of ball, light and a note, and needs a tick for each of the two terms (`CONSENT_TERMS`: everyone visible is an adult who agrees; what the video is used for). **Save the file** writes `j-trak-clip-<id>.zip` where the player chooses ([format](../docs/data-formats.md#clip-submission-j-trak-clip-idzip)); then **Open the page** opens the submission page in the browser. The random ID is how a sender asks for deletion without giving a name.
+
+*Built (2026-12-26), no live test yet.* **Open: the submission page.** `SUBMISSION_PAGE` (`Contributions.kt`) is empty, and while it is, release builds do not show the entry ([DEPLOYMENT.md](DEPLOYMENT.md) section 7). *Not built:* sending a video that the app did not record, trimming, and the web app's version.
+*Done when:* a zip saved on the phone arrives through the page and its video and log work in the labeler and in `tools/scoreLiveRound.py`.
 
 ### N11 Parity acceptance (M)
 The web app's acceptance, on the phone: peak error on the fixture-clip replays (clips A1, G3, J1, K1, L2) within the web numbers; ID stability on a live 3-ball round; the 5-minute heat run; feedback lag measured; a written list of the web features not yet in the app.

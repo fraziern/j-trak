@@ -27,6 +27,7 @@ import dev.jtrack.app.capture.cameraAccessText
 import dev.jtrack.app.capture.firstFrameLogSec
 import dev.jtrack.app.capture.shutterNs
 import dev.jtrack.app.capture.shutterText
+import dev.jtrack.app.contribute.Contributions
 import dev.jtrack.app.data.ImportResult
 import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
@@ -192,6 +193,9 @@ class LivePipeline(
     private val saver = Executors.newSingleThreadExecutor()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val historyNoteFlow = MutableStateFlow<String?>(null)
+
+    /** The recorded rounds a player can pack and send in (SPEC A-D11). */
+    val contributions = Contributions(appContext, ioScope, ::roundsDir)
 
     /** What the last history export or import did, for the settings sheet. */
     val historyNote: StateFlow<String?> get() = historyNoteFlow
@@ -454,6 +458,12 @@ class LivePipeline(
             } ?: return
         shutdown(run)
         startIfWanted()
+    }
+
+    /** Switches "Record the camera in rounds". */
+    fun recordCamera(on: Boolean) {
+        game.changeOptions { c -> c.copy(prefs = c.prefs.copy(recordCamera = on)) }
+        restartCamera()
     }
 
     private val lifecycle = Any()

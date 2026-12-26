@@ -149,7 +149,7 @@ private fun ColumnScope.AboutText(
         "Copyright \u00a9 2026 the J-Trak authors. J-Trak is free software: you may use, share and change it under the GNU " +
             "Affero General Public License, version 3. It comes with no warranty.",
     )
-    line("Nothing leaves the phone: the app has no network access. The button below opens your browser.")
+    line("The app sends nothing: it has no network access. The button below opens your browser.")
     Button(
         onClick = {
             // Thrown when no app opens web addresses.

@@ -471,3 +471,18 @@ The new application ID makes this another app than the J-Trak from before 2026-1
 4. **Signed build.** Android does not install it over a debug build: export the history, uninstall the debug build, then `adb -s RFCY715QAPR install android/app/build/outputs/apk/release/app-release.apk`. [ ] It installs, the camera starts, and a round plays with sounds and is saved. [ ] The imported history is there.
 
 **Result:**
+
+---
+
+## N10b: Help improve tracking (branch `claude/dreamy-maxwell-ohs865`, built, not yet tested)
+
+A debug build shows it without a submission page. Allow 10 minutes; one juggled round of about a minute.
+
+1. **Record.** Settings, **Help improve tracking**. Switch on **Record the camera in rounds**, press Done and play a round of a minute. [ ] The camera restarts, and the round plays as usual.
+2. **List.** Open the screen again. [ ] The round is there with the right time and about 120 MB.
+3. **Watch.** **Choose**, then **Watch what you will send**. [ ] The video plays upright and smoothly, and music from another app keeps playing. [ ] The live camera still works after you close the screen.
+4. **Agree.** [ ] **Save the file** is gray until both terms are ticked. [ ] The keyboard does not cover the note field.
+5. **Save.** Save to Downloads. [ ] It says that the file is saved but not sent, and shows an ID that is also in the file's name. [ ] The zip opens on a computer, and holds the video, its `.video.json`, the round's `.log.json` and `submission.json`.
+6. **Delete.** Back to the list, **Delete**, and confirm. [ ] The round is gone from the list but still in Round history.
+
+**Result:**
