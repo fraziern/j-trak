@@ -2,18 +2,32 @@ package dev.jtrack.app.ui
 
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 
-/** The steps of the setup wizard. From [SUGGEST] on, the player goes on by pressing the real button on the rail. */
+/** The steps of the setup wizard. From [SUGGEST] on, the player goes on by pressing the real button beside the picture. */
 enum class WizardStep(
+    /** The one line on the screen. */
+    val hint: String,
+    /** What is spoken, and read by TalkBack: also what the marks on the picture show. */
     val say: String,
-    /** The smaller line under it. */
-    val detail: String,
 ) {
-    PROP("Prop up the phone", "Aim the camera at where you will juggle. Stay within reach for now."),
-    THROW("Throw a few times", "Nothing is scored yet. Each throw leaves a dot at its peak."),
-    SUGGEST("Now set the targets", "They go where your throws peaked."),
-    ADJUST("Move or resize the targets", "Drag a circle to move it. Drag its edge, or pinch, to resize."),
-    START("Ready. Press start", "Then step back: the countdown gives you time."),
+    PROP(
+        "Aim the phone at where you will juggle",
+        "Prop up the phone. Aim the camera at where you will juggle, and stay within reach for now.",
+    ),
+    THROW("Throw a few times", "Throw a few times. Nothing is scored yet."),
+    SUGGEST("Tap Suggest to put the targets here", "Tap Suggest. The targets go where your throws peaked."),
+    ADJUST(
+        "Tap Edit targets to fit them",
+        "Tap Edit targets. Then drag a circle to move it, or its edge to resize it. " +
+            "Drag outside the circles to move both. Tap Done when they fit.",
+    ),
+    START("Tap Start, then step back", "Tap Start, then step back. The countdown gives you time."),
 }
+
+/** The line for [step]; in [WizardStep.ADJUST] it changes once Edit targets is on, when the picture explains the drags. */
+internal fun hintOf(
+    step: WizardStep,
+    editing: Boolean,
+): String = if (step == WizardStep.ADJUST && editing) "Tap Done when the targets fit" else step.hint
 
 /**
  * The step the setup is at. [propped]: the player has said the phone is in place. [throws]: the dots on screen that

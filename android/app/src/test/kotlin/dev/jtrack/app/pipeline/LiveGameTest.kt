@@ -106,6 +106,27 @@ class LiveGameTest {
     }
 
     @Test
+    fun theTutorialPreviewsExactlyWhatSuggestTargetsMakes() {
+        juggle(0, 8)
+        assertNull("only in the tutorial", game.snapshot().suggestion)
+        game.tutorialOn = true
+        val before = game.snapshot()
+        assertNull("a preview makes no targets", before.targets)
+        game.suggestTargets()
+        val after = game.snapshot()
+        assertNotNull(after.targets)
+        assertEquals(after.targets, before.suggestion)
+        assertNull("the targets are there now", after.suggestion)
+    }
+
+    @Test
+    fun theTutorialPreviewsNothingWithTooFewThrows() {
+        game.tutorialOn = true
+        juggle(0, 2)
+        assertNull(game.snapshot().suggestion)
+    }
+
+    @Test
     fun theDetectorRestsOnlyWhileNothingIsThrownOrSetUp() {
         frameAt(0.0)
         assertFalse("no targets yet", game.detectorMayRest())

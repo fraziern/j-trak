@@ -82,9 +82,9 @@ class MainActivityTest {
     @Test
     fun theFirstLaunchShowsTheSetupWizardUntilSkipped() {
         launch()
-        waitFor(hasText("Step 1 of 5"))
-        compose.onNodeWithText("Skip tutorial").performClick()
-        waitUntilGone(hasText("Step 1 of 5"))
+        waitFor(hasContentDescription("step 1 of 5", substring = true))
+        compose.onNodeWithContentDescription("Skip tutorial").performClick()
+        waitUntilGone(hasContentDescription("step 1 of 5", substring = true))
     }
 
     @Test
@@ -92,8 +92,8 @@ class MainActivityTest {
         launch()
         waitFor(hasText("Ready"))
         compose.onNodeWithText("Ready").performClick()
-        waitFor(hasText("Step 2 of 5"))
-        waitFor(hasText("0 of 4 throws"))
+        waitFor(hasContentDescription("step 2 of 5", substring = true))
+        waitFor(hasContentDescription("0 of 4 throws", substring = true))
     }
 
     /** Editing makes default targets, so this needs no throws. */
@@ -101,20 +101,18 @@ class MainActivityTest {
     fun theLastTutorialStepsFollowTheRailsOwnButtons() {
         launch()
         compose.onNodeWithContentDescription("Edit targets").performClick()
-        waitFor(hasText("Step 4 of 5"))
-        waitFor(hasText("Tap again when done"))
+        waitFor(hasContentDescription("step 4 of 5", substring = true))
         compose.onNodeWithContentDescription("Edit targets").performClick()
-        waitFor(hasText("Step 5 of 5"))
-        waitFor(hasText("Tap Start"))
+        waitFor(hasContentDescription("step 5 of 5", substring = true))
         compose.onNodeWithContentDescription("Start").performClick()
         waitFor(hasContentDescription("Stop"))
-        waitUntilGone(hasText("TUTORIAL"))
+        waitUntilGone(hasContentDescription("Skip tutorial"))
     }
 
     @Test
     fun aSavedSetupNeedsNoTutorial() {
         launchWithTargets()
-        waitUntilGone(hasText("TUTORIAL"))
+        waitUntilGone(hasContentDescription("Skip tutorial"))
     }
 
     @Test
@@ -218,7 +216,7 @@ class MainActivityTest {
         openSettings()
         compose.onNodeWithText("Reset app").performScrollTo().performClick()
         compose.onNodeWithText("Reset").performClick()
-        waitFor(hasText("Step 1 of 5"))
+        waitFor(hasContentDescription("step 1 of 5", substring = true))
         compose.waitUntil(TIMEOUT_MS) { runBlocking { store.load() } == defaultSettings }
     }
 
