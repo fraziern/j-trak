@@ -484,5 +484,7 @@ A debug build shows it without a submission page. Allow 10 minutes; one juggled 
 4. **Agree.** [ ] **Save the file** is gray until both terms are ticked. [ ] The keyboard does not cover the note field.
 5. **Save.** Save to Downloads. [ ] It says that the file is saved but not sent, and shows an ID that is also in the file's name. [ ] The zip opens on a computer, and holds the video, its `.video.json`, the round's `.log.json` and `submission.json`.
 6. **Delete.** Back to the list, **Delete**, and confirm. [ ] The round is gone from the list but still in Round history.
+7. **Fold and flip.** Once while the video plays and once with the form half filled in: fold, unfold, and turn the phone end over end. [ ] The screen stays open on the same clip, and your answers, note and ticks are kept. [ ] The video still shows upright (it may start again).
+8. **Reset stops recording.** With **Record the camera in rounds** on, Settings, **Reset app**, then play a short round. [ ] The switch is off, and the round is not in the list. (Until 2026-12-27 it was still recorded.)
 
 **Result:**

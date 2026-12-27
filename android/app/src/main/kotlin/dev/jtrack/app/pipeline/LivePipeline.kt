@@ -370,7 +370,9 @@ class LivePipeline(
         val camera = run?.camera
         val recorder = run?.recorder
         val info = camera?.info
-        if (run == null || recorder == null || info == null || !camera.canRecord) {
+        // The setting is asked again: Reset app switches it off without a restart, so this run still has its recorder.
+        val on = game.options().prefs.recordCamera
+        if (!on || run == null || recorder == null || info == null || !camera.canRecord) {
             game.roundClip = null
             return
         }
