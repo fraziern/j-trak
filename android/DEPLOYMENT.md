@@ -67,7 +67,7 @@ Debug builds use the SDK's auto-generated debug key.
 
 ## 4. Install and distribution
 
-- **Sideload:** `adb install -r app-release.apk`, or copy the APK to the phone, open it and allow "install unknown apps". Android does not install it over a debug build, which has another key: export the history (Settings, **Round history**), uninstall the debug build (this deletes its history), install, then import.
+- **Sideload:** `adb install -r app-release.apk`, or copy the APK to the phone, open it and allow "install unknown apps". Android does not install it over a debug build, which has another key: export the history (**History** on the main screen), uninstall the debug build (this deletes its history), install, then import.
 - **GitHub release (planned):** the signed APK attached to a release of the repository. Build it from a clean checkout of a pushed commit (section 8), check the certificate (section 3), raise `versionCode` and `versionName` in `android/app/build.gradle.kts` for every release after the first, and put the certificate digest and the APK's SHA-256 in the release notes.
 - **Developer verification.** Google is bringing in a rule that apps on certified Android phones come from registered developers. It started on September 30, 2026 in Brazil, Indonesia, Singapore and Thailand, only for installs from the app stores Google lists, and goes global for all apps in 2027, with no month given ([guide](https://developer.android.com/developer-verification/guides), [FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-25).
 

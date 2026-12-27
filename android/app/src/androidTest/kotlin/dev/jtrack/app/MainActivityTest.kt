@@ -121,7 +121,7 @@ class MainActivityTest {
     fun theWholeRailFitsOnTheScreen() {
         launch()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        for (name in listOf("Start", "Suggest targets", "Edit targets", "Settings")) {
+        for (name in listOf("Start", "Suggest targets", "Edit targets", "Settings", "Round history")) {
             val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
             assertTrue("$name is cut off: $button on $screen", button.top >= screen.top && button.bottom <= screen.bottom)
         }
@@ -169,8 +169,7 @@ class MainActivityTest {
     @Test
     fun backClosesTheHistoryAndStaysInTheApp() {
         launchWithTargets()
-        openSettings()
-        compose.onNodeWithText("Round history").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Round history").performScrollTo().performClick()
         waitFor(hasTestTag(HISTORY_LIST))
         pressBack()
         waitUntilGone(hasTestTag(HISTORY_LIST))

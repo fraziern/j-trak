@@ -87,11 +87,11 @@ The dashboard opens with three tabs:
 
 ### Round history
 
-Settings, **Round history**. The newest 1000 rounds are kept on the phone.
+Tap **History** on the main screen. The newest 1000 rounds are kept on the phone.
 
 - Tap a round to open its dashboard again. The menu on its card edits its ball count and pattern, or deletes it.
 - The buttons at the top limit the list, for example to one round length or ball count.
-- **Settings** there chooses the charts: spread, accuracy and a practice calendar to start with, and tempo, longest run and beat steadiness if you want them.
+- **Customize** chooses the charts: spread, accuracy and a practice calendar to start with, and tempo, longest run and beat steadiness if you want them.
 - **Export history** saves every round to a file you choose, and **Import history** adds the rounds from one; rounds already there are skipped. Files from the web app work too, and its rounds are then listed under **The web app**.
 
 **Uninstalling the app deletes its history.** Export it first.

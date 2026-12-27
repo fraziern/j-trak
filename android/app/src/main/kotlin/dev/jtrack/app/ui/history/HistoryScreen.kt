@@ -193,7 +193,7 @@ fun HistoryScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { choosing = true }, modifier = Modifier.heightIn(min = TOUCH_MIN)) {
-                Text("Settings", color = LINK, fontSize = 15.sp * textScale)
+                Text("Customize", color = LINK, fontSize = 15.sp * textScale)
             }
             Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
         }
