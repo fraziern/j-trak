@@ -70,7 +70,9 @@ Debug builds use the SDK's auto-generated debug key.
 **Planned.**
 
 - **Sideload:** `adb install -r app-release.apk`, or share the APK file and allow "install unknown apps" on the phone.
-- **Developer verification.** Google is bringing in a rule that apps on certified Android phones come from registered developers. It started on September 30, 2026 in Brazil, Indonesia, Singapore and Thailand and goes global in 2027 ([guide](https://developer.android.com/developer-verification/guides), [FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-19). Installs with `adb` are exempt. The choices:
+- **Developer verification.** Google is bringing in a rule that apps on certified Android phones come from registered developers. It started on September 30, 2026 in Brazil, Indonesia, Singapore and Thailand, only for installs from the app stores Google lists, and goes global for all apps in 2027, with no month given ([guide](https://developer.android.com/developer-verification/guides), [FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-25).
+
+  **A download from GitHub needs no account yet:** the FAQ says that for apps users sideload directly, the requirements "won't apply to your app yet". Once they do, an app without a registered developer can still be installed with `adb`, or by users who have turned on Android's "advanced flow" (developer mode, a restart, a one-day wait, then a warning at each install); its updates fail for everyone else. So an account is needed before the 2027 rollout if the app is to stay easy to install. The choices:
 
   |               | Limited distribution account                   | Full distribution account |
   | ------------- | ---------------------------------------------- | ------------------------- |
