@@ -65,6 +65,20 @@ To install it as an app, wait for **Ready to work offline**, then use the browse
 
 To host it for others, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Android app
+
+There is also a native Android app with the same tracking, targets, round modes, dashboard and history, and controls made for touch. It is new: it has been tested on one phone (a Galaxy Z Fold 7), and there is no download yet, so you build it yourself.
+
+It needs a 64-bit ARM phone with Android 8.0 or newer and a front camera, ideally one that records at 60 fps. To build it you need JDK 21 and the Android SDK ([setup](docs/android.md)). With USB debugging on and the phone plugged in:
+
+```bash
+cd android
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The app has no network access: nothing leaves the phone. See the [Android section of the user guide](docs/user-guide.md#android-app).
+
 ## Quick start
 
 1. **Pick a source:** move the mouse to the left edge of the window to open the settings drawer, then press the camera button in the Source group and allow access. Or open a video file (or drop one on the page).
@@ -77,7 +91,7 @@ Press **H** for a performance readout if tracking seems poor, and see [Troublesh
 
 ## More information
 
-- [User guide](docs/user-guide.md): every feature and setting, and troubleshooting
+- [User guide](docs/user-guide.md): every feature and setting, and troubleshooting, for the web app and the [Android app](docs/user-guide.md#android-app)
 - [Deployment](DEPLOYMENT.md): hosting your own copy
 - [Development notes](docs/development.md): project status, setup, testing and dev tools
 - [Training](training/README.md): the detector models and how to train your own

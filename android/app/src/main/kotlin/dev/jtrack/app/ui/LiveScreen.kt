@@ -357,6 +357,7 @@ fun LiveScreen(
     }
 
     val openMenu = { sheetOpen = true }
+    val openHistory = { historyOpen = true }
     // Clear of the camera hole: nothing to press or read is under it. The system bars count only in split screen, where
     // they stay; full screen they come and go (a sheet can bring them up), which must not move the picture.
     val split = LocalActivity.current?.isInMultiWindowMode == true
@@ -376,14 +377,16 @@ fun LiveScreen(
             }
         if (bars) {
             Row(Modifier.fillMaxSize()) {
-                shown?.let { SetupBar(pipeline.game, it, openMenu) }
+                shown?.let { SetupBar(pipeline.game, it, openMenu, openHistory) }
                 Picture(Modifier.weight(1f).fillMaxHeight(), stats = true)
                 shown?.let { PlayBar(pipeline.game, it, placed) }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 Picture(Modifier.height(pictureHeight).fillMaxWidth(), stats = false)
-                shown?.let { ControlPanel(pipeline.game, it, openMenu, textScale, placed, Modifier.weight(1f).fillMaxWidth()) }
+                shown?.let {
+                    ControlPanel(pipeline.game, it, openMenu, openHistory, textScale, placed, Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
         shown?.takeIf { it.round.phase == RoundPhase.OVER }?.let {
@@ -400,12 +403,12 @@ fun LiveScreen(
         }
         shown?.let {
             if (sheetOpen) {
-                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { historyOpen = true }, { aboutOpen = true }) { sheetOpen = false } }
+                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { aboutOpen = true }) { sheetOpen = false } }
             }
         }
         if (camera.access != CameraAccess.GRANTED) {
             val place = Modifier.align(Alignment.Center).padding(RAIL_MARGIN)
-            CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, { historyOpen = true }, place)
+            CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, openHistory, place)
         }
         if (aboutOpen) AboutScreen(textScale, { aboutOpen = false }, Modifier.fillMaxSize())
         if (historyOpen) {
@@ -788,7 +791,6 @@ private fun SettingsPanel(
     pipeline: LivePipeline,
     g: ControlsView,
     resetApp: () -> Unit,
-    openHistory: () -> Unit,
     openAbout: () -> Unit,
     close: () -> Unit,
 ) {
@@ -894,13 +896,6 @@ private fun SettingsPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        OutlinedButton(
-            onClick = {
-                close()
-                openHistory()
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-        ) { Text("Round history") }
         OutlinedButton(
             onClick = {
                 close()

@@ -139,18 +139,19 @@ internal val SIDE_BARS_MIN_WIDTH = 640.dp
 /** The least height the controls below the picture need. */
 internal val PANEL_MIN_HEIGHT = 192.dp
 
-/** Below this width the panel's buttons are one row that scrolls sideways, Start first. */
-private val WIDE_PANEL_MIN = 640.dp
+/** Below this width the panel's buttons are one row that scrolls sideways, Start first: the four setup buttons need it beside Start. */
+private val WIDE_PANEL_MIN = 780.dp
 
-/** Left of the picture: settings, ball count and round length. Empty but as wide during a round, so the picture stays put. */
+/** Left of the picture: settings, round history, ball count and round length. Empty but as wide during a round, so the picture stays put. */
 @Composable
 internal fun SetupBar(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
 ) {
     Bar(Modifier.width(ICON_CONTROL.width)) {
-        if (g.round.phase == RoundPhase.IDLE) SetupControls(game, g, openMenu)
+        if (g.round.phase == RoundPhase.IDLE) SetupControls(game, g, openMenu, openHistory)
     }
 }
 
@@ -190,6 +191,7 @@ internal fun ControlPanel(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
     textScale: Float,
     onPlaced: (WizardStep, Rect) -> Unit,
     modifier: Modifier,
@@ -207,7 +209,7 @@ internal fun ControlPanel(
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GAP)) { ModeButtons(game, g) }
                     if (wide) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), Arrangement.spacedBy(GAP)) { SetupControls(game, g, openMenu) }
+                            Row(Modifier.weight(1f), Arrangement.spacedBy(GAP)) { SetupControls(game, g, openMenu, openHistory) }
                             StartOrStop(game, g, START_SIZE_LARGE, onPlaced)
                             Row(Modifier.weight(1f), Arrangement.spacedBy(GAP, Alignment.End)) {
                                 EditControl(game, g, onPlaced)
@@ -223,7 +225,7 @@ internal fun ControlPanel(
                             StartOrStop(game, g, START_SIZE, onPlaced)
                             EditControl(game, g, onPlaced)
                             SuggestControl(game, onPlaced)
-                            SetupControls(game, g, openMenu)
+                            SetupControls(game, g, openMenu, openHistory)
                         }
                     }
                 }
@@ -478,9 +480,11 @@ private fun SetupControls(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
 ) {
     val balls = g.options.ballCount
     IconControl(ControlIcons.Settings, "Settings", "Settings", onClick = openMenu)
+    IconControl(ControlIcons.History, "History", "Round history", onClick = openHistory)
     IconControl(ControlIcons.balls(balls), "$balls balls", "Balls: $balls. Tap to change.") {
         game.changeOptions { it.copy(ballCount = nextBallCount(it.ballCount)) }
     }
