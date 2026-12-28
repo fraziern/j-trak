@@ -105,7 +105,7 @@ private fun mean(values: List<Double>): Double = values.fold(0.0) { a, b -> a + 
  * Splits x values into a left and a right group: two-means in one dimension, started at the midrange, so uneven
  * numbers of throws on the two sides (or a few strays) do not shift the split the way a median split would.
  */
-private fun splitInTwo(xs: List<Double>): Pair<List<Double>, List<Double>> {
+internal fun splitInTwo(xs: List<Double>): Pair<List<Double>, List<Double>> {
     var split = (xs.min() + xs.max()) / 2
     var left = emptyList<Double>()
     var right = emptyList<Double>()
