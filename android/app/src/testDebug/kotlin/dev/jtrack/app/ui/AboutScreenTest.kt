@@ -64,7 +64,7 @@ class AboutScreenTest {
             val dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             goBack = { dispatcher.onBackPressed() }
             CompositionLocalProvider(LocalUriHandler provides uris) {
-                AboutScreen(textScale, { closed++ }, Modifier.fillMaxSize(), COMMIT, changed = false)
+                JTrakTheme { AboutScreen(textScale, { closed++ }, Modifier.fillMaxSize(), COMMIT, changed = false) }
             }
         }
     }

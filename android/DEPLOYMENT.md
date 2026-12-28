@@ -2,18 +2,18 @@
 
 How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 
-> **Status (2026-12-23): the app builds and runs as a debug build** (N5 and N6 are built, their live tests are open); a release build shrunk by R8 exists for measuring (see [../docs/android.md](../docs/android.md), "Signing"), and release builds are signed with the release key (section 3, 2026-12-25), but nothing is distributed yet. Sections marked **Planned** describe what will be true once milestone N10 is done; they are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
+> **Status (2026-12-27): signed release builds work** (section 3) and passed their test on the phone, but nothing is distributed yet. Parts marked **Planned** are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
 
 ## 1. What ships
 
-**Planned.** One signed APK (or an Android App Bundle) containing:
+**Built (N10).** One signed APK, about 56 MB, containing:
 
 - the app code (Kotlin, Compose) and its dependencies;
 - the ONNX Runtime for Android native libraries for `arm64-v8a` (the library is about 36 MB; other ABIs are left out);
 - the detector models `ball-416.onnx` (the default) and `ball-320.onnx` (the fast fallback), about 10 MB each, copied from `public/models/` at build time, so the web app and the Android app share one copy;
 - the arcade sound effects, copied from `public/sounds/` at build time.
 
-The real sizes are measured and written here in N10. Nothing is downloaded at run time.
+Nothing is downloaded at run time. An Android App Bundle would only be needed for Google Play.
 
 ## 2. Building
 
@@ -67,10 +67,11 @@ Debug builds use the SDK's auto-generated debug key.
 
 ## 4. Install and distribution
 
-**Planned.**
+- **Sideload:** `adb install -r app-release.apk`, or copy the APK to the phone, open it and allow "install unknown apps". Android does not install it over a debug build, which has another key: export the history (**History** on the main screen), uninstall the debug build (this deletes its history), install, then import.
+- **GitHub release (planned):** the signed APK attached to a release of the repository. Build it from a clean checkout of a pushed commit (section 8), check the certificate (section 3), raise `versionCode` and `versionName` in `android/app/build.gradle.kts` for every release after the first, and put the certificate digest and the APK's SHA-256 in the release notes.
+- **Developer verification.** Google is bringing in a rule that apps on certified Android phones come from registered developers. It started on September 30, 2026 in Brazil, Indonesia, Singapore and Thailand, only for installs from the app stores Google lists, and goes global for all apps in 2027, with no month given ([guide](https://developer.android.com/developer-verification/guides), [FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-25).
 
-- **Sideload:** `adb install -r app-release.apk`, or share the APK file and allow "install unknown apps" on the phone.
-- **Developer verification.** Google is bringing in a rule that apps on certified Android phones come from registered developers. It started on September 30, 2026 in Brazil, Indonesia, Singapore and Thailand and goes global in 2027 ([guide](https://developer.android.com/developer-verification/guides), [FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-19). Installs with `adb` are exempt. The choices:
+  **A download from GitHub needs no account yet:** the FAQ says that for apps users sideload directly, the requirements "won't apply to your app yet". Once they do, an app without a registered developer can still be installed with `adb`, or by users who have turned on Android's "advanced flow" (developer mode, a restart, a one-day wait, then a warning at each install); its updates fail for everyone else. So an account is needed before the 2027 rollout if the app is to stay easy to install. The choices:
 
   |               | Limited distribution account                   | Full distribution account |
   | ------------- | ---------------------------------------------- | ------------------------- |

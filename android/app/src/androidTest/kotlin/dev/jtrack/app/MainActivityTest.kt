@@ -3,10 +3,13 @@ package dev.jtrack.app
 import android.Manifest
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -14,10 +17,12 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -119,7 +124,7 @@ class MainActivityTest {
     fun theWholeRailFitsOnTheScreen() {
         launch()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        for (name in listOf("Start", "Suggest targets", "Edit targets", "Settings")) {
+        for (name in listOf("Start", "Suggest targets", "Edit targets", "Settings", "Round history")) {
             val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
             assertTrue("$name is cut off: $button on $screen", button.top >= screen.top && button.bottom <= screen.bottom)
         }
@@ -167,9 +172,9 @@ class MainActivityTest {
     @Test
     fun backClosesTheHistoryAndStaysInTheApp() {
         launchWithTargets()
-        openSettings()
-        compose.onNodeWithText("Round history").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Round history").performScrollTo().performClick()
         waitFor(hasTestTag(HISTORY_LIST))
+        assertLightText("Import history")
         pressBack()
         waitUntilGone(hasTestTag(HISTORY_LIST))
         waitFor(hasContentDescription("Start"))
@@ -266,6 +271,14 @@ class MainActivityTest {
     private fun shell(command: String): String {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+    }
+
+    /** In the app itself, because each screen's own test gives it the theme: with the light one this text is dark. */
+    private fun assertLightText(text: String) {
+        compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasText(text))
+        val pixels = compose.onNodeWithText(text, useUnmergedTree = true).captureToImage().toPixelMap()
+        val lightest = (0 until pixels.height).maxOf { y -> (0 until pixels.width).maxOf { x -> pixels[x, y].luminance() } }
+        assertTrue("$text is too dark: $lightest", lightest > 0.5f)
     }
 
     private fun openSettings() {

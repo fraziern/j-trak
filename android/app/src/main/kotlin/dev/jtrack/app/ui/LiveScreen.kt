@@ -374,6 +374,7 @@ fun LiveScreen(
     }
 
     val openMenu = { sheetOpen = true }
+    val openHistory = { historyOpen = true }
     // Clear of the camera hole: nothing to press or read is under it. The system bars count only in split screen, where
     // they stay; full screen they come and go (a sheet can bring them up), which must not move the picture.
     val split = LocalActivity.current?.isInMultiWindowMode == true
@@ -393,14 +394,16 @@ fun LiveScreen(
             }
         if (bars) {
             Row(Modifier.fillMaxSize()) {
-                shown?.let { SetupBar(pipeline.game, it, openMenu) }
+                shown?.let { SetupBar(pipeline.game, it, openMenu, openHistory) }
                 Picture(Modifier.weight(1f).fillMaxHeight(), stats = true)
                 shown?.let { PlayBar(pipeline.game, it, placed) }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 Picture(Modifier.height(pictureHeight).fillMaxWidth(), stats = false)
-                shown?.let { ControlPanel(pipeline.game, it, openMenu, textScale, placed, Modifier.weight(1f).fillMaxWidth()) }
+                shown?.let {
+                    ControlPanel(pipeline.game, it, openMenu, openHistory, textScale, placed, Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
         shown?.takeIf { it.round.phase == RoundPhase.OVER }?.let {
@@ -417,12 +420,12 @@ fun LiveScreen(
         }
         shown?.let {
             if (sheetOpen) {
-                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { historyOpen = true }, { aboutOpen = true }) { sheetOpen = false } }
+                SettingsPanel(pipeline, it, resetApp, { aboutOpen = true }) { sheetOpen = false }
             }
         }
         if (camera.access != CameraAccess.GRANTED) {
             val place = Modifier.align(Alignment.Center).padding(RAIL_MARGIN)
-            CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, { historyOpen = true }, place)
+            CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, openHistory, place)
         }
         if (aboutOpen) AboutScreen(textScale, { aboutOpen = false }, Modifier.fillMaxSize())
         if (historyOpen) {
@@ -713,7 +716,7 @@ private fun RoundOver(
         if (shownRound != null) {
             RoundDashboard(shownRound, r.interruption, textScale, done, Modifier.fillMaxSize())
         } else {
-            r.over?.let { ControlsTheme { RoundSummary(done, it, r, savedRound, textScale, Modifier) } }
+            r.over?.let { RoundSummary(done, it, r, savedRound, textScale, Modifier) }
         }
     }
 }
@@ -825,7 +828,6 @@ private fun SettingsPanel(
     pipeline: LivePipeline,
     g: ControlsView,
     resetApp: () -> Unit,
-    openHistory: () -> Unit,
     openAbout: () -> Unit,
     close: () -> Unit,
 ) {
@@ -857,6 +859,7 @@ private fun SettingsPanel(
             OutlinedButton(
                 onClick = { game.matchThrows() },
                 enabled = idle,
+                colors = actionColors(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
             ) { Text("Match my throws") }
             SwitchRow("Pulse with the beat", o.metronomePulse) { game.changeOptions { c -> c.copy(metronomePulse = it) } }
@@ -934,15 +937,9 @@ private fun SettingsPanel(
         OutlinedButton(
             onClick = {
                 close()
-                openHistory()
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
-        ) { Text("Round history") }
-        OutlinedButton(
-            onClick = {
-                close()
                 openAbout()
             },
+            colors = actionColors(),
             modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
         ) { Text("About and licenses") }
         OutlinedButton(
@@ -1070,7 +1067,7 @@ internal fun TrailRow(
 
 /** The pattern saved with the rounds. A siteswap sets Balls once the field is left or Done is pressed. */
 @Composable
-private fun PatternRow(
+internal fun PatternRow(
     pattern: String,
     enabled: Boolean,
     commit: (String) -> Unit,
@@ -1083,7 +1080,13 @@ private fun PatternRow(
         label = { Text("Pattern (such as 531 or a name)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { commit(text) }),
+        keyboardActions =
+            KeyboardActions(
+                onDone = {
+                    commit(text)
+                    defaultKeyboardAction(ImeAction.Done) // closes the keyboard, which an action of our own does not
+                },
+            ),
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && text != pattern) commit(text) },
     )
 }

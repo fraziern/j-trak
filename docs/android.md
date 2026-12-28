@@ -102,7 +102,7 @@ adb pull /sdcard/Android/data/net.nickfrazier.jtrak/files/<clip>.log.json fixtur
 npm run eval:detections -- fixtures-private/logs/android-<clip>.json
 ```
 
-The phone must be awake and unlocked (a sleeping phone stops the activity). `--es cs` picks the YUV-to-RGB matrix (`BT601_FULL` is the default; HD clips score better with `BT709_LIMITED`). The G3 numbers are in [android/SPEC.md](../android/SPEC.md).
+Only a debug build takes these options; a release build, `-PjtrakLocalRelease` too, ignores them and opens the camera. The phone must be awake and unlocked (a sleeping phone stops the activity). `--es cs` picks the YUV-to-RGB matrix (`BT601_FULL` is the default; HD clips score better with `BT709_LIMITED`). The G3 numbers are in [android/SPEC.md](../android/SPEC.md).
 
 ### Peaks from the detector's boxes
 

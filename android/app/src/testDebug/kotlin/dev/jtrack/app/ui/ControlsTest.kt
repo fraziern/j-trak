@@ -63,7 +63,9 @@ import java.io.File
 private const val COVER = "w960dp-h411dp-420dpi"
 private const val INNER = "w832dp-h282dp-420dpi" // the inner screen's part under the picture
 private const val SPLIT = "w400dp-h200dp-420dpi"
-private val ALL = listOf("Settings", "Start", "Edit targets", "Suggest targets", "Mode: basic", "Mode: beat", "Mode: sniper")
+private const val NARROWEST_WIDE_PANEL = "w781dp-h282dp-420dpi" // 780 dp comes out a pixel short
+private val ALL =
+    listOf("Settings", "Round history", "Start", "Edit targets", "Suggest targets", "Mode: basic", "Mode: beat", "Mode: sniper")
 
 /** The controls beside and under the picture. Each layout is also drawn to `build/controls/`, to look at. */
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +78,7 @@ class ControlsTest {
     private val game = LiveGame().also { it.onFrame(1, 1280, 720) }
     private var controls by mutableStateOf(game.snapshot().controls())
     private var menuOpened = false
+    private var historyOpened = false
     private lateinit var root: View
     private val placed = mutableMapOf<WizardStep, Rect>()
 
@@ -87,7 +90,7 @@ class ControlsTest {
     private fun showBars() =
         show {
             Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.SpaceBetween) {
-                SetupBar(game, controls) { menuOpened = true }
+                SetupBar(game, controls, { menuOpened = true }, { historyOpened = true })
                 PlayBar(game, controls) { step, at -> placed[step] = at }
             }
         }
@@ -96,13 +99,13 @@ class ControlsTest {
         show {
             ControlPanel(game, controls, {
                 menuOpened = true
-            }, textScale, { step, at -> placed[step] = at }, Modifier.fillMaxSize().background(Color.Black))
+            }, { historyOpened = true }, textScale, { step, at -> placed[step] = at }, Modifier.fillMaxSize().background(Color.Black))
         }
 
     private fun show(content: @Composable () -> Unit) =
         compose.setContent {
             root = LocalView.current
-            ControlsTheme(content)
+            JTrakTheme(content)
         }
 
     private fun press(name: String) {
@@ -176,6 +179,9 @@ class ControlsTest {
         draw("cover-editing")
         press("Settings")
         assertTrue(menuOpened)
+        assertFalse(historyOpened)
+        press("Round history")
+        assertTrue(historyOpened)
     }
 
     @Test
@@ -200,6 +206,14 @@ class ControlsTest {
         showPanel()
         assertLaidOut(ALL)
         draw("inner")
+    }
+
+    @Test
+    @Config(qualifiers = NARROWEST_WIDE_PANEL)
+    fun theNarrowestWidePanelHasRoomForAllItsButtons() {
+        showPanel()
+        assertLaidOut(ALL + listOf("Balls: 3. Tap to change.", "Round length: 1 min. Tap to change."))
+        draw("narrowest-wide")
     }
 
     @Test

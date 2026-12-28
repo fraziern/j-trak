@@ -1,6 +1,6 @@
 # User guide
 
-How each part of J-Trak behaves. To get started, see the [README](../README.md).
+How each part of J-Trak behaves. To get started, see the [README](../README.md). This guide is about the web app; the Android app has [its own section](#android-app).
 
 Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate on 1080p60 clips.
 
@@ -54,9 +54,87 @@ The detector (settings drawer) runs a YOLO model in your browser on WebGPU, fall
 - **The installed app shows `ERR_CONNECTION_REFUSED`:** it was probably installed from the dev server (`localhost:5173`), which has no offline cache, or its cache is missing. Install it from a production build as in the [README](../README.md#installing).
 - **Reporting a bad track:** with the tracker HUD on or off, **Save track log** in the settings drawer downloads a JSON record of what the tracker saw and decided (positions only, no video). Press it right after the problem, so the moment is easy to find.
 
+## Android app
+
+The native app does what the web app does, with controls made for touch. It has been tested on one phone, a Galaxy Z Fold 7, mostly on its cover screen. To install it, see the [README](../README.md#android-app).
+
+### Setting up
+
+The app starts with a short tutorial, spoken as well as shown (**Skip** ends it). A thin white line marks the button to tap next:
+
+1. **Prop up the phone** in landscape, with the front camera aimed at where you will juggle, and allow the camera. Tap **Ready**.
+2. **Throw a few times.** Between rounds nothing is scored; each throw leaves a dot at its peak, which fades.
+3. **Tap Suggest** once there are at least 4 dots. The two targets go where your throws peaked; dashed circles show where beforehand.
+4. **Adjust them** if you like: tap **Edit targets**, then drag a circle to move both, drag its edge or pinch to resize them, or drag elsewhere on the picture to shift them together. Tap **Done**.
+5. **Tap Start** and step back while it counts down.
+
+Holding still on the picture for about a second between rounds puts the targets back at their default place. To start over completely, use **Reset app** at the end of the settings: it clears the targets and settings and shows the tutorial again, and keeps your saved rounds.
+
+### Playing a round
+
+- **Mode:** **Basic** scores your throws. **Beat** adds a metronome and rewards an even throw rate close to its tempo, not landing on the ticks. **Sniper** shrinks the targets over the last 20 seconds of a timed round.
+- **Balls and length:** tap the ball icon to change between 3, 4 and 5 balls, and the clock icon for the round length: 30, 60, 90, 120 or 180 seconds, or untimed (∞), which runs until you tap **Stop**.
+- **In a round,** only **Stop**, the clock and the score show. Milestones, such as "10 throws", slide out under the score.
+- **Interruptions:** a phone call, leaving the app or losing the camera ends the round early. The dashboard says why.
+
+### After a round
+
+The dashboard opens with three tabs:
+
+- **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). Tap a dot or path for its details.
+- **Numbers:** score, accuracy, left and right, spread and tempo, and how the round compares with earlier ones.
+- **Charts:** height, sideways offset and tempo over the round. Pinch to zoom the time, drag to move, double tap to reset.
+
+### Round history
+
+Tap **History** on the main screen. The newest 1000 rounds are kept on the phone.
+
+- Tap a round to open its dashboard again. The menu on its card edits its ball count and pattern, or deletes it.
+- The buttons at the top limit the list, for example to one round length or ball count.
+- **Customize** chooses the charts: spread, accuracy and a practice calendar to start with, and tempo, longest run and beat steadiness if you want them.
+- **Export history** saves every round to a file you choose, and **Import history** adds the rounds from one; rounds already there are skipped. Files from the web app work too, and its rounds are then listed under **The web app**.
+
+**Uninstalling the app deletes its history.** Export it first.
+
+### Settings
+
+The settings button opens a panel; tap outside it to close it. Besides the round settings above:
+
+| Setting                       | What it does                                                                               | At first   |
+| ----------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
+| Tempo, Match my throws        | Beat mode only: the metronome's BPM (40 to 420), or set from your last throws              |            |
+| Pattern                       | A name or siteswap saved with your rounds. A siteswap for 3 to 5 balls also sets **Balls** | empty      |
+| Text size                     | The clock, score and countdown: Normal, Large or Huge                                      | Normal     |
+| Countdown                     | 3, 5 or 10 seconds before a round                                                          | 5 s        |
+| Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                        | on         |
+| Double tap starts a round     | Double tap the picture instead of **Start**                                                | off        |
+| Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                      | on         |
+| Milestone messages and sounds | "10 throws", hit streaks and on-tempo runs                                                 | on         |
+| Sound on a miss               | A sound for each scored miss                                                               | off        |
+| Trails behind the balls       | Off, Ball color, Beads or Neon                                                             | Ball color |
+| Mirror the picture            | Shows the picture as a mirror does                                                         | on         |
+| Buzz on hit and miss          | A short vibration for each                                                                 | on         |
+
+Under **Advanced**:
+
+- **Tracker details** shows the frame rate, detection rate, temperature and the detector's boxes.
+- **Beep delay** (150 ms at first) plays each hit or miss sound that long after the top of the throw, so the sounds keep a steady time. With less delay, peaks that are found late sound late.
+- **Shutter** (automatic at first) sets a faster shutter, which blurs the balls less but makes the picture grainier. Pick it in the light you will juggle in.
+- **Record the camera in rounds** saves a video of each round on the phone, about 120 MB a minute. It is meant for development; leave it off otherwise.
+
+### Troubleshooting
+
+- **"The camera is off for J-Trak":** tap **Allow the camera**, or **Open settings**, then Permissions, then Camera.
+- **"another app is using the camera"** or **"the phone has the camera switched off":** close the other app, or turn camera access back on in the phone's quick settings.
+- **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows LED balls that are lit; unlit ones are not found reliably.
+
+### Privacy
+
+The app has no network permission, so no video, picture or round can leave the phone through it. A file leaves the app only when you export the history.
+
 ## Android app: heat in long rounds
 
-The Android app is still in development and has no guide of its own yet. Tracking works the processor hard, so the phone gets warm in a round and then looks for the balls less often. Measured on a Galaxy Z Fold 7, on battery and starting cool: about 19 times per second at first and about 15 after three to four minutes. In a 12-minute round limited to 15 per second it was still 14 at the end. Rounds at 12 to 14 per second still caught nearly every throw.
+Tracking works the processor hard, so the phone gets warm in a round and then looks for the balls less often. Measured on a Galaxy Z Fold 7, on battery and starting cool: about 19 times per second at first and about 15 after three to four minutes. In a 12-minute round limited to 15 per second it was still 14 at the end. Rounds at 12 to 14 per second still caught nearly every throw.
 
 - **Start cool, and unplug the phone.** Charging warms it, and a warm phone slows down sooner.
 - **Rest between rounds.** While no balls move between rounds, the app looks for them only 5 times per second, which lets the phone cool down.

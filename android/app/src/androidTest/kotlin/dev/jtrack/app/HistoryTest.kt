@@ -148,7 +148,7 @@ class HistoryTest {
         // The newest round has its peaks; the ones after it were saved without.
         compose.onNodeWithTag(HISTORY_LIST).performScrollToNode(hasContentDescription(THUMB_DESCRIPTION))
         reveal("No plot")
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Customize").performClick()
         inSheet("Peak thumbnails").performScrollTo().assertIsOn().performClick()
         inSheet("Peak thumbnails").assertIsOff()
         Espresso.pressBack()
@@ -183,7 +183,7 @@ class HistoryTest {
         show()
         for (id in DEFAULT_HISTORY_CHARTS) reveal(id.title)
         assertTrue(runCatching { reveal("Tempo") }.isFailure)
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Customize").performClick()
         inSheet("Tempo").performScrollTo().performClick()
         inSheet("Accuracy").performScrollTo().performClick()
         inSheet("Tempo").assertIsOn()
@@ -316,7 +316,7 @@ class HistoryTest {
         shot("history-charts")
         reveal("Practice calendar")
         shot("history-calendar")
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Customize").performClick()
         inSheet("Tempo").assertExists()
         Thread.sleep(1_000) // the sheet slides and fades in
         // The sheet is a window of its own, so this is a picture of the whole screen.

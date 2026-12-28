@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -101,9 +102,16 @@ import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.formatClock
 
-/** The live screen's look: white on black, as in a camera app. White marks what is selected; only Start has a color. */
+/**
+ * The whole app's look: white on black, as in a camera app. White marks what is selected; only Start has a color. Every
+ * screen is dark, so without it Material's light theme draws dark text on them.
+ */
 @Composable
-internal fun ControlsTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = CONTROL_COLORS, content = content)
+internal fun JTrakTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = CONTROL_COLORS, content = content)
+
+/** White text for an outlined button: Material's gray looks switched off next to white text. */
+@Composable
+internal fun actionColors() = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
 
 private val DIM = Color(0xFFA3A3A3)
 private val SOFT = Color(0xFFC4C4C4)
@@ -143,18 +151,19 @@ internal val SIDE_BARS_MIN_WIDTH = 640.dp
 /** The least height the controls below the picture need. */
 internal val PANEL_MIN_HEIGHT = 192.dp
 
-/** Below this width the panel's buttons are one row that scrolls sideways, Start first. */
-private val WIDE_PANEL_MIN = 640.dp
+/** Below this width the panel's buttons are one row that scrolls sideways, Start first: the four setup buttons need it beside Start. */
+private val WIDE_PANEL_MIN = 780.dp
 
-/** Left of the picture: settings, ball count and round length. Empty but as wide during a round, so the picture stays put. */
+/** Left of the picture: settings, round history, ball count and round length. Empty but as wide during a round, so the picture stays put. */
 @Composable
 internal fun SetupBar(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
 ) {
     Bar(Modifier.width(ICON_CONTROL.width)) {
-        if (g.round.phase == RoundPhase.IDLE) SetupControls(game, g, openMenu)
+        if (g.round.phase == RoundPhase.IDLE) SetupControls(game, g, openMenu, openHistory)
     }
 }
 
@@ -194,6 +203,7 @@ internal fun ControlPanel(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
     textScale: Float,
     onPlaced: (WizardStep, Rect) -> Unit,
     modifier: Modifier,
@@ -211,7 +221,7 @@ internal fun ControlPanel(
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GAP)) { ModeButtons(game, g) }
                     if (wide) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), Arrangement.spacedBy(GAP)) { SetupControls(game, g, openMenu) }
+                            Row(Modifier.weight(1f), Arrangement.spacedBy(GAP)) { SetupControls(game, g, openMenu, openHistory) }
                             StartOrStop(game, g, START_SIZE_LARGE, onPlaced)
                             Row(Modifier.weight(1f), Arrangement.spacedBy(GAP, Alignment.End)) {
                                 EditControl(game, g, onPlaced)
@@ -227,7 +237,7 @@ internal fun ControlPanel(
                             StartOrStop(game, g, START_SIZE, onPlaced)
                             EditControl(game, g, onPlaced)
                             SuggestControl(game, onPlaced)
-                            SetupControls(game, g, openMenu)
+                            SetupControls(game, g, openMenu, openHistory)
                         }
                     }
                 }
@@ -482,9 +492,11 @@ private fun SetupControls(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
 ) {
     val balls = g.options.ballCount
     IconControl(ControlIcons.Settings, "Settings", "Settings", onClick = openMenu)
+    IconControl(ControlIcons.History, "History", "Round history", onClick = openHistory)
     IconControl(ControlIcons.balls(balls), "$balls balls", "Balls: $balls. Tap to change.") {
         game.changeOptions { it.copy(ballCount = nextBallCount(it.ballCount)) }
     }

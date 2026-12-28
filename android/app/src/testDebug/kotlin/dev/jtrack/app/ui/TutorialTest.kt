@@ -78,10 +78,10 @@ class TutorialTest {
             val buttons = remember { mutableStateMapOf<WizardStep, Rect>() }
             var hintAt by remember { mutableStateOf(Rect.Zero) }
             val measurer = rememberTextMeasurer()
-            ControlsTheme {
+            JTrakTheme {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     Row(Modifier.fillMaxSize()) {
-                        SetupBar(game, g) {}
+                        SetupBar(game, g, {}, {})
                         Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFD8D4CC))) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val radius = (centers[1].x - centers[0].x) / 2 * size.width
