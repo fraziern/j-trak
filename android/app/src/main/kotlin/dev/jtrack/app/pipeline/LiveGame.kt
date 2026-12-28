@@ -473,7 +473,7 @@ class LiveGame(
             } else {
                 scorer.judge(peak, targets, pxPerCm(tracking.tracker.gravityPxPerS2)) ?: return
             }
-        if (inRound) roundMarks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec, result.hit))
+        if (inRound) addRoundMark(peak, result.hit)
         val ticksHeard = metronome?.audible == true
         if (metronome?.running == true) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
         feedback.add(result, onTempo = result.hit && tempo == TempoClass.ON_TEMPO, showScore = inRound, points = points)
@@ -489,6 +489,11 @@ class LiveGame(
         val later = schedule
         if (waitMs > 0 && later != null) later(waitMs, cue) else cue()
     }
+
+    private fun addRoundMark(
+        peak: Peak,
+        hit: Boolean,
+    ) = roundMarks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec, hit))
 
     private fun scoreInRound(
         peak: Peak,
@@ -892,6 +897,9 @@ class LiveGame(
     private fun autoCorrectTargets(tSec: Double) {
         if (flow.phase != RoundPhase.RUNNING || targetEditor.dragging) return
         if (scorer.autoCorrect(tSec, shiftable) != null) {
+            // The throws were judged again: a cross may be a dot now, and a throw may have begun or ceased to count.
+            roundMarks.clear()
+            for (p in scorer.judgedPeaks) p.result?.let { addRoundMark(p.peak, it.hit) }
             say("Targets adjusted")
             onSetupChanged?.invoke()
         }
