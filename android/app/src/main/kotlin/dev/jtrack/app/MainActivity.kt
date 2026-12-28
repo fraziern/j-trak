@@ -13,7 +13,6 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +30,7 @@ import androidx.window.layout.WindowInfoTracker
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.settings.SettingsStore
 import dev.jtrack.app.ui.CameraRequest
+import dev.jtrack.app.ui.JTrakTheme
 import dev.jtrack.app.ui.LiveScreen
 import dev.jtrack.app.ui.postureOf
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle(initialValue = null, context = Dispatchers.Main.immediate)
             val config = LocalConfiguration.current
             val posture = postureOf(config.screenWidthDp, config.screenHeightDp, layoutInfo)
-            MaterialTheme {
+            JTrakTheme {
                 LiveScreen(model.pipeline, cameraRequest, posture)
             }
         }
