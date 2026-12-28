@@ -485,7 +485,7 @@ The new application ID makes this another app than the J-Trak from before 2026-1
 
 **Result:** passed
 
-## N12: points in cm and the nonstop multiplier (branch `experiment/consistency-score`, built, not yet tested)
+## N12: points in cm and the nonstop multiplier (accepted 2026-12-28; the unticked items were not tried or not reported one by one)
 
 Use the same balls, pattern and phone place throughout.
 
@@ -499,4 +499,4 @@ Use the same balls, pattern and phone place throughout.
    - **Counting up.** When a round ends, [ ] the points count up from 0 as the dots appear on the picture, and end at the round's score with the last dot. [ ] The large number is easy to read and the pace feels right (up to 10 s for a long round). [ ] The longest streak beside the points ("0:26.2 Streak (4x)") is right. [ ] Going to another tab and back does not start them over.
 8. **History.** [ ] The Points chart has only the new rounds (if it is missing, switch it on in the history's chart settings).
 
-**Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12.
+**Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12. (2026-12-28) Six 30 s rounds with one or more stops: "everything felt good" (user). 4x was not reached, and the targets were all 10 to 15 cm in radius.

@@ -1,5 +1,6 @@
 package dev.jtrack.core.game
 
+import dev.jtrack.core.track.GravityEstimatorOptions
 import dev.jtrack.core.util.jsHypot
 import dev.jtrack.core.util.median
 import kotlin.math.exp
@@ -22,8 +23,11 @@ const val POINTS_SIGMA_CM = 8.0
 /** A peak farther than this below the target's center is a low pass, whatever the target's size. */
 const val LOW_PASS_CM = 25.0
 
-/** The tracker's gravity rests on at least this many flights before it gives a scale; until then it is a guess. */
-const val MIN_SCALE_FITS = 8
+/**
+ * A round's scale counts as measured after this many gravity fits in the round: the tracker's estimate then rests on
+ * them alone (its window), so a phone moved since the last round does not leave the old scale in this one.
+ */
+val ROUND_SCALE_FITS = GravityEstimatorOptions().window
 
 /** Fewer counted throws than this get no spread: a few throws always look consistent. */
 const val MIN_SPREAD_THROWS = 10
@@ -48,7 +52,8 @@ val MULTIPLIERS = listOf(1, 2, 4)
 
 /**
  * What a throw's points are multiplied by: one step up for every [MULTIPLIER_STEP_SEC] of juggling, and one step down
- * for a stop ([STOP_SEC] without a peak), however long, after which the time to the next step starts over.
+ * for a stop ([STOP_SEC] without a peak), however long, after which the time to the next step starts over. A peak found
+ * after a newer one does not undo a stop between them: throws come far closer together, so that is very rare.
  */
 class NonstopMultiplier {
     private var step = 0

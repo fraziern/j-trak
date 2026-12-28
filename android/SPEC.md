@@ -16,7 +16,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
 > | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. Open: the code review, a new Baseline Profile, and the first release. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Not started. |
-> | N12 | On trial (2026-12-28) on branch `experiment/consistency-score`: additive points built after a first live trial of a 0 to 100 score; not yet tried in live rounds. |
+> | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
@@ -358,11 +358,11 @@ The web app's acceptance, on the phone: peak error on the fixture-clip replays (
 *Done when:* the numbers are in this file and the user signs off.
 
 ### N12 Points that do not depend on target size, with a nonstop multiplier (M)
-*Requested 2026-12-27 (user): reward consistency, not large targets; rounds with targets of different sizes must compare; reward not dropping or stopping. **On trial** on branch `experiment/consistency-score`: the user plays new rounds with it before it is adopted.* It is in this app only (`RoundPoints.kt`), an exception to A-D6; if it is adopted, the web app and the user guide follow.
+*Requested 2026-12-27 (user): reward consistency, not large targets; rounds with targets of different sizes must compare; reward not dropping or stopping. **Adopted** (user, 2026-12-28) after live rounds.* It is in this app only (`RoundPoints.kt`), an exception to A-D6; whether the web app follows is open.
 
 **The problem.** Points were `100 × (1 − distance / radius)`, so the same throws scored more with larger targets (in 41 saved phone rounds, a mean of about 56 became about 27 at half the radius and 76 at twice). The low-pass line was 2 radii below the target's center, so small targets also left out bad low throws.
 
-**The scale.** Distances are in centimeters: a ball falls at 981 cm/s², so the learned gravity in px/s² gives the pixels per centimeter. In those 41 rounds the balls came out at 6.5 to 7.1 cm in nearly every round although the scale varied more than twofold, and the scale of the first and second half agreed within 5% in 38 of them (17% at worst). A tilted camera is not corrected for. The scale counts as measured after 8 flights; until then it is a guess, and once it is measured the round's throws so far are scored again with it and the round keeps it.
+**The scale.** Distances are in centimeters: a ball falls at 981 cm/s², so the learned gravity in px/s² gives the pixels per centimeter. In those 41 rounds the balls came out at 6.5 to 7.1 cm in nearly every round although the scale varied more than twofold, and the scale of the first and second half agreed within 5% in 38 of them (17% at worst). A tilted camera is not corrected for. The scale counts as measured after 40 gravity fits in the round (`ROUND_SCALE_FITS`, the tracker's whole window), so a phone moved between rounds does not leave its old scale behind; until then the tracker's latest is used, and once it is measured the round's throws so far are scored again with it and the round keeps it.
 
 **The score adds up** *(user, 2026-12-28)*, so a longer round is worth more:
 
@@ -377,9 +377,9 @@ The web app's acceptance, on the phone: peak error on the fixture-clip replays (
 
 **Tried first and dropped:** a score from 0 to 100, consistency (about the player's own centers, σ = 5 cm) times continuity. With 3 s off per stop it gave 0 to a round with 17 stops; with stops taking at most half, a longer round was still worth no more, and stops still cost too much *(user)*.
 
-**To settle on new rounds:** σ, the 10 s steps, the one step down, the 25 cm line, and whether picking up a dropped ball makes peaks that hide the stop.
+**Seen in live rounds (2026-12-28, six of 30 s):** tighter throws and fewer stops scored higher, and in the newest round picking up the balls made no peaks that hid the stop. One stop in the middle of a 30 s round about halves the points; the user found it fine. Not tried yet: 4x in play, and small against large targets.
 
-*Done when:* the user has played rounds with small and large targets, short and long, with and without stops, and has accepted or changed these numbers.
+*Done when:* the user has accepted or changed these numbers after live rounds. Done 2026-12-28.
 
 ## 7. Non-goals (for now)
 

@@ -33,16 +33,20 @@ val DEFAULT_HISTORY_CHARTS: Set<HistoryChartId> = HistoryChartId.entries.filter 
 
 /**
  * The totals tiles the app shows: the web's without the drops per minute, and with the longest run ended by a stop
- * ([STOP_SEC]), as on the cards.
+ * ([STOP_SEC]), as on the cards. The points tiles are of the rounds with points in cm once there is one: the older
+ * points do not compare with them.
  */
-fun appKpis(records: List<RoundRecord>): List<Kpi> =
-    historyKpis(records).filter { it.label != DROPS_KPI_LABEL }.map { kpi ->
-        if (kpi.label == RUN_KPI_LABEL) {
-            kpi.copy(value = records.mapNotNull { it.stops?.longestRun }.maxOrNull()?.toString() ?: "–")
-        } else {
-            kpi
+fun appKpis(records: List<RoundRecord>): List<Kpi> {
+    val longestRun = records.mapNotNull { it.stops?.longestRun }.maxOrNull()
+    val inCm = historyKpis(records.filter { it.steadiness != null }).associateBy { it.label }
+    return historyKpis(records).filter { it.label != DROPS_KPI_LABEL }.map { kpi ->
+        when (kpi.label) {
+            RUN_KPI_LABEL -> kpi.copy(value = longestRun?.toString() ?: "–")
+            in POINTS_KPI_LABELS -> inCm[kpi.label] ?: kpi
+            else -> kpi
         }
     }
+}
 
 /** How many rounds with a value the trend needs before it is drawn. */
 const val TREND_MIN_ROUNDS = 3

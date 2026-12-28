@@ -80,12 +80,16 @@ class LiveGameTest {
         for (frame in fromSec * FPS until toSec * FPS) juggleFrame(frame)
     }
 
-    private fun juggleFrame(frame: Int) {
+    private fun juggleFrame(
+        frame: Int,
+        apexYPx: Double = 200.0,
+        gravityPxPerS2: Double = 2400.0,
+    ) {
         val sec = frame.toDouble() / FPS
         val u = sec % 1.0
         val goingRight = sec.toInt() % 2 == 0
         val x = if (goingRight) 340 + 200 * u else 940 - 200 * u
-        val y = 200 + 2400 * (u - 0.5) * (u - 0.5) / 2
+        val y = apexYPx + gravityPxPerS2 * (u - 0.5) * (u - 0.5) / 2
         frameAt(sec)
         game.onDetections(
             (sec * 1e9).toLong() + 1,
@@ -269,6 +273,22 @@ class LiveGameTest {
         game.suggestTargets()
         assertNull(game.snapshot().targets)
         assertEquals("Need 4+ throws (0 so far)", game.snapshot().message)
+    }
+
+    @Test
+    fun aRoundAfterThePhoneWasMovedIsScoredWithItsOwnScale() {
+        val finished = mutableListOf<FinishedRound>()
+        game.onRoundFinished = { finished += it }
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(autoCorrect = false, prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        // Twice as close now: 40 px is 8.2 cm (59 points), and 16.3 cm (12 points) by the scale from before.
+        for (frame in 8 * FPS until 24 * FPS) juggleFrame(frame, apexYPx = 240.0, gravityPxPerS2 = 4800.0)
+        game.stopRound()
+        game.interrupt("test")
+        val scores = finished.single().throws.map { it.score }
+        assertTrue("$scores", scores.size > 10 && scores.all { it in 50..80 })
     }
 
     @Test

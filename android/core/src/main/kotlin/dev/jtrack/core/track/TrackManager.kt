@@ -47,6 +47,9 @@ class TrackManager(
     /** How many flight fits the gravity estimate rests on; 0 when it is not learned. */
     val gravityFitCount: Int get() = gravityEstimator?.fitCount ?: 0
 
+    /** How many flight fits the gravity was learned from so far. The estimate rests on the newest of them. */
+    val gravityFitsTotal: Int get() = gravityEstimator?.totalFits ?: 0
+
     /** Forget the learned gravity (a new source: the camera and the distance are different). */
     fun resetGravity() {
         gravityEstimator?.reset()

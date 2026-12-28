@@ -19,12 +19,12 @@ import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
-import dev.jtrack.core.game.MIN_SCALE_FITS
 import dev.jtrack.core.game.POPUP_LIFE_SEC
 import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.PopupQueue
+import dev.jtrack.core.game.ROUND_SCALE_FITS
 import dev.jtrack.core.game.RoundFlow
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
@@ -274,6 +274,9 @@ class LiveGame(
 ) {
     private val lock = Any()
     private val tracking = TrackingPipeline(expectedBalls) { null }
+
+    /** The tracker's gravity fits when the round began: its scale is to rest on newer ones. */
+    private var fitsBeforeRound = 0
     private val scorer = RoundScorer(tracking.log).also { it.begin(false) }
     private val popupQueue = PopupQueue(gapSec = POPUP_LIFE_SEC + POPUP_PAUSE_SEC)
     private val feedback = FeedbackLog()
@@ -500,7 +503,7 @@ class LiveGame(
                 tracks = tracking.tracker.tracks,
                 gravityPxPerS2 = tracking.tracker.gravityPxPerS2,
                 pxPerCm = pxPerCm(tracking.tracker.gravityPxPerS2),
-                scaleLearned = tracking.tracker.gravityFitCount >= MIN_SCALE_FITS,
+                scaleLearned = tracking.tracker.gravityFitsTotal - fitsBeforeRound >= ROUND_SCALE_FITS,
             )
         return scorer.score(peak, setup)
     }
@@ -803,6 +806,7 @@ class LiveGame(
         scorer.reset()
         scorer.resetPeakCounts()
         scorer.begin(options.autoCorrect)
+        fitsBeforeRound = tracking.tracker.gravityFitsTotal
         popupQueue.clear()
         tracking.log.clear() // the round's log starts here
         sounds?.start()

@@ -272,6 +272,14 @@ class RoundPointsTest {
         assertEquals(setOf(1L, 3L), bestRounds(rounds))
         assertEquals(8000.0, previousRounds(rounds, 60.0, 60.0, inCm = true)?.points)
         assertEquals(850.0, previousRounds(rounds, 60.0, 60.0)?.points)
+
+        fun tiles(of: List<RoundRecord>) = appKpis(of).associate { it.label to it.value }
+        val mixed = tiles(rounds + record(5, 20_000, false))
+        assertEquals(
+            listOf("5", "9000", "8000", "8000"),
+            listOf("rounds", "best points", "average points", "last 5 rounds").map { mixed[it] },
+        )
+        assertEquals("only older rounds", "900", tiles(rounds.take(2))["best points"])
         assertEquals(
             listOf(null, null, 9000.0, 7000.0),
             trendCharts(rounds, setOf(HistoryChartId.POINTS)).single().values,
