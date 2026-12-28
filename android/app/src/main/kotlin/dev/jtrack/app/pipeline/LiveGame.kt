@@ -38,12 +38,14 @@ import dev.jtrack.core.game.Settings
 import dev.jtrack.core.game.ShiftableTargets
 import dev.jtrack.core.game.Shifted
 import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.SuggestedSetup
 import dev.jtrack.core.game.TargetEditor
 import dev.jtrack.core.game.TargetPair
 import dev.jtrack.core.game.TempoClass
 import dev.jtrack.core.game.TickContext
 import dev.jtrack.core.game.TrailMark
 import dev.jtrack.core.game.TrailStyle
+import dev.jtrack.core.game.Xy
 import dev.jtrack.core.game.autoBox
 import dev.jtrack.core.game.ballTrail
 import dev.jtrack.core.game.bpmFromApexes
@@ -205,6 +207,8 @@ class GameView(
     val feedback: List<ActiveFeedback>,
     /** The dots the throws between rounds leave, fading. */
     val marks: List<FadingMark>,
+    /** The peaks scored in this round, fading as slowly as [marks]. */
+    val roundMarks: List<FadingMark>,
     val editMode: EditMode,
     val message: String?,
     val round: RoundView,
@@ -215,6 +219,8 @@ class GameView(
     val beatPulse: Double = 0.0,
     /** The arcade popups on the stage now. */
     val popups: List<ActivePopup> = emptyList(),
+    /** In the tutorial, while there are no targets: where Suggest targets would put them now. */
+    val suggestion: TargetPair? = null,
 ) {
     /** What the controls and texts show: equal to the one before unless one of them has to change. */
     fun controls() =
@@ -256,6 +262,9 @@ class LiveGame(
     private val boxEditor = PatternBoxEditor()
     private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)
     private val marks = ApexMarks()
+
+    /** Apart from [marks], which Suggest targets and Match my throws use. */
+    private val roundMarks = ApexMarks()
     private val motion = MotionWatch()
     private var firstTsNs = Long.MIN_VALUE
     private var frameSec = 0.0
@@ -369,6 +378,7 @@ class LiveGame(
             scorer.begin(false)
             feedback.clear()
             marks.clear()
+            roundMarks.clear()
             popupQueue.clear() // a popup still waiting must not appear, with its sound, when the camera is back
             firstTsNs = Long.MIN_VALUE
         }
@@ -440,6 +450,7 @@ class LiveGame(
             } else {
                 scorer.judge(peak, targets) ?: return
             }
+        if (inRound) roundMarks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec, result.hit))
         val ticksHeard = metronome?.audible == true
         if (metronome?.running == true) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
         feedback.add(result, onTempo = result.hit && tempo == TempoClass.ON_TEMPO, showScore = inRound)
@@ -522,19 +533,42 @@ class LiveGame(
     fun suggestTargets() {
         synchronized(lock) {
             val m = marks.positions(frameSec, DEFAULT_FADE_SEC)
-            val box = boxEditor.box ?: autoBox(m, boxEditor.frameSize)
-            val setup = if (box == null) null else suggestSetup(box, m)
+            val setup = suggestedSetup(m)
             if (setup == null) {
                 say("Need $MIN_MARKS_FOR_SUGGESTION+ throws (${m.size} so far)")
                 return
             }
-            if (boxEditor.box == null || setup.boxMoved) boxEditor.setBox(setup.box)
-            // Big enough that the two circles touch in the middle, so they are easy to grab and resize.
-            targetEditor.setRadiusFrac(setup.target.xFrac / 2)
-            targetEditor.setTarget(setup.target)
+            place(setup, boxEditor, targetEditor)
             say("Targets set from ${m.size} throws" + if (setup.boxMoved) ", box centered on them" else "")
             onSetupChanged?.invoke()
         }
+    }
+
+    private fun suggestedSetup(m: List<Xy>): SuggestedSetup? {
+        val box = boxEditor.box ?: autoBox(m, boxEditor.frameSize)
+        return if (box == null) null else suggestSetup(box, m)
+    }
+
+    private fun place(
+        setup: SuggestedSetup,
+        box: PatternBoxEditor,
+        target: TargetEditor,
+    ) {
+        if (box.box == null || setup.boxMoved) box.setBox(setup.box)
+        // Big enough that the two circles touch in the middle, so they are easy to grab and resize.
+        target.setRadiusFrac(setup.target.xFrac / 2)
+        target.setTarget(setup.target)
+    }
+
+    /** What [suggestTargets] would make now, tried on editors of its own so nothing changes; null with too few throws. */
+    private fun previewSuggestion(): TargetPair? {
+        val setup = suggestedSetup(marks.positions(frameSec, DEFAULT_FADE_SEC)) ?: return null
+        val box = PatternBoxEditor().also { it.setFrame(frameWidthPx, frameHeightPx) }
+        val target = TargetEditor({ box.box }, { box.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)
+        target.setFrame(frameWidthPx, frameHeightPx)
+        boxEditor.box?.let { box.setBox(it) }
+        place(setup, box, target)
+        return target.circles
     }
 
     fun clearBox() {
@@ -742,6 +776,7 @@ class LiveGame(
     /** The Start countdown is done: scoring begins from nothing. */
     private fun beginRound(now: Double) {
         marks.clear()
+        roundMarks.clear()
         feedback.clear()
         scorer.reset()
         scorer.resetPeakCounts()
@@ -773,6 +808,7 @@ class LiveGame(
 
     private fun closeRound() {
         stopMetronome()
+        roundMarks.clear() // the dashboard has them all
         flow.close()
         flow.updateTargetScale(nowMs(), false) // the targets are full size again for the summary
         scorer.stopAutoCorrect()
@@ -1020,15 +1056,17 @@ class LiveGame(
 
     fun snapshot(): GameView =
         synchronized(lock) {
+            val circles = targetEditor.circles
             val beatPulse = if (options.metronomePulse) metronome?.pulse() ?: 0.0 else 0.0
             GameView(
                 tSec = frameSec,
                 tracks = tracking.tracker.tracks.map { TrackDot(it.id, it.xPx, it.yPx, it.classId, it.status, it.sizePx) },
                 trails = tracking.tracker.tracks.flatMap { ballTrail(it, frameHeightPx, options.trailStyle) },
-                targets = targetEditor.circles?.let { scalePair(it, flow.targetScale) },
+                targets = circles?.let { scalePair(it, flow.targetScale) },
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
                 marks = marks.active(frameSec, DEFAULT_FADE_SEC),
+                roundMarks = roundMarks.active(frameSec, DEFAULT_FADE_SEC),
                 editMode = editMode,
                 message = if (frameSec < messageUntilSec) message else null,
                 round =
@@ -1046,6 +1084,7 @@ class LiveGame(
                 setupRestored = setupRestored,
                 beatPulse = beatPulse,
                 popups = popupQueue.active(frameSec),
+                suggestion = if (tutorialOn && circles == null) previewSuggestion() else null,
             )
         }
 

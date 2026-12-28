@@ -455,9 +455,22 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 5. **Unfold.** [ ] The picture fills the width, with the controls under it. [ ] In a round the clock and score are large under the picture. [ ] The dashboard afterwards fills the screen.
 6. **Half folded on a table.** [ ] The picture is above the hinge and all the controls below it, also in a round.
 7. **Fold and unfold during a round.** [ ] The round goes on, and its clock and score stay.
-8. **Tutorial.** Settings, Reset app, then follow it on both screens. [ ] Each ring is around the right button, and its label is on the screen.
+8. **Tutorial.** Replaced by "Tutorial as hints" below.
 9. **Placeholder (cover screen).** [ ] Between rounds a faded "0:00" and "0000 pts" are at the top right, where the clock and score come in the round. [ ] A target under them can still be dragged.
 10. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the rainbow (or not). [ ] The clock, score and milestones, now without a background, still read against a bright wall.
+
+**Result:**
+
+## Tutorial as hints (built, not yet tested)
+
+Settings, **Reset app**, then follow the tutorial, on the cover screen and again unfolded.
+
+1. **Step 1.** [ ] One line in a dark pill low on the picture, with Ready and Skip. Tap Ready.
+2. **Step 2, from where you juggle.** [ ] The pill does not hide your hands or the balls. [ ] You can read the line, or the spoken cue is enough. [ ] The four dots fill as you throw.
+3. **Step 3.** [ ] Two dashed white circles are around your peaks, and a white line fades in and out around Suggest. [ ] They follow new throws. Tap Suggest: [ ] the green targets are where the dashed circles were.
+4. **Step 4.** [ ] The line is around Edit targets. Tap it: [ ] arrows and labels show the three drags. Try each: [ ] in a circle moves it and its mirror, [ ] its edge resizes, [ ] outside the circles moves both. [ ] The labels follow without jumping about, and none covers the clock's place or the pill. Tap Done.
+5. **Step 5.** [ ] The line is around Start, whole at the screen's edge too. Tap it: [ ] the hint goes away and the countdown starts.
+6. **Later.** Tap Edit targets with the tutorial over. [ ] No arrows or labels.
 
 **Result:**
 

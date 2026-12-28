@@ -136,6 +136,10 @@ private val START_COLOR = Color(0xFF00E0A0)
 /** On the cover screen; at least 72 dp high, for a thumb that comes from the phone's edge. */
 private val START_SIZE = DpSize(86.dp, 72.dp)
 private val START_SIZE_LARGE = DpSize(148.dp, 88.dp)
+
+/** The corners of a control and of Start, for the tutorial's line around them too. */
+internal val CONTROL_CORNER = 14.dp
+internal val START_CORNER = 20.dp
 private val ICON_CONTROL = DpSize(66.dp, 60.dp)
 private val TARGET_CONTROL = DpSize(86.dp, 76.dp)
 private val MODE_SIZE = DpSize(70.dp, 50.dp)
@@ -556,7 +560,7 @@ private fun IconControl(
     Column(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CONTROL_CORNER))
             .then(press)
             .semantics { contentDescription = description },
         verticalArrangement = Arrangement.Center,
@@ -647,7 +651,7 @@ private fun RoundButton(
     Column(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(if (large) 26.dp else 20.dp))
+            .clip(RoundedCornerShape(if (large) 26.dp else START_CORNER))
             .background(color)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },

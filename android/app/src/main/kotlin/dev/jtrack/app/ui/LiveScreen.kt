@@ -36,8 +36,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +72,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -83,11 +84,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
@@ -122,6 +126,7 @@ import dev.jtrack.core.game.RIPPLE_SEC
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.StatsSummary
+import dev.jtrack.core.game.TargetPair
 import dev.jtrack.core.game.TrailStyle
 import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.fadeAlpha
@@ -157,6 +162,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     for (m in g.marks) {
         drawCircle(Color.White.copy(alpha = m.alpha.toFloat()), 7f, Offset(mx(m.xPx), my(m.yPx)))
     }
+    for (m in g.roundMarks) drawPeak(Offset(mx(m.xPx), my(m.yPx)), m.hit == true, m.alpha.toFloat())
     // The tracker's rings are debug drawing, as on the web: only with the tracker details.
     for (tr in if (trackerAids) g.tracks else emptyList()) {
         if (tr.status == TrackStatus.TENTATIVE) continue
@@ -180,23 +186,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
             val grown = radius * (1 + (RIPPLE_GROWTH - 1) * (a.ageSec / RIPPLE_SEC)).toFloat()
             drawCircle(RIPPLE_COLOR.copy(alpha = rippleLeft * RIPPLE_ALPHA), grown, center, style = Stroke(width = RIPPLE_STROKE_PX))
         }
-        val dot = fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat()
-        if (dot > 0f) {
-            val peak = Offset(mx(e.peakXPx), my(e.peakYPx))
-            if (e.hit) {
-                drawCircle(Color.White.copy(alpha = dot), 8f, peak)
-                drawCircle(Color.Black.copy(alpha = dot), 8f, peak, style = Stroke(width = 2f))
-            } else {
-                // A cross for a miss, so hit and miss differ by shape as well as color.
-                val arm = 10f
-                for (sign in listOf(-1f, 1f)) {
-                    val a = Offset(peak.x - arm, peak.y - arm * sign)
-                    val b = Offset(peak.x + arm, peak.y + arm * sign)
-                    drawLine(Color.Black.copy(alpha = dot), a, b, strokeWidth = 8f)
-                    drawLine(Color.White.copy(alpha = dot), a, b, strokeWidth = 4f)
-                }
-            }
-        }
+        // Between rounds, for a moment on the throw's plain dot; a round's throws have [GameView.roundMarks].
+        if (!e.showScore) drawPeak(Offset(mx(e.peakXPx), my(e.peakYPx)), e.hit, fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat())
         val popup = fadeAlpha(a.ageSec, POPUP_SEC).toFloat()
         if (e.hit && e.showScore && popup > 0f) {
             // The score rises by a target radius over its life.
@@ -208,6 +199,27 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
                 scorePaint.apply { alpha = (popup * 255).toInt() },
             )
         }
+    }
+}
+
+/** Where a judged throw peaked: a dot for a hit and a cross for a miss, so they differ by shape as well as color. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPeak(
+    peak: Offset,
+    hit: Boolean,
+    alpha: Float,
+) {
+    if (alpha <= 0f) return
+    if (hit) {
+        drawCircle(Color.White.copy(alpha = alpha), 8f, peak)
+        drawCircle(Color.Black.copy(alpha = alpha), 8f, peak, style = Stroke(width = 2f))
+        return
+    }
+    val arm = 10f
+    for (sign in listOf(-1f, 1f)) {
+        val a = Offset(peak.x - arm, peak.y - arm * sign)
+        val b = Offset(peak.x + arm, peak.y + arm * sign)
+        drawLine(Color.Black.copy(alpha = alpha), a, b, strokeWidth = 8f)
+        drawLine(Color.White.copy(alpha = alpha), a, b, strokeWidth = 4f)
     }
 }
 
@@ -324,7 +336,18 @@ fun LiveScreen(
         // A message keeps clear of the clock in the top right corner.
         val messageEnd = if (stats && phase != RoundPhase.OVER) (STATS_TEXT_SP * 3).dp * textScale else 12.dp
         Box(modifier.background(Color.Black)) {
-            VideoCanvas(pipeline, view, Modifier)
+            var pictureSize by remember { mutableStateOf(Size.Zero) }
+            // Where the tutorial's hint is, for the labels on the picture to keep clear of.
+            var hintAt by remember { mutableStateOf(Rect.Zero) }
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val marks =
+                tutorialStep?.let { step ->
+                    TutorialMarks(step == WizardStep.ADJUST && editing, textScale, measurer) {
+                        listOfNotNull(hintAt, if (stats) statsPlace(pictureSize, density, textScale) else null)
+                    }
+                }
+            VideoCanvas(pipeline, view, marks, Modifier.onSizeChanged { pictureSize = it.toSize() })
             Hud(
                 hud,
                 shown,
@@ -345,11 +368,12 @@ fun LiveScreen(
                     Tutorial(
                         pipeline.game,
                         step,
+                        editing,
                         it.markCount,
                         textScale,
                         { propped = true },
                         { wizardOn = false },
-                        Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                        Modifier.align(Alignment.BottomCenter).padding(12.dp).onGloballyPositioned { at -> hintAt = at.boundsInParent() },
                     )
                 }
             }
@@ -394,7 +418,7 @@ fun LiveScreen(
             val place = if (posture.layout == Layout.TABLETOP) Modifier.height(pictureHeight).fillMaxWidth() else Modifier.fillMaxSize()
             RoundOver(closeSummary, it.round, savedRound, shownRound, textScale, place)
         }
-        tutorialStep?.let { StepPointer(it, editing, buttonAt, below = !bars) }
+        tutorialStep?.let { StepPointer(it, buttonAt) }
         val resetApp = {
             pipeline.game.resetApp()
             pipeline.refreshView() // also with the camera stopped
@@ -452,22 +476,18 @@ fun LiveScreen(
     }
 }
 
-/** Points at the rail button the tutorial's [step] is about, if it has one; [buttonAt] says where the buttons are. */
+/** Marks the button the tutorial's [step] is about, if it has one; [buttonAt] says where the buttons are. */
 @Composable
 private fun StepPointer(
     step: WizardStep,
-    editing: Boolean,
     buttonAt: Map<WizardStep, Rect>,
-    below: Boolean,
 ) {
     val at = buttonAt[step] ?: return
     when (step) {
         WizardStep.PROP, WizardStep.THROW -> Unit
-        WizardStep.SUGGEST -> ButtonPointer(at, ControlIcons.Suggest, "Tap Suggest targets", below)
-        WizardStep.ADJUST ->
-            // Always below: at the left it would cover the marked place of the clock and score.
-            ButtonPointer(at, ControlIcons.Edit, if (editing) "Tap again when done" else "Tap Edit targets", below = true)
-        WizardStep.START -> ButtonPointer(at, Icons.Default.PlayArrow, "Tap Start", below)
+        WizardStep.SUGGEST, WizardStep.ADJUST -> ButtonPointer(at, CONTROL_CORNER, 0.dp)
+        // Around the green, not on it.
+        WizardStep.START -> ButtonPointer(at, START_CORNER, 4.dp)
     }
 }
 
@@ -476,6 +496,7 @@ private fun StepPointer(
 private fun VideoCanvas(
     pipeline: LivePipeline,
     view: State<LiveView?>,
+    marks: TutorialMarks?,
     modifier: Modifier,
 ) {
     val hasPicture by remember { derivedStateOf { view.value != null } }
@@ -606,6 +627,15 @@ private fun VideoCanvas(
         val g = v.game
         val trackerAids = g?.options?.hudVisible ?: true
         if (g != null) drawGame(g, v.mirrored, scale, left, top, drawW, trackerAids)
+        if (g != null && marks != null) {
+            // Mirrored, the stored left target is the one on the right.
+            fun onScreen(t: TargetPair) =
+                listOf(t.left, t.right)
+                    .map { ScreenCircle(Offset(mapX(it.xPx), top + (it.yPx * scale).toFloat()), (it.radiusPx * scale).toFloat()) }
+                    .sortedBy { it.center.x }
+            g.suggestion?.let { drawSuggestion(onScreen(it)) }
+            if (marks.handles) g.targets?.let { t -> onScreen(t).let { (l, r) -> drawHandles(l, r, marks) } }
+        }
         for (d in if (trackerAids) v.detections else emptyList()) {
             val xa = mapX(d.box.x1)
             val xb = mapX(d.box.x2)
@@ -661,6 +691,20 @@ private val STATS_MARGIN = 14.dp
 
 /** The most of the picture's width the clock and score may take. */
 private const val STATS_WIDTH = 0.36f
+
+/** The part of a picture of [size] that [RoundOverlay]'s clock and score take at most. */
+internal fun statsPlace(
+    size: Size,
+    density: Density,
+    textScale: Float,
+): Rect =
+    with(density) {
+        val left = size.width * (1 - STATS_WIDTH) - STATS_MARGIN.toPx()
+        Rect(left, 0f, size.width, (STATS_TEXT_SP * STATS_LINES * textScale).sp.toPx() + 4.dp.toPx())
+    }
+
+/** The clock and score's height, in clock text sizes. */
+private const val STATS_LINES = 2.1f
 
 /** The camera picture's height as a share of its width. */
 private const val CAMERA_ASPECT = 9f / 16f
