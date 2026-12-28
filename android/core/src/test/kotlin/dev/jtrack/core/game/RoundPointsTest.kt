@@ -217,10 +217,28 @@ class RoundPointsTest {
         val s = play(juggle(0.0, 20.0, 5.0) + juggle(24.0, 40.0, 5.0)).steadiness(60.0)!!
         assertEquals(2, s.stops)
         assertEquals(20.0, s.nonstopSec, 1e-9)
+        assertEquals(4, s.nonstopMultiplier)
         assertEquals(5.0 * sqrt(0.5), s.spreadCm!!, 0.3)
         assertEquals("the player ended it", 1, play(juggle(0.0, 20.0) + juggle(24.0, 40.0)).steadiness(null)?.stops)
         assertNull("too few throws", play(juggle(0.0, 4.0)).steadiness(4.0)?.spreadCm)
         assertNull("no scale", play(juggle(0.0, 20.0), guessed = 100).steadiness(20.0)?.spreadCm)
+    }
+
+    @Test
+    fun `the summary's streak has its time and the multiplier it reached`() {
+        fun text(
+            sec: Double,
+            multiplier: Int,
+        ) = RoundSteadiness(null, 0, sec, multiplier).let { "${nonstopClock(it)} ${streakLabel(it)}" }
+        assertEquals("0:26.2 Streak (4x)", text(26.29, 4))
+        assertEquals("0:09.9 Streak", text(9.99, 1))
+        assertEquals("1:05.0 Streak (4x)", text(65.0, 4))
+        val s = play(juggle(0.0, 5.0) + juggle(8.0, 20.0)).steadiness(null)!!
+        assertEquals("0:12.0 Streak (2x)", "${nonstopClock(s)} ${streakLabel(s)}")
+        // A round saved before the multiplier was kept.
+        val text = serializeHistory(listOf(record(1, 500, true))).replace(",\"nonstopMultiplier\":4", "")
+        assertFalse(text.contains("nonstopMultiplier"))
+        assertEquals(4, parseHistory(text).single().steadiness?.nonstopMultiplier)
     }
 
     private fun record(
@@ -228,7 +246,7 @@ class RoundPointsTest {
         points: Int,
         inCm: Boolean,
     ): RoundRecord {
-        val steadiness = RoundSteadiness(4.5, 1, 30.0).takeIf { inCm }
+        val steadiness = RoundSteadiness(4.5, 1, 30.0, 4).takeIf { inCm }
         return RoundRecord(at, 60.0, 60.0, points, 5, 10, 3, app = APP_ANDROID, steadiness = steadiness)
     }
 

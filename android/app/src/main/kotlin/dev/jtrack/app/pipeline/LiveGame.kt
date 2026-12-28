@@ -7,7 +7,6 @@ import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ActivePopup
 import dev.jtrack.core.game.ApexMark
 import dev.jtrack.core.game.ApexMarks
-import dev.jtrack.core.game.ArcadeKind
 import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.BALL_COUNTS
 import dev.jtrack.core.game.DEFAULT_BALL_COUNT
@@ -133,8 +132,8 @@ interface GameSounds {
     /** The round begins: a rising pair of notes, unlike the countdown's ticks and the end. */
     fun start()
 
-    /** An arcade popup appears: the sound pack's sound for its kind. */
-    fun popup(kind: ArcadeKind)
+    /** An arcade popup appears: the sound pack's sound for it. */
+    fun popup(popup: ArcadePopup)
 
     /** A missed throw: the sound pack's miss sound. */
     fun miss()
@@ -441,7 +440,7 @@ class LiveGame(
             // After a drop or a pause the throw rate is no longer on tempo, and the tail should stop.
             if (metronome?.onTempo == true && scorer.tempoLost(t)) metronome?.onTempo = false
             tickRound(nowMs())
-            popupQueue.advance(t)?.let { sounds?.popup(it.kind) } // its sound plays as it appears
+            popupQueue.advance(t)?.let { sounds?.popup(it) } // its sound plays as it appears
             for (peak in tracking.frame(t, frameHeightPx)) onPeak(peak)
             autoCorrectTargets(t)
         }

@@ -242,10 +242,13 @@ private fun parseSteadiness(v: JsonElement?): RoundSteadiness? {
     val o = v as? JsonObject ?: return null
     val (ok, spreadCm) = o.maybe("spreadCm")
     if (!ok) return null
+    val nonstopSec = o["nonstopSec"].count() ?: return null
     return RoundSteadiness(
         spreadCm = spreadCm,
         stops = o["stops"].wholeCount() ?: return null,
-        nonstopSec = o["nonstopSec"].count() ?: return null,
+        nonstopSec = nonstopSec,
+        // The first rounds with these points did not keep it.
+        nonstopMultiplier = o["nonstopMultiplier"].wholeCount() ?: multiplierAfter(nonstopSec),
     )
 }
 
@@ -254,6 +257,7 @@ private fun steadinessJson(s: RoundSteadiness): JsonObject =
         put("spreadCm", orNull(s.spreadCm))
         put("stops", s.stops)
         put("nonstopSec", jsonNumber(s.nonstopSec))
+        put("nonstopMultiplier", s.nonstopMultiplier)
     }
 
 /** One saved round, or null when it is not one. */

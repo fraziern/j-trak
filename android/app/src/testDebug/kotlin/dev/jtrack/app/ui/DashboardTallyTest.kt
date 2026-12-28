@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.app.ui.dashboard.RoundDashboard
+import dev.jtrack.core.game.RoundSteadiness
 import dev.jtrack.core.game.parseExport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,7 +42,7 @@ class DashboardTallyTest {
     private val round =
         parseExport(File("../golden/history-export.json").readText())
             .first { it.detail != null }
-            .let { it.copy(record = it.record.copy(points = 12_345)) }
+            .let { it.copy(record = it.record.copy(points = 12_345, steadiness = RoundSteadiness(4.5, 0, 26.2, 4))) }
 
     private fun points(): Int {
         val node = compose.onNode(hasText(" points", substring = true))
@@ -88,15 +89,25 @@ class DashboardTallyTest {
         assertEquals(tab, compose.onNodeWithText("Picture").getUnclippedBoundsInRoot())
     }
 
-    @Test
-    fun thePointsFitWithTheLargestText() {
-        open(TextSize.HUGE.scale)
+    private fun fits(size: TextSize) {
+        open(size.scale)
         compose.mainClock.advanceTimeBy(1000)
-        draw("tally-huge")
-        val points = compose.onNode(hasText("12345 points")).getUnclippedBoundsInRoot()
+        draw("tally-${size.name.lowercase()}")
         val tab = compose.onNodeWithText("Picture").getUnclippedBoundsInRoot()
-        assertTrue("$points, $tab", points.right <= tab.left)
+        for (text in listOf("12345 points", "0:26.2 Streak (4x)")) {
+            val at = compose.onNode(hasText(text)).getUnclippedBoundsInRoot()
+            assertTrue("$text $at, $tab", at.right <= tab.left)
+        }
     }
+
+    @Test
+    fun thePointsAndTheStreakFitBesideTheTabs() = fits(TextSize.NORMAL)
+
+    @Test
+    fun theyFitWithLargeText() = fits(TextSize.LARGE)
+
+    @Test
+    fun theyFitWithTheLargestText() = fits(TextSize.HUGE)
 
     @Test
     fun leavingTheDotsShowsAllThePointsAndTheyStay() {

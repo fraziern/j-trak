@@ -57,4 +57,12 @@ class ArcadeTest {
         t.reset()
         assertEquals(emptyList<ArcadePopup>(), t.onThrow(null, 1))
     }
+
+    @Test
+    fun `each multiplier has a sound of its own`() {
+        val t = ArcadeTracker()
+        val said = listOf(1, 2, 4).flatMap { t.onThrow(null, it) }
+        assertEquals(listOf("2x", "4x"), said.map { it.sound })
+        assertEquals("groove", ArcadePopup(ArcadeKind.GROOVE, "", 10).sound)
+    }
 }

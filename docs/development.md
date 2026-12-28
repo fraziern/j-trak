@@ -70,4 +70,4 @@ A model you train yourself (`training/train.py`) lands in `fixtures-private/mode
 
 ## Arcade sound effects (SPEC 5.11)
 
-The sounds are `public/sounds/tosses.wav`, `streak.wav`, `groove.wav` and `misses.wav` (the miss sound; the synthesized thud plays if it is missing) (the project owner's own recordings, published with the project under its license). `.mp3` and `.ogg` work too, and a missing file is silent. The build copies them and the service worker precaches them with the rest of the shell. To change one, replace the file.
+The sounds are `public/sounds/tosses.wav`, `streak.wav`, `groove.wav` and `misses.wav` (the miss sound; the synthesized thud plays if it is missing) (the project owner's own recordings, published with the project under its license). `.mp3` and `.ogg` work too, and a missing file is silent. The build copies them and the service worker precaches them with the rest of the shell. To change one, replace the file. `2x.wav` and `4x.wav` are for the Android app's nonstop multiplier (on trial); the web does not play them.

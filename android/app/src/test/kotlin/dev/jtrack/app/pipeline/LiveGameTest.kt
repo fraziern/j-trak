@@ -4,6 +4,7 @@ import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundMode
@@ -58,8 +59,8 @@ class LiveGameTest {
 
                 override fun start() = Unit
 
-                override fun popup(kind: ArcadeKind) {
-                    popupSounds.add(kind)
+                override fun popup(popup: ArcadePopup) {
+                    popupSounds.add(popup.kind)
                 }
 
                 override fun miss() {

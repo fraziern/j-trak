@@ -4,7 +4,7 @@ package dev.jtrack.core.game
 // streaks. Port of `src/game/arcade.ts`, but the multiplier takes the place of the web's hit streaks, and no message
 // gives points (SPEC N12). Pure: no audio, no clock. The tracker sees each scored throw and says which popups it earns.
 
-/** What a popup is for; the sound pack plays a sound by it and the style colors it. */
+/** What a popup is for; the sound pack plays a sound by it ([ArcadePopup.sound]). */
 enum class ArcadeKind { TOSSES, STREAK, GROOVE }
 
 data class ArcadePopup(
@@ -12,7 +12,10 @@ data class ArcadePopup(
     val text: String,
     /** The throws in all or on tempo that earned it, or the multiplier reached. */
     val count: Int,
-)
+) {
+    /** The name of its sound in the sound pack: "2x" and "4x" for the multiplier, else its kind's. */
+    val sound: String get() = if (kind == ArcadeKind.STREAK) "${count}x" else kind.name.lowercase()
+}
 
 /** The first milestones; after the last one, every [MILESTONE_STEP]. */
 private val milestones = listOf(10, 25, 50, 100)

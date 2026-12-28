@@ -51,9 +51,12 @@ import dev.jtrack.core.game.BlockPart
 import dev.jtrack.core.game.MetricsBlock
 import dev.jtrack.core.game.MetricsInput
 import dev.jtrack.core.game.RoundDetail
+import dev.jtrack.core.game.RoundSteadiness
 import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.game.metricsBlocks
+import dev.jtrack.core.game.nonstopClock
+import dev.jtrack.core.game.streakLabel
 import dev.jtrack.core.game.talliedPoints
 import dev.jtrack.core.game.timeColor
 import kotlinx.coroutines.launch
@@ -103,7 +106,7 @@ fun RoundDashboard(
                     Text("${record.hits}/${record.throws} hits", color = MUTED, fontSize = 14.sp * textScale)
                     interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
                 }
-                Points(record.points, detail, { dotsMs }, textScale)
+                PointsAndStreak(textScale, record.steadiness) { Points(record.points, detail, { dotsMs }, textScale) }
             }
             FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
@@ -142,6 +145,38 @@ fun RoundDashboard(
     }
 }
 
+/** The [points] with the longest nonstop time beside them, or under them, smaller, with text too large for that. */
+@Composable
+private fun PointsAndStreak(
+    textScale: Float,
+    steadiness: RoundSteadiness?,
+    points: @Composable () -> Unit,
+) {
+    if (steadiness == null) {
+        points()
+    } else if (textScale < POINTS_MAX_SCALE) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            points()
+            Text(bigNumber(nonstopClock(steadiness), streakLabel(steadiness), textScale), color = Color.White)
+        }
+    } else {
+        Column {
+            points()
+            val text = "${nonstopClock(steadiness)} ${streakLabel(steadiness)}"
+            Text(text, color = Color.White, fontSize = 18.sp * POINTS_MAX_SCALE)
+        }
+    }
+}
+
+private fun bigNumber(
+    value: String,
+    unit: String,
+    scale: Float,
+) = buildAnnotatedString {
+    withStyle(SpanStyle(fontSize = POINTS_SP.sp * scale, fontWeight = FontWeight.Bold)) { append(value) }
+    withStyle(SpanStyle(fontSize = 18.sp * scale)) { append(" $unit") }
+}
+
 /** The round's [total] points in large text, counting up from 0 as the dots come in ([dotsMs]). */
 @Composable
 private fun Points(
@@ -153,13 +188,7 @@ private fun Points(
     val throws = remember(detail) { detail?.throws.orEmpty().sortedBy { it.tSec } }
     val schedule = remember(throws) { dotSchedule(throws) }
 
-    val scale = minOf(textScale, POINTS_MAX_SCALE)
-
-    fun line(points: Int) =
-        buildAnnotatedString {
-            withStyle(SpanStyle(fontSize = POINTS_SP.sp * scale, fontWeight = FontWeight.Bold)) { append("$points") }
-            withStyle(SpanStyle(fontSize = 18.sp * scale)) { append(" points") }
-        }
+    fun line(points: Int) = bigNumber("$points", "points", minOf(textScale, POINTS_MAX_SCALE))
     Box {
         // The final text holds its room, so the tabs beside it do not move as the number gets longer.
         Text(line(total), Modifier.alpha(0f).clearAndSetSemantics {})

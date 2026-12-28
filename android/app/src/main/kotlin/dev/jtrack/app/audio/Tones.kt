@@ -8,7 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import dev.jtrack.app.pipeline.GameSounds
-import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.WavSound
 import dev.jtrack.core.game.parseWav
 import dev.jtrack.core.game.toneFrequencyHz
@@ -40,13 +40,13 @@ class Tones(
 
     // The sound pack (the web's public/sounds), decoded once; a missing or unreadable file is a silent popup.
     private val pack: Map<String, WavSound> =
-        listOf("tosses", "streak", "groove", "misses")
+        listOf("tosses", "2x", "4x", "groove", "misses")
             .mapNotNull { name ->
                 val bytes = assets?.let { readAsset(it, "sounds/$name.wav") } ?: return@mapNotNull null
                 parseWav(bytes)?.let { name to it }
             }.toMap()
 
-    override fun popup(kind: ArcadeKind) = packSound(kind.name.lowercase())
+    override fun popup(popup: ArcadePopup) = packSound(popup.sound)
 
     override fun miss() = packSound("misses")
 

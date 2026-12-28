@@ -95,7 +95,7 @@ private fun pointsBlock(
                     listOf("from the throws", "$plain"),
                     listOf("from 2x and 4x", "${s.totalScore - plain}"),
                     listOf("total", "${s.totalScore}"),
-                    listOf("longest nonstop", formatClock(jsRound(steadiness.nonstopSec).toDouble())),
+                    listOf("longest nonstop", nonstopClock(steadiness)),
                     listOf("spread", steadiness.spreadCm?.let { "\u00b1${jsToFixed(it, 1)} cm" } ?: "–"),
                 ),
             ),

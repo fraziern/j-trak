@@ -489,14 +489,14 @@ The new application ID makes this another app than the J-Trak from before 2026-1
 
 Use the same balls, pattern and phone place throughout.
 
-1. **Multiplier.** Play a 60 s round without a stop. [ ] After 10 s "2x points" slides out like "10 throws", with its sound, and 2x stays under the score. [ ] After 20 s the same for 4x. [ ] You can read it from where you juggle, and it covers nothing you need.
+1. **Multiplier.** Play a 60 s round without a stop. [ ] After 10 s "2x points" slides out like "10 throws", with its own sound, and 2x stays under the score. [ ] After 20 s the same for 4x, with another sound. [ ] You can read it from where you juggle, and it covers nothing you need.
 2. **One drop at 4x.** Drop once and go on. [ ] 4x falls to 2x about 2 s after the drop. [ ] It is back at 4x, with a popup, 10 s after you go on. [ ] If it stays at 4x, picking up the ball made false peaks: note it here.
 3. **Many stops.** Stop often in one round. [ ] The points never go down, and the total feels fair. Points:
 4. **Target size.** Play two 30 s rounds with small targets and two with large ones, juggling the same way. [ ] The points are close, while the hits differ. Points:
 5. **Length.** Play 30 s and 60 s the same way. [ ] The longer one is worth clearly more. Points:
 6. **The number over the target.** [ ] It gets larger at 2x and 4x. [ ] Near misses add points too.
 7. **Dashboard, Numbers.** [ ] Points from the throws and from 2x and 4x add up to the total.
-   - **Counting up.** When a round ends, [ ] the points count up from 0 as the dots appear on the picture, and end at the round's score with the last dot. [ ] The large number is easy to read and the pace feels right (up to 10 s for a long round). [ ] Going to another tab and back does not start them over.
+   - **Counting up.** When a round ends, [ ] the points count up from 0 as the dots appear on the picture, and end at the round's score with the last dot. [ ] The large number is easy to read and the pace feels right (up to 10 s for a long round). [ ] The longest streak beside the points ("0:26.2 Streak (4x)") is right. [ ] Going to another tab and back does not start them over.
 8. **History.** [ ] The Points chart has only the new rounds (if it is missing, switch it on in the history's chart settings).
 
 **Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12.

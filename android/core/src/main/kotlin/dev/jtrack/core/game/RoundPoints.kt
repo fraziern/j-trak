@@ -3,6 +3,7 @@ package dev.jtrack.core.game
 import dev.jtrack.core.util.jsHypot
 import dev.jtrack.core.util.median
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -28,6 +29,8 @@ const val MIN_SCALE_FITS = 8
 const val MIN_SPREAD_THROWS = 10
 
 private const val FULL_POINTS = 100
+private const val TENTHS = 10
+private const val TENTHS_PER_MINUTE = 600
 
 fun pxPerCm(gravityPxPerS2: Double): Double = gravityPxPerS2 / GRAVITY_CM_PER_S2
 
@@ -93,7 +96,28 @@ data class RoundSteadiness(
     val stops: Int,
     /** The longest time juggled without a stop. */
     val nonstopSec: Double,
+    /** The highest multiplier in that time. */
+    val nonstopMultiplier: Int = 1,
 )
+
+/** The multiplier that [sec] of juggling reaches from 1x. */
+fun multiplierAfter(sec: Double): Int {
+    val steps = (sec / MULTIPLIER_STEP_SEC).toInt()
+    return MULTIPLIERS[steps.coerceIn(0, MULTIPLIERS.lastIndex)]
+}
+
+/** The longest nonstop time as `m:ss.t`, cut and not rounded, so 0:10.0 is never short of the 2x it reached. */
+fun nonstopClock(s: RoundSteadiness): String {
+    val tenths = floor(max(0.0, s.nonstopSec) * TENTHS + 1e-6).toLong()
+    val (minutes, rest) = Pair(tenths / TENTHS_PER_MINUTE, tenths % TENTHS_PER_MINUTE)
+    return "$minutes:${(rest / TENTHS).toString().padStart(2, '0')}.${rest % TENTHS}"
+}
+
+/** What the summary says after the clock: "Streak (4x)", without the multiplier at 1x. */
+fun streakLabel(s: RoundSteadiness): String {
+    val reached = s.nonstopMultiplier
+    return if (reached > 1) "Streak (${reached}x)" else "Streak"
+}
 
 private fun spreadCm(
     counted: List<HitResult>,
@@ -126,9 +150,11 @@ fun roundSteadiness(
     // The runs lie between the stops.
     val starts = listOf(times.first()) + stops.map { it.toSec }
     val ends = stops.map { it.fromSec } + end
+    val (from, to) = starts.zip(ends).maxBy { (from, to) -> to - from }
     return RoundSteadiness(
         spreadCm = spreadCm(peaks.mapNotNull { it.result }, pxPerCm),
         stops = stops.size,
-        nonstopSec = starts.zip(ends).maxOf { (from, to) -> to - from },
+        nonstopSec = to - from,
+        nonstopMultiplier = peaks.filter { it.tSec in from..to }.maxOfOrNull { it.multiplier } ?: 1,
     )
 }
