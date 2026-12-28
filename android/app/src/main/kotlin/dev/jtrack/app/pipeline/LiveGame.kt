@@ -205,6 +205,8 @@ class GameView(
     val feedback: List<ActiveFeedback>,
     /** The dots the throws between rounds leave, fading. */
     val marks: List<FadingMark>,
+    /** The peaks scored in this round, fading as slowly as [marks]. */
+    val roundMarks: List<FadingMark>,
     val editMode: EditMode,
     val message: String?,
     val round: RoundView,
@@ -256,6 +258,9 @@ class LiveGame(
     private val boxEditor = PatternBoxEditor()
     private val targetEditor = TargetEditor({ boxEditor.box }, { boxEditor.setBox(it) }, TOUCH_MAX_RADIUS_FRAC)
     private val marks = ApexMarks()
+
+    /** Apart from [marks], which Suggest targets and Match my throws use. */
+    private val roundMarks = ApexMarks()
     private val motion = MotionWatch()
     private var firstTsNs = Long.MIN_VALUE
     private var frameSec = 0.0
@@ -369,6 +374,7 @@ class LiveGame(
             scorer.begin(false)
             feedback.clear()
             marks.clear()
+            roundMarks.clear()
             popupQueue.clear() // a popup still waiting must not appear, with its sound, when the camera is back
             firstTsNs = Long.MIN_VALUE
         }
@@ -440,6 +446,7 @@ class LiveGame(
             } else {
                 scorer.judge(peak, targets) ?: return
             }
+        if (inRound) roundMarks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec, result.hit))
         val ticksHeard = metronome?.audible == true
         if (metronome?.running == true) metronome?.onTempo = tempo == TempoClass.ON_TEMPO
         feedback.add(result, onTempo = result.hit && tempo == TempoClass.ON_TEMPO, showScore = inRound)
@@ -742,6 +749,7 @@ class LiveGame(
     /** The Start countdown is done: scoring begins from nothing. */
     private fun beginRound(now: Double) {
         marks.clear()
+        roundMarks.clear()
         feedback.clear()
         scorer.reset()
         scorer.resetPeakCounts()
@@ -773,6 +781,7 @@ class LiveGame(
 
     private fun closeRound() {
         stopMetronome()
+        roundMarks.clear() // the dashboard has them all
         flow.close()
         flow.updateTargetScale(nowMs(), false) // the targets are full size again for the summary
         scorer.stopAutoCorrect()
@@ -1029,6 +1038,7 @@ class LiveGame(
                 summary = scorer.summary,
                 feedback = feedback.active(frameSec),
                 marks = marks.active(frameSec, DEFAULT_FADE_SEC),
+                roundMarks = roundMarks.active(frameSec, DEFAULT_FADE_SEC),
                 editMode = editMode,
                 message = if (frameSec < messageUntilSec) message else null,
                 round =

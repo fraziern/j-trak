@@ -181,6 +181,27 @@ class LiveGameTest {
     }
 
     @Test
+    fun aRoundsPeaksFadeAsSlowlyAsTheDotsBetweenRounds() {
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        juggle(8, 16)
+        frameAt(23.0) // 7 s after the last throw: the flashes are long gone
+        val view = game.snapshot()
+        assertEquals(RoundPhase.RUNNING, view.round.phase)
+        assertTrue(view.feedback.isEmpty())
+        assertEquals("every scored throw", view.summary.scored, view.roundMarks.size)
+        assertEquals(view.summary.hits, view.roundMarks.count { it.hit == true })
+        // The newest is about 7 s old, of the 30 s both take to fade.
+        assertEquals(1 - 7 / 30.0, view.roundMarks.last().alpha, 0.04)
+        assertTrue("for Suggest targets only throws between rounds count", view.marks.isEmpty())
+        game.stopRound()
+        game.interrupt("the round is closed at once")
+        assertTrue(game.snapshot().roundMarks.isEmpty())
+    }
+
+    @Test
     fun afterARoundTheDotsAreBackAndNothingCounts() {
         juggle(0, 8)
         game.suggestTargets()
