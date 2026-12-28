@@ -398,7 +398,7 @@ private const val SLIDE_MS = 280
 internal fun milestoneText(p: ArcadePopup): String =
     when (p.kind) {
         ArcadeKind.TOSSES -> "${p.count} throws"
-        ArcadeKind.STREAK -> "${p.count} in a row"
+        ArcadeKind.STREAK -> "${p.count} s nonstop"
         ArcadeKind.GROOVE -> "${p.count} on tempo"
     }
 

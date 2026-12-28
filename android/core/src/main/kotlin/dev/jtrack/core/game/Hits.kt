@@ -22,6 +22,11 @@ data class HitOptions(
      * lowest peak that counts stays that of the full-size target, so a shrinking target turns hits into misses.
      */
     val radiusScale: Double = 1.0,
+    /**
+     * The picture's scale, for the app's points that do not depend on the targets' size (SPEC N12): by the distance in
+     * centimeters, misses too, and with the low-pass line a fixed distance down. Null: the web app's points.
+     */
+    val pxPerCm: Double? = null,
 )
 
 class HitResult(
@@ -30,7 +35,10 @@ class HitResult(
     /** The target the peak is attributed to: the side of the center line it is on. */
     val side: Side,
     val hit: Boolean,
-    /** 0 for a miss; for a hit `round(100 * (1 - distPx / hitRadiusPx))`, so 100 at the center. */
+    /**
+     * 0 for a miss; for a hit `round(100 * (1 - distPx / hitRadiusPx))`, so 100 at the center. With
+     * [HitOptions.pxPerCm] it is [throwPoints], for a miss too.
+     */
     val score: Int,
     /** The peak's signed offset from the target's center (peak minus target), for consistency stats. */
     val dxPx: Double,
@@ -69,18 +77,26 @@ fun evaluatePeak(
     val side = if (peak.xPx < (left.xPx + right.xPx) / 2) Side.LEFT else Side.RIGHT
     val target = if (side == Side.LEFT) left else right
     // y is down: the bottom edge is y + r, and the lowest peak that counts is `belowRadii` radii lower.
-    val lowestYPx = target.yPx + target.radiusPx * (1 + belowRadii)
-    if (peak.yPx > lowestYPx) return null
+    val pxPerCm = options.pxPerCm
+    val lowestYPx = target.yPx + (pxPerCm?.let { it * LOW_PASS_CM } ?: (target.radiusPx * (1 + belowRadii)))
     val dxPx = peak.xPx - target.xPx
     val dyPx = peak.yPx - target.yPx
     val distPx = jsHypot(dxPx, dyPx)
     val hitRadiusPx = target.radiusPx * radiusScale
     val hit = distPx <= hitRadiusPx
+    // A peak inside a very large target is a hit however low it is.
+    if (peak.yPx > lowestYPx && !(pxPerCm != null && hit)) return null
+    val score =
+        when {
+            pxPerCm != null -> jsRound(throwPoints(distPx / pxPerCm))
+            hit -> jsRound(100 * (1 - distPx / hitRadiusPx))
+            else -> 0
+        }
     return HitResult(
         peak,
         side,
         hit,
-        if (hit) jsRound(100 * (1 - distPx / hitRadiusPx)) else 0,
+        score,
         dxPx,
         dyPx,
         distPx,

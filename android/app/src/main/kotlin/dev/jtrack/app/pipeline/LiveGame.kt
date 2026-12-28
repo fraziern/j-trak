@@ -20,6 +20,7 @@ import dev.jtrack.core.game.FadingMark
 import dev.jtrack.core.game.FeedbackLog
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
+import dev.jtrack.core.game.MIN_SCALE_FITS
 import dev.jtrack.core.game.POPUP_LIFE_SEC
 import dev.jtrack.core.game.PatternBox
 import dev.jtrack.core.game.PatternBoxEditor
@@ -28,6 +29,7 @@ import dev.jtrack.core.game.PopupQueue
 import dev.jtrack.core.game.RoundFlow
 import dev.jtrack.core.game.RoundMode
 import dev.jtrack.core.game.RoundPhase
+import dev.jtrack.core.game.RoundScore
 import dev.jtrack.core.game.RoundScorer
 import dev.jtrack.core.game.RoundTick
 import dev.jtrack.core.game.SNIPER_SHRINK_SEC
@@ -53,6 +55,8 @@ import dev.jtrack.core.game.clampBpm
 import dev.jtrack.core.game.defaultSettings
 import dev.jtrack.core.game.isBallCount
 import dev.jtrack.core.game.parsePattern
+import dev.jtrack.core.game.pxPerCm
+import dev.jtrack.core.game.ranInFull
 import dev.jtrack.core.game.scalePair
 import dev.jtrack.core.game.siteswapBalls
 import dev.jtrack.core.game.suggestSetup
@@ -448,7 +452,7 @@ class LiveGame(
                 if (options.arcadePopups) scored.popups.forEach(popupQueue::show)
                 scored.result
             } else {
-                scorer.judge(peak, targets) ?: return
+                scorer.judge(peak, targets, pxPerCm(tracking.tracker.gravityPxPerS2)) ?: return
             }
         if (inRound) roundMarks.add(ApexMark(peak.xPx, peak.yPx, peak.detectedSec, peak.tSec, result.hit))
         val ticksHeard = metronome?.audible == true
@@ -479,6 +483,7 @@ class LiveGame(
                 bpm = bpm,
                 tracks = tracking.tracker.tracks,
                 gravityPxPerS2 = tracking.tracker.gravityPxPerS2,
+                pxPerCm = pxPerCm(tracking.tracker.gravityPxPerS2),
             )
         return scorer.score(peak, setup)
     }
@@ -838,7 +843,16 @@ class LiveGame(
             ballsSeen = scorer.ballsSeen(options.ballCount),
             patternText = options.pattern,
             bpm = flow.bpm,
+            score = roundScore(),
         )
+    }
+
+    /** The finished round's score (SPEC N12); null while the gravity, and so the scale, is still a guess. */
+    private fun roundScore(): RoundScore? {
+        val tracker = tracking.tracker
+        if (tracker.gravityFitCount < MIN_SCALE_FITS) return null
+        val ranOut = flow.plannedSec > 0 && ranInFull(flow.durationSec, flow.plannedSec)
+        return scorer.roundScore(pxPerCm(tracker.gravityPxPerS2), if (ranOut) flow.footageSec else null)
     }
 
     private fun startMetronome() {

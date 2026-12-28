@@ -484,3 +484,17 @@ The new application ID makes this another app than the J-Trak from before 2026-1
 4. **Signed build.** Android does not install it over a debug build: export the history, uninstall the debug build, then `adb -s RFCY715QAPR install android/app/build/outputs/apk/release/app-release.apk`. [ x] It installs, the camera starts, and a round plays with sounds and is saved. [x ] The imported history is there.
 
 **Result:** passed
+
+## N12: the round score (branch `experiment/consistency-score`, built, not yet tested)
+
+Use the same balls, pattern and phone place throughout, and 30 s rounds. The score is on the dashboard after each round.
+
+1. **Target size.** Play two rounds with small targets and two with large ones, juggling the same way. [ ] The four round scores are close. [ ] The hits differ a lot, the score does not. Scores:
+2. **Looser throws.** Play one round deliberately uneven. [ ] Consistency falls clearly, and the spread in cm under Numbers looks believable. Score:
+3. **One drop.** Drop once, pick up and go on. [ ] Stops/drops says 1, and continuity falls. [ ] If it says 0, picking up the ball made false peaks: note it here. [ ] The loss feels fair. Score:
+4. **Stop early in the round.** Stop juggling with 10 s left and let the time run out. [ ] Continuity falls to about 55 to 60%.
+5. **Untimed.** Juggle about 30 s without a stop, then walk to the phone and tap Stop. [ ] Continuity is 100%.
+6. **Nonstop.** In a round without a stop: [ ] "20 s nonstop" slides out from under the score.
+7. **History.** [ ] The new cards show "score", the older ones "pts". [ ] The Round score chart is there (if not, switch it on in the history's chart settings).
+
+**Result:**

@@ -30,6 +30,8 @@ data class FinishedRound(
     val patternText: String = "",
     /** The ball count read from the ball colors. */
     val ballsSeen: Int,
+    /** Its score (SPEC N12); null with too few throws or without a learned scale. */
+    val score: RoundScore? = null,
 )
 
 /** The record and the detail of [round], marked as played on this app ([app], [APP_ANDROID] by default). */
@@ -56,6 +58,7 @@ fun storedRound(
             pattern = pattern.ifEmpty { null },
             app = app,
             stops = roundStops(round.throws, endSec),
+            score = round.score,
         )
     val detail =
         RoundDetail(

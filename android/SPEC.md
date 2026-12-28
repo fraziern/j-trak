@@ -16,6 +16,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
 > | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. Open: the code review, a new Baseline Profile, and the first release. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Not started. |
+> | N12 | On trial (2026-12-27) on branch `experiment/consistency-score`: built, not yet tried in live rounds. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
@@ -355,6 +356,32 @@ From the best-practices review (2026-12-19):
 ### N11 Parity acceptance (M)
 The web app's acceptance, on the phone: peak error on the fixture-clip replays (clips A1, G3, J1, K1, L2) within the web numbers; ID stability on a live 3-ball round; the 5-minute heat run; feedback lag measured; a written list of the web features not yet in the app.
 *Done when:* the numbers are in this file and the user signs off.
+
+### N12 A round score that does not depend on target size (M)
+*Requested 2026-12-27 (user): reward consistency, not large targets; rounds with targets of different sizes must compare; reward not dropping or stopping. **On trial** on branch `experiment/consistency-score`: the user plays new rounds with it before it is adopted.* It is in this app only (`RoundScore.kt`), an exception to A-D6; if it is adopted, the web app and the user guide follow.
+
+**The problem.** Points were `100 × (1 − distance / radius)`, so the same throws scored more with larger targets (in 41 saved phone rounds, a mean of about 56 became about 27 at half the radius and 76 at twice). The low-pass line was 2 radii below the target's center, so small targets also left out bad low throws.
+
+**The scale.** Distances are in centimeters: a ball falls at 981 cm/s², so the learned gravity in px/s² gives the pixels per centimeter. In those 41 rounds the balls came out at 6.5 to 7.1 cm in nearly every round although the scale varied more than twofold, and the scale of the first and second half agreed within 5% in 38 of them (17% at worst). A tilted camera is not corrected for.
+
+**Round score = consistency × continuity, 0 to 100.**
+
+- **Consistency (0 to 100):** the mean over the counted throws of `100 × exp(−d² / 2σ²)`, σ = 5 cm, where `d` is the distance from the median place of the player's own throws on that side. Where the targets are does not matter *(assumed from the discussion)*.
+- **Continuity (0 to 1):** `1 − (stopped time + 3 s for each stop) / round time`, never below 0. A stop is 1.5 s or more without a peak (`STOP_SEC`, as everywhere in this app). Low passes are not throws but keep a run going. The time runs from the first peak to the end of a timed round; an untimed round, or one the player ended early, ends at its last counted throw, so walking to the phone is not a stop.
+- **None** with fewer than 10 counted throws, or while the scale rests on fewer than 8 measured flights.
+- Round length does not change the score: a clean 30 s round and a clean 3 min round tie. The longest nonstop time is shown beside it.
+- Higher patterns get no extra allowance: compare rounds of the same balls and pattern.
+
+**What else changes.**
+
+- **Live points** use the same formula from the target's center, for misses too. The circle decides only hits, accuracy and streaks. Until 8 flights are measured they use a guessed scale; the round score uses the scale at the end.
+- **The low-pass line** is 25 cm below the target's center, unless the peak is inside the target.
+- **"50 in a row" (+100)** is replaced by "20 s nonstop" and every 20 s after, without points. "In the groove" keeps its +100.
+- **Shown** on the round dashboard (title and Numbers), on the history card in place of the points, and as a history chart. "Best" goes by it. Rounds without a score (older ones, the web's) are compared only with each other.
+
+**To settle on new rounds:** σ (5 cm), the 3 s per stop, the 25 cm line, and whether picking up a dropped ball makes peaks that hide the stop.
+
+*Done when:* the user has played rounds with small and large targets, and with and without stops, and has accepted or changed these numbers.
 
 ## 7. Non-goals (for now)
 

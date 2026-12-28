@@ -45,6 +45,8 @@ data class RunPeak(
     val tempo: TempoClass? = null,
     /** Arcade bonus points this throw earned; kept so a rebuild keeps them. */
     val bonus: Int? = null,
+    /** The picture's scale it was judged with ([HitOptions.pxPerCm]). */
+    val pxPerCm: Double? = null,
 )
 
 /**
@@ -84,7 +86,8 @@ fun rescore(
 ): List<RunPeak> =
     peaks.map { p ->
         val targets = translatePair(p.targets, shift)
-        p.copy(targets = targets, result = evaluatePeak(p.peak, targets, HitOptions(radiusScale = p.radiusScale)))
+        val options = HitOptions(radiusScale = p.radiusScale, pxPerCm = p.pxPerCm)
+        p.copy(targets = targets, result = evaluatePeak(p.peak, targets, options))
     }
 
 /** The run's stats and its dashboard throws. */

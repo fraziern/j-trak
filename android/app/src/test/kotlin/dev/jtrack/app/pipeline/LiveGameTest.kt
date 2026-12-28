@@ -278,7 +278,7 @@ class LiveGameTest {
         game.suggestTargets()
         game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
         game.startRound()
-        juggle(8, 12)
+        juggle(8, 20) // enough throws for a round score
         game.stopRound()
         game.interrupt("test") // the summary comes after a wall-clock grace; an interrupt closes it now
         assertEquals(RoundPhase.OVER, phase())
@@ -297,6 +297,8 @@ class LiveGameTest {
         val stored = storedRound(round)
         assertEquals(round.summary.totalScore, stored.record.points)
         assertEquals(APP_ANDROID, stored.record.app)
+        val score = stored.record.score!!
+        assertTrue("$score", score.score in 1..100 && score.stops == 0)
     }
 
     @Test

@@ -230,11 +230,11 @@ class ControlsTest {
         draw("inner-round-huge")
     }
 
-    private val streak = ArcadePopup(ArcadeKind.STREAK, "50 IN A ROW! +100", 50, 100)
+    private val groove = ArcadePopup(ArcadeKind.GROOVE, "", 60, 100)
 
     private fun milestoneTop(): Float? =
         compose
-            .onAllNodesWithText("50 in a row")
+            .onAllNodesWithText("60 on tempo")
             .fetchSemanticsNodes()
             .firstOrNull()
             ?.positionInRoot
@@ -247,7 +247,7 @@ class ControlsTest {
         val clock = compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot()
         assertTrue("the score $score is under the clock $clock", score.top >= clock.bottom && score.right == clock.right)
         compose.mainClock.autoAdvance = false
-        controls = controls.copy(popup = streak)
+        controls = controls.copy(popup = groove)
         val tops =
             (1..12).mapNotNull {
                 compose.mainClock.advanceTimeByFrame()
@@ -257,7 +257,7 @@ class ControlsTest {
         assertTrue("it slides, step by step: $tops", tops.distinct().size > 5)
         draw("$name-sliding")
         compose.mainClock.advanceTimeBy(500)
-        val card = compose.onNodeWithText("50 in a row").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithText("60 on tempo").getUnclippedBoundsInRoot()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
         val bonus = compose.onNodeWithText("+100", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("$bonus on $screen", bonus.bottom <= screen.bottom && bonus.right <= screen.right)
@@ -267,9 +267,9 @@ class ControlsTest {
         draw("$name-milestone")
         controls = controls.copy(popup = null)
         compose.mainClock.advanceTimeBy(140)
-        compose.onNodeWithText("50 in a row").assertExists() // on its way up
+        compose.onNodeWithText("60 on tempo").assertExists() // on its way up
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("50 in a row").assertDoesNotExist()
+        compose.onNodeWithText("60 on tempo").assertDoesNotExist()
     }
 
     @Test
@@ -324,6 +324,7 @@ class ControlsTest {
     fun milestonesSayWhatTheyCount() {
         assertEquals("10 throws", milestoneText(ArcadePopup(ArcadeKind.TOSSES, "", 10, 0)))
         assertEquals("35 on tempo", milestoneText(ArcadePopup(ArcadeKind.GROOVE, "", 35, 100)))
+        assertEquals("40 s nonstop", milestoneText(ArcadePopup(ArcadeKind.STREAK, "", 40, 0)))
     }
 
     @Test

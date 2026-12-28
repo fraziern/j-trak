@@ -19,6 +19,7 @@ enum class HistoryChartId(
     /** The web chart it is made from. */
     val specTitle: String = title,
 ) {
+    SCORE("Round score", true, "Points"),
     SPREAD("Spread of peaks", true),
     ACCURACY("Accuracy", true),
     PRACTICE("Practice calendar", true),
@@ -87,6 +88,7 @@ class TrendChart(
 }
 
 private const val RUN_HINT = "Throws in a row before a drop or a pause ($STOP_SEC s without a throw)."
+private const val SCORE_HINT = "Consistency times continuity, 0 to 100. Compare rounds of the same balls and pattern."
 private const val OWN_SPREAD_HINT = "How tightly the peaks cluster, wherever the targets are. Lower is better."
 
 /** The line charts among [ids], for the (filtered) rounds, oldest first. */
@@ -98,11 +100,17 @@ fun trendCharts(
         val spec = CHART_SPECS.first { it.title == id.specTitle }
         // Spread shows consistency alone: the peaks about their own center, not their distance from the targets.
         val line = if (id == HistoryChartId.SPREAD) spec.lines.last() else spec.lines.first()
-        val pick = if (id == HistoryChartId.LONGEST_RUN) ({ r -> r.stops?.longestRun?.toDouble() }) else line.pick
+        val pick: (RoundRecord) -> Double? =
+            when (id) {
+                HistoryChartId.SCORE -> { r -> r.score?.score?.toDouble() }
+                HistoryChartId.LONGEST_RUN -> { r -> r.stops?.longestRun?.toDouble() }
+                else -> line.pick
+            }
         val values = records.map { r -> pick(r)?.takeUnless { it.isNaN() } }
         TrendChart(
             id,
             when (id) {
+                HistoryChartId.SCORE -> SCORE_HINT
                 HistoryChartId.SPREAD -> OWN_SPREAD_HINT
                 HistoryChartId.LONGEST_RUN -> RUN_HINT
                 else -> spec.hint

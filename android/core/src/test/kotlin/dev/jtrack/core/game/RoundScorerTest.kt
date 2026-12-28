@@ -113,6 +113,27 @@ class RoundScorerTest {
         assertNull(sc.score(peakAt(400.0, 300.0, lastSec + 0.3), setup())?.tempo)
     }
 
+    @Test
+    fun `the round score uses the corrected targets and forgets the round on reset`() {
+        val sc = start(autoCorrect = true).scorer
+        throwOffCenter(sc)
+        val before = sc.roundScore(3.0, null)
+        assertEquals(100, before?.score)
+        val editor =
+            object : ShiftableTargets {
+                override val circles = pair
+
+                override fun shift(
+                    dxPx: Double,
+                    dyPx: Double,
+                ) = Shifted(dxPx, dyPx)
+            }
+        assertTrue(sc.autoCorrect(WINDOW_SEC + 1, editor) != null)
+        assertEquals(before, sc.roundScore(3.0, null))
+        sc.reset()
+        assertNull(sc.roundScore(3.0, null))
+    }
+
     /** Throws 45 px right of both targets for longer than the correction waits, a frame each. */
     private fun throwOffCenter(scorer: RoundScorer): Double {
         var tSec = 0.0

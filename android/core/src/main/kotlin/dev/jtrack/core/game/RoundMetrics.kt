@@ -194,7 +194,7 @@ data class PreviousRounds(
 /** A timed round that ran at least this share of its length counts as a full one. */
 private const val FULL_ROUND_FRAC = 0.95
 
-private fun ranInFull(
+fun ranInFull(
     durationSec: Double,
     plannedSec: Double,
 ) = durationSec >= FULL_ROUND_FRAC * plannedSec
@@ -207,10 +207,12 @@ fun previousRounds(
     history: List<RoundRecord>,
     plannedSec: Double,
     durationSec: Double,
+    /** Whether this round's points are by the distance in cm: rounds with the other points are left out. */
+    inCm: Boolean = false,
 ): PreviousRounds? {
     val like =
         history
-            .filter { it.plannedSec == plannedSec && it.throws > 0 }
+            .filter { it.plannedSec == plannedSec && it.throws > 0 && (it.score != null) == inCm }
             .filter { ranInFull(it.durationSec, plannedSec) }
             .takeLast(COMPARED_ROUNDS)
     if (like.isEmpty()) return null

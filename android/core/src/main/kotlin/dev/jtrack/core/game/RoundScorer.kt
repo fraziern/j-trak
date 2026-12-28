@@ -10,6 +10,7 @@ import dev.jtrack.core.track.TrackLogWriter
 import dev.jtrack.core.track.TrackStatus
 import dev.jtrack.core.track.confirmedTracks
 import java.util.IdentityHashMap
+import kotlin.math.max
 
 // Scores the peaks the tracker finds (SPEC 3.4) and keeps what comes of them: the stats, the round's throws and arcs
 // for its dashboard (SPEC 5.8, 8.1), the throw rate (SPEC 5.10), and the early correction of the targets (SPEC 5.9).
@@ -26,6 +27,8 @@ class ScoringSetup(
     /** The tracks on screen and the gravity, for the throw's arc. */
     val tracks: List<Track> = emptyList(),
     val gravityPxPerS2: Double,
+    /** The picture's scale, for points by the distance in cm (SPEC N12); null for the web app's points. */
+    val pxPerCm: Double? = null,
 )
 
 class ScoredPeak(
@@ -92,6 +95,13 @@ class RoundScorer(
     private val throwList = ArrayList<RoundThrow>()
     private val timeline = RoundTimeline()
 
+    /** Every peak judged in the round, low passes included, for its score. */
+    private val judged = ArrayList<JudgedPeak>()
+
+    /** When the juggling since the last stop began, and its newest peak. */
+    private var runFromSec: Double? = null
+    private var lastPeakSec = 0.0
+
     /** The colors the tracker follows during a round: the round's ball count (SPEC 8.3). */
     private val colors = BallColorCounter()
     private val arcade = ArcadeTracker()
@@ -110,10 +120,29 @@ class RoundScorer(
     /** Seconds of footage since the round began. */
     val elapsedSec: Double get() = timeline.elapsedSec
 
+    /**
+     * The round's score (SPEC N12) at the scale [pxPerCm]; [endSec] as in [dev.jtrack.core.game.roundScore]. Null with
+     * too few throws.
+     */
+    fun roundScore(
+        pxPerCm: Double,
+        endSec: Double?,
+    ): RoundScore? = roundScore(judged, pxPerCm, endSec)
+
+    /** Seconds juggled without a stop, up to the peak at [tSec]. */
+    private fun nonstopSec(tSec: Double): Double {
+        val from = runFromSec?.takeIf { tSec - lastPeakSec < STOP_SEC }
+        lastPeakSec = if (from == null) tSec else max(tSec, lastPeakSec)
+        runFromSec = from ?: tSec
+        return max(0.0, tSec - (from ?: tSec))
+    }
+
     /** Forgets the throws and their stats; the round's time and colors go on. */
     fun reset() {
         stats = emptyStats()
         throwList.clear()
+        judged.clear()
+        runFromSec = null
         throwTimesSec.clear()
         arcade.reset()
         arcs.clear()
@@ -179,8 +208,9 @@ class RoundScorer(
     fun judge(
         peak: Peak,
         targets: TargetPair,
+        pxPerCm: Double? = null,
     ): HitResult? {
-        val result = evaluatePeak(peak, targets)
+        val result = evaluatePeak(peak, targets, HitOptions(pxPerCm = pxPerCm))
         peakCounts.add(outcomeOf(result), 1)
         log.peak(peak, outcomeOf(result), loggedTarget(result))
         return result
@@ -191,17 +221,20 @@ class RoundScorer(
         peak: Peak,
         setup: ScoringSetup,
     ): ScoredPeak? {
-        val result = evaluatePeak(peak, setup.targets, HitOptions(radiusScale = setup.radiusScale))
+        val options = HitOptions(radiusScale = setup.radiusScale, pxPerCm = setup.pxPerCm)
+        val result = evaluatePeak(peak, setup.targets, options)
+        val tSec = timeline.timeOf(peak.tSec)
+        judged.add(JudgedPeak(tSec, peak.xPx, peak.yPx, setup.targets))
+        val nonstopSec = nonstopSec(tSec)
         keepArc(peak, result != null, setup)
         val outcome = outcomeOf(result)
         peakCounts.add(outcome, 1)
         val record = log.peak(peak, outcome, loggedTarget(result))
         val bpm = setup.bpm
         val tempo = if (result == null || bpm == null) null else tempoWith(peak, bpm)
-        val popups = if (result == null) emptyList() else arcade.onThrow(result.hit, tempo)
+        val popups = if (result == null) emptyList() else arcade.onThrow(tempo, nonstopSec)
         val bonus = popups.sumOf { it.points }
         if (corrector.active) {
-            val tSec = timeline.timeOf(peak.tSec)
             corrector.add(
                 RunPeak(
                     peak = peak,
@@ -212,6 +245,7 @@ class RoundScorer(
                     radiusScale = setup.radiusScale,
                     tempo = tempo,
                     bonus = bonus,
+                    pxPerCm = setup.pxPerCm,
                 ),
             )
             runRecords[peak] = record
@@ -241,6 +275,8 @@ class RoundScorer(
         stats = rebuilt.stats
         throwList.clear()
         throwList.addAll(rebuilt.throws)
+        judged.clear()
+        applied.run.mapTo(judged) { JudgedPeak(it.tSec, it.peak.xPx, it.peak.yPx, it.targets) }
         applied.after.forEachIndexed { i, p ->
             val was = applied.before.getOrNull(i)?.result
             arcs.setCounted(p.peak, p.result != null)
