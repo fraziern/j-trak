@@ -160,6 +160,7 @@ class TutorialTest {
     @Config(qualifiers = COVER_SCREEN)
     fun drawsTheAdjustStepBeforeEditing() {
         show(WizardStep.ADJUST)
+        compose.onNodeWithContentDescription("step 4 of 5. Tap Edit targets. Then drag", substring = true).assertExists()
         draw("4-adjust")
     }
 
@@ -167,6 +168,7 @@ class TutorialTest {
     @Config(qualifiers = COVER_SCREEN)
     fun drawsTheDragsWhileEditing() {
         show(WizardStep.ADJUST, editing = true)
+        compose.onNodeWithContentDescription("step 4 of 5. Drag a circle to move it", substring = true).assertExists()
         draw("4-adjust-editing")
     }
 

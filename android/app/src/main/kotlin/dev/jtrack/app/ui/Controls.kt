@@ -522,7 +522,7 @@ private fun EditControl(
     IconControl(
         ControlIcons.Edit,
         if (editing) "Done" else "Edit targets",
-        "Edit targets",
+        if (editing) "Done, edit targets" else "Edit targets", // starts with the label on the screen
         Modifier.onGloballyPositioned { onPlaced(WizardStep.ADJUST, it.boundsInRoot()) },
         TARGET_CONTROL,
         editing,

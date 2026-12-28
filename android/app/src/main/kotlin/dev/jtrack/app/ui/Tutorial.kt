@@ -132,7 +132,7 @@ private fun HintLine(
     val count = WizardStep.entries.size
     val thrown = if (step == WizardStep.THROW) " $throws of $MIN_MARKS_FOR_SUGGESTION throws." else ""
     // For TalkBack one text, with what the marks on the picture say.
-    val description = "Tutorial, step ${step.ordinal + 1} of $count. ${step.say}$thrown"
+    val description = "Tutorial, step ${step.ordinal + 1} of $count. ${sayOf(step, editing)}$thrown"
     Row(
         modifier.clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(14.dp),

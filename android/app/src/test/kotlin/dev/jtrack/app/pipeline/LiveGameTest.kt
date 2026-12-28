@@ -228,6 +228,19 @@ class LiveGameTest {
     }
 
     @Test
+    fun editingTheTargetsInARoundCancelsItAndItsDots() {
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        juggle(8, 12)
+        assertTrue(game.snapshot().roundMarks.isNotEmpty())
+        game.setEditMode(EditMode.TARGETS)
+        assertEquals(RoundPhase.IDLE, phase())
+        assertTrue(game.snapshot().roundMarks.isEmpty())
+    }
+
+    @Test
     fun afterARoundTheDotsAreBackAndNothingCounts() {
         juggle(0, 8)
         game.suggestTargets()
