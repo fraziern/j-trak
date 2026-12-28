@@ -294,14 +294,14 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ## N8 slice 4: trail looks (built, not yet tested)
 
-1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet or Psychedelic (the web has them). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Off: none.
-2. **The ball stays visible.** [ ] They all end just behind the ball.
-3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
+1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet or Psychedelic (the web has them). [ x] Ball color: a tail in the ball's color. [x] Beads: dots in the ball's color, smaller away from the ball. [x] Neon: a thin bright line in a faint halo. [x] Off: none.
+2. **The ball stays visible.** [x] They all end just behind the ball.
+3. **Saved.** Pick Neon, close the app and open it again. [ x] Still Neon.
 4. **Beat.** In a Beat round, [ ] the trails stay the same with each tick; only the circles pulse.
 5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
 6. **Frame time.** [x] Measured 2026-12-23 in a release build: within the 16 ms budget (numbers in SPEC.md, N8).
 
-**Result:** (write here)
+**Result:** some trails were problematic or not useful so got rid of them.
 
 ---
 
@@ -431,7 +431,7 @@ Menu button, scroll to **Advanced**. Tracker details on.
 4. **Round.** Play a round at 1/100 with **Record the camera in rounds** on. [ ] Capture fps stays near 60. The round log's `meta.camera` says 1/100.
 5. **Saved and back.** Close the app and reopen. [ ] It still reads 1/100 and the panel says fixed within about a second. Set Auto: [ ] the panel says auto again.
 
-**Result:** Room 1 shutter 1/120s, iso 3926 auto.
+**Result:** passed. Room 1 shutter 1/120s, iso 3926 auto.
 
 ## Recording: no leftover frame from the last round (branch `exp/android-tracker-rise`, tested 2026-12-22)
 
