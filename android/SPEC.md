@@ -16,6 +16,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
 > | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. Open: the code review, a new Baseline Profile, and the first release. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Not started. |
+> | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`white3-s0` now).
 >
@@ -355,6 +356,30 @@ From the best-practices review (2026-12-19):
 ### N11 Parity acceptance (M)
 The web app's acceptance, on the phone: peak error on the fixture-clip replays (clips A1, G3, J1, K1, L2) within the web numbers; ID stability on a live 3-ball round; the 5-minute heat run; feedback lag measured; a written list of the web features not yet in the app.
 *Done when:* the numbers are in this file and the user signs off.
+
+### N12 Points that do not depend on target size, with a nonstop multiplier (M)
+*Requested 2026-12-27 (user): reward consistency, not large targets; rounds with targets of different sizes must compare; reward not dropping or stopping. **Adopted** (user, 2026-12-28) after live rounds.* It is in this app only (`RoundPoints.kt`), an exception to A-D6; whether the web app follows is open.
+
+**The problem.** Points were `100 × (1 − distance / radius)`, so the same throws scored more with larger targets (in 41 saved phone rounds, a mean of about 56 became about 27 at half the radius and 76 at twice). The low-pass line was 2 radii below the target's center, so small targets also left out bad low throws.
+
+**The scale.** Distances are in centimeters: a ball falls at 981 cm/s², so the learned gravity in px/s² gives the pixels per centimeter. In those 41 rounds the balls came out at 6.5 to 7.1 cm in nearly every round although the scale varied more than twofold, and the scale of the first and second half agreed within 5% in 38 of them (17% at worst). A tilted camera is not corrected for. The scale counts as measured after 40 gravity fits in the round (`ROUND_SCALE_FITS`, the tracker's whole window), so a phone moved between rounds does not leave its old scale behind; until then the tracker's latest is used, and once it is measured the round's throws so far are scored again with it and the round keeps it.
+
+**The score adds up** *(user, 2026-12-28)*, so a longer round is worth more:
+
+- **A throw earns** `100 × exp(−d² / 2σ²)`, σ = 8 cm, where `d` is its distance from the target's center: 88 at 4 cm, 61 at 8, 32 at 12, 4 at 20. A miss earns too. The circle decides only hits, accuracy and streaks.
+- **Times a multiplier** for juggling without a stop: 1x, 2x after 10 s, 4x after 20 s, where it stays. It shows under the score above 1x. Reaching 2x and 4x is announced with a milestone popup ("4x points") and a sound of its own (`public/sounds/2x.wav`, `4x.wav`), again each time it is won back.
+- **A stop** (1.5 s or more without a peak, `STOP_SEC`) takes the multiplier one step down, however long it is, and the next step needs 10 s from there. Points already earned are kept.
+- **Low passes** (more than 25 cm below the target's center, unless inside the target) earn nothing but keep the run going.
+- "In the groove" is still announced but gives no points (it was +100), and "50 in a row" (+100) is gone.
+- Higher patterns get no extra allowance: compare rounds of the same length, balls and pattern.
+
+**Shown.** *(User, 2026-12-28)* On the dashboard the points count up from 0 as the dots come in on the picture, each throw adding what it earned (`talliedPoints`; a throw is stored with its multiplier for this), once; leaving the picture shows them all. They are in large white text beside the title, and the dots come in more slowly than the web's so they can be watched: 20 a second, all within 10 s. Beside them is the longest nonstop time with the highest multiplier in it, as "0:26.2 Streak (4x)" (no multiplier at 1x); with Large or Huge text it is under them, smaller. The dashboard's Numbers say how much came from the throws and how much from the multiplier, the longest nonstop time, and the spread in cm about the player's own centers. "Best", the points chart and the comparison with earlier rounds use only rounds with these points.
+
+**Tried first and dropped:** a score from 0 to 100, consistency (about the player's own centers, σ = 5 cm) times continuity. With 3 s off per stop it gave 0 to a round with 17 stops; with stops taking at most half, a longer round was still worth no more, and stops still cost too much *(user)*.
+
+**Seen in live rounds (2026-12-28, six of 30 s):** tighter throws and fewer stops scored higher, and in the newest round picking up the balls made no peaks that hid the stop. One stop in the middle of a 30 s round about halves the points; the user found it fine. Not tried yet: 4x in play, and small against large targets.
+
+*Done when:* the user has accepted or changed these numbers after live rounds. Done 2026-12-28.
 
 ## 7. Non-goals (for now)
 

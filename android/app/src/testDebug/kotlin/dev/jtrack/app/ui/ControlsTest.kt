@@ -230,11 +230,11 @@ class ControlsTest {
         draw("inner-round-huge")
     }
 
-    private val streak = ArcadePopup(ArcadeKind.STREAK, "50 IN A ROW! +100", 50, 100)
+    private val groove = ArcadePopup(ArcadeKind.GROOVE, "", 60)
 
     private fun milestoneTop(): Float? =
         compose
-            .onAllNodesWithText("50 in a row")
+            .onAllNodesWithText("60 on tempo")
             .fetchSemanticsNodes()
             .firstOrNull()
             ?.positionInRoot
@@ -246,8 +246,12 @@ class ControlsTest {
         val score = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
         val clock = compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot()
         assertTrue("the score $score is under the clock $clock", score.top >= clock.bottom && score.right == clock.right)
+        compose.onNodeWithText("1x").assertDoesNotExist()
+        controls = controls.copy(multiplier = 4)
+        compose.waitForIdle()
+        assertEquals("the multiplier moves nothing", score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
         compose.mainClock.autoAdvance = false
-        controls = controls.copy(popup = streak)
+        controls = controls.copy(popup = groove)
         val tops =
             (1..12).mapNotNull {
                 compose.mainClock.advanceTimeByFrame()
@@ -257,19 +261,19 @@ class ControlsTest {
         assertTrue("it slides, step by step: $tops", tops.distinct().size > 5)
         draw("$name-sliding")
         compose.mainClock.advanceTimeBy(500)
-        val card = compose.onNodeWithText("50 in a row").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithText("60 on tempo").getUnclippedBoundsInRoot()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        val bonus = compose.onNodeWithText("+100", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("$bonus on $screen", bonus.bottom <= screen.bottom && bonus.right <= screen.right)
-        assertTrue("$card under $score", card.top >= score.bottom)
+        val multiplier = compose.onNodeWithText("4x").getUnclippedBoundsInRoot()
+        assertTrue("$multiplier under $score", multiplier.top >= score.bottom && multiplier.right <= screen.right)
+        assertTrue("$card under $multiplier", card.top >= multiplier.bottom)
         assertTrue("$card on $screen", card.bottom <= screen.bottom && card.left >= screen.left && card.right <= screen.right)
         assertEquals(score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
         draw("$name-milestone")
         controls = controls.copy(popup = null)
         compose.mainClock.advanceTimeBy(140)
-        compose.onNodeWithText("50 in a row").assertExists() // on its way up
+        compose.onNodeWithText("60 on tempo").assertExists() // on its way up
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("50 in a row").assertDoesNotExist()
+        compose.onNodeWithText("60 on tempo").assertDoesNotExist()
     }
 
     @Test
@@ -292,7 +296,7 @@ class ControlsTest {
         compose.waitForIdle()
         draw("placeholder")
         val area = zeros.boundsInRoot()
-        compose.onNodeWithText("0000 pts").assertDoesNotExist() // not for TalkBack
+        compose.onNodeWithText("00000 pts").assertDoesNotExist() // not for TalkBack
         val summary = controls.summary.copy(totalScore = 8_888)
         controls = controls.copy(summary = summary, round = controls.round.copy(phase = RoundPhase.RUNNING, clockSec = 48, timed = true))
         for (text in listOf("0:48", "8888 pts")) {
@@ -322,8 +326,9 @@ class ControlsTest {
 
     @Test
     fun milestonesSayWhatTheyCount() {
-        assertEquals("10 throws", milestoneText(ArcadePopup(ArcadeKind.TOSSES, "", 10, 0)))
-        assertEquals("35 on tempo", milestoneText(ArcadePopup(ArcadeKind.GROOVE, "", 35, 100)))
+        assertEquals("10 throws", milestoneText(ArcadePopup(ArcadeKind.TOSSES, "", 10)))
+        assertEquals("35 on tempo", milestoneText(ArcadePopup(ArcadeKind.GROOVE, "", 35)))
+        assertEquals("4x points", milestoneText(ArcadePopup(ArcadeKind.STREAK, "", 4)))
     }
 
     @Test

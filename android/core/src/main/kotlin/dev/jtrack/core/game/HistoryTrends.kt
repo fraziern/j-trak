@@ -19,6 +19,7 @@ enum class HistoryChartId(
     /** The web chart it is made from. */
     val specTitle: String = title,
 ) {
+    POINTS("Points", true),
     SPREAD("Spread of peaks", true),
     ACCURACY("Accuracy", true),
     PRACTICE("Practice calendar", true),
@@ -32,16 +33,20 @@ val DEFAULT_HISTORY_CHARTS: Set<HistoryChartId> = HistoryChartId.entries.filter 
 
 /**
  * The totals tiles the app shows: the web's without the drops per minute, and with the longest run ended by a stop
- * ([STOP_SEC]), as on the cards.
+ * ([STOP_SEC]), as on the cards. The points tiles are of the rounds with points in cm once there is one: the older
+ * points do not compare with them.
  */
-fun appKpis(records: List<RoundRecord>): List<Kpi> =
-    historyKpis(records).filter { it.label != DROPS_KPI_LABEL }.map { kpi ->
-        if (kpi.label == RUN_KPI_LABEL) {
-            kpi.copy(value = records.mapNotNull { it.stops?.longestRun }.maxOrNull()?.toString() ?: "–")
-        } else {
-            kpi
+fun appKpis(records: List<RoundRecord>): List<Kpi> {
+    val longestRun = records.mapNotNull { it.stops?.longestRun }.maxOrNull()
+    val inCm = historyKpis(records.filter { it.steadiness != null }).associateBy { it.label }
+    return historyKpis(records).filter { it.label != DROPS_KPI_LABEL }.map { kpi ->
+        when (kpi.label) {
+            RUN_KPI_LABEL -> kpi.copy(value = longestRun?.toString() ?: "–")
+            in POINTS_KPI_LABELS -> inCm[kpi.label] ?: kpi
+            else -> kpi
         }
     }
+}
 
 /** How many rounds with a value the trend needs before it is drawn. */
 const val TREND_MIN_ROUNDS = 3
@@ -87,6 +92,8 @@ class TrendChart(
 }
 
 private const val RUN_HINT = "Throws in a row before a drop or a pause ($STOP_SEC s without a throw)."
+private const val POINTS_HINT =
+    "Compare rounds of the same length, balls and pattern. Rounds with the older points are left out."
 private const val OWN_SPREAD_HINT = "How tightly the peaks cluster, wherever the targets are. Lower is better."
 
 /** The line charts among [ids], for the (filtered) rounds, oldest first. */
@@ -98,11 +105,17 @@ fun trendCharts(
         val spec = CHART_SPECS.first { it.title == id.specTitle }
         // Spread shows consistency alone: the peaks about their own center, not their distance from the targets.
         val line = if (id == HistoryChartId.SPREAD) spec.lines.last() else spec.lines.first()
-        val pick = if (id == HistoryChartId.LONGEST_RUN) ({ r -> r.stops?.longestRun?.toDouble() }) else line.pick
+        val pick: (RoundRecord) -> Double? =
+            when (id) {
+                HistoryChartId.POINTS -> { r -> r.points.toDouble().takeIf { r.steadiness != null } }
+                HistoryChartId.LONGEST_RUN -> { r -> r.stops?.longestRun?.toDouble() }
+                else -> line.pick
+            }
         val values = records.map { r -> pick(r)?.takeUnless { it.isNaN() } }
         TrendChart(
             id,
             when (id) {
+                HistoryChartId.POINTS -> POINTS_HINT
                 HistoryChartId.SPREAD -> OWN_SPREAD_HINT
                 HistoryChartId.LONGEST_RUN -> RUN_HINT
                 else -> spec.hint

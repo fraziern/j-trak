@@ -64,6 +64,7 @@ internal fun parseThrow(v: JsonElement): RoundThrow? {
         yPx = o["yPx"].asFinite() ?: return null,
         upRadii = o["upRadii"].asFinite() ?: return null,
         outRadii = o["outRadii"].asFinite() ?: return null,
+        multiplier = o["multiplier"].asFinite()?.toInt()?.coerceAtLeast(1) ?: 1,
     )
 }
 
@@ -219,6 +220,8 @@ private fun throwJson(t: RoundThrow) =
         put("yPx", jsonNumber(t.yPx))
         put("upRadii", jsonNumber(t.upRadii))
         put("outRadii", jsonNumber(t.outRadii))
+        // The app's own; left out when it says nothing, so the web's rounds stay as they are.
+        if (t.multiplier != 1) put("multiplier", t.multiplier)
     }
 
 private fun circleJson(c: Circle) =

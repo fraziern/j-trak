@@ -21,56 +21,48 @@ class ArcadeTest {
 
     @Test
     fun `shows nothing for a single on-tempo hit`() {
-        assertEquals(emptyList<ArcadePopup>(), ArcadeTracker().onThrow(true, TempoClass.ON_TEMPO))
+        assertEquals(emptyList<ArcadePopup>(), ArcadeTracker().onThrow(TempoClass.ON_TEMPO, 1))
     }
 
     @Test
-    fun `counts tosses including misses`() {
+    fun `counts tosses`() {
         val t = ArcadeTracker()
         var last = emptyList<ArcadePopup>()
-        for (i in 0 until 10) last = t.onThrow(i % 2 == 0, null)
-        assertEquals(listOf(ArcadePopup(ArcadeKind.TOSSES, "10 TOSSES!", 10, 0)), last)
+        repeat(10) { last = t.onThrow(null, 1) }
+        assertEquals(listOf(ArcadePopup(ArcadeKind.TOSSES, "10 TOSSES!", 10)), last)
     }
 
     @Test
-    fun `calls out a hit streak only at multiples of 50`() {
+    fun `calls out each higher multiplier once, and again after it was lost`() {
         val t = ArcadeTracker()
-        val said = ArrayList<String>()
-        for (i in 0 until 100) said += t.onThrow(true, null).filter { it.kind == ArcadeKind.STREAK }.map { it.text }
-        assertEquals(listOf("50 IN A ROW! +100", "100 IN A ROW! +100"), said)
-    }
-
-    @Test
-    fun `a miss restarts the streak count`() {
-        val t = ArcadeTracker()
-        repeat(49) { t.onThrow(true, null) }
-        t.onThrow(false, null)
-        repeat(49) { assertFalse(t.onThrow(true, null).any { p -> p.kind == ArcadeKind.STREAK }) }
-        assertTrue(t.onThrow(true, null).any { it.kind == ArcadeKind.STREAK })
+        val said = listOf(1, 1, 2, 2, 4, 4, 2, 2, 4, 2, 1, 2).flatMap { t.onThrow(null, it) }
+        val streaks = said.filter { it.kind == ArcadeKind.STREAK }
+        assertEquals(listOf("2x POINTS!", "4x POINTS!", "4x POINTS!", "2x POINTS!"), streaks.map { it.text })
+        assertEquals(listOf(2, 4, 4, 2), streaks.map { it.count })
     }
 
     @Test
     fun `says in the groove after 10 on-tempo throws in a row and a break restarts the count`() {
         val t = ArcadeTracker()
-        repeat(9) { t.onThrow(false, TempoClass.ON_TEMPO) }
-        t.onThrow(false, TempoClass.FAST)
-        repeat(9) { t.onThrow(false, TempoClass.ON_TEMPO) }
-        assertTrue(t.onThrow(false, TempoClass.ON_TEMPO).any { it.kind == ArcadeKind.GROOVE })
+        repeat(9) { t.onThrow(TempoClass.ON_TEMPO, 1) }
+        t.onThrow(TempoClass.FAST, 1)
+        repeat(9) { t.onThrow(TempoClass.ON_TEMPO, 1) }
+        assertTrue(t.onThrow(TempoClass.ON_TEMPO, 1).any { it.kind == ArcadeKind.GROOVE })
     }
 
     @Test
     fun `starts over on reset`() {
         val t = ArcadeTracker()
-        repeat(9) { t.onThrow(true, null) }
+        repeat(9) { t.onThrow(null, 1) }
         t.reset()
-        assertEquals(emptyList<ArcadePopup>(), t.onThrow(true, null))
+        assertEquals(emptyList<ArcadePopup>(), t.onThrow(null, 1))
     }
 
     @Test
-    fun `bonus points are 100 for a groove or an in-a-row message and 0 for tosses`() {
+    fun `each multiplier has a sound of its own`() {
         val t = ArcadeTracker()
-        var points = 0
-        repeat(50) { points += t.onThrow(true, TempoClass.ON_TEMPO).sumOf { p -> p.points } }
-        assertEquals(300, points)
+        val said = listOf(1, 2, 4).flatMap { t.onThrow(null, it) }
+        assertEquals(listOf("2x", "4x"), said.map { it.sound })
+        assertEquals("groove", ArcadePopup(ArcadeKind.GROOVE, "", 10).sound)
     }
 }

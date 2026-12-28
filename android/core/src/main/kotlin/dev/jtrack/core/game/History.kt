@@ -141,6 +141,8 @@ data class RoundRecord(
     val app: String? = null,
     /** The stops and drops; the web app never writes it, so it is worked out from the detail when missing. */
     val stops: RoundStops? = null,
+    /** Set when the points do not depend on the targets' size (SPEC N12). Older rounds and the web's have none. */
+    val steadiness: RoundSteadiness? = null,
 )
 
 /** Scores of the two apps are not comparable (SPEC section 2), so a record says where it was played. */
@@ -236,6 +238,28 @@ private fun parseStops(v: JsonElement?): RoundStops? {
     return RoundStops(o["count"].wholeCount() ?: return null, o["longestRun"].wholeCount() ?: return null)
 }
 
+private fun parseSteadiness(v: JsonElement?): RoundSteadiness? {
+    val o = v as? JsonObject ?: return null
+    val (ok, spreadCm) = o.maybe("spreadCm")
+    if (!ok) return null
+    val nonstopSec = o["nonstopSec"].count() ?: return null
+    return RoundSteadiness(
+        spreadCm = spreadCm,
+        stops = o["stops"].wholeCount() ?: return null,
+        nonstopSec = nonstopSec,
+        // The first rounds with these points did not keep it.
+        nonstopMultiplier = o["nonstopMultiplier"].wholeCount() ?: multiplierAfter(nonstopSec),
+    )
+}
+
+private fun steadinessJson(s: RoundSteadiness): JsonObject =
+    buildJsonObject {
+        put("spreadCm", orNull(s.spreadCm))
+        put("stops", s.stops)
+        put("nonstopSec", jsonNumber(s.nonstopSec))
+        put("nonstopMultiplier", s.nonstopMultiplier)
+    }
+
 /** One saved round, or null when it is not one. */
 @Suppress("ReturnCount")
 internal fun parseRound(v: JsonElement?): RoundRecord? {
@@ -265,6 +289,7 @@ internal fun parseRound(v: JsonElement?): RoundRecord? {
         pattern = pattern.ifEmpty { null },
         app = parseApp(o["app"]),
         stops = parseStops(o["stops"]),
+        steadiness = parseSteadiness(o["steadiness"]),
     )
 }
 
@@ -335,6 +360,7 @@ internal fun roundJson(r: RoundRecord): JsonObject =
                 },
             )
         }
+        r.steadiness?.let { put("steadiness", steadinessJson(it)) }
     }
 
 /** The history file's text for [records] (the newest [MAX_RECORDS]). */

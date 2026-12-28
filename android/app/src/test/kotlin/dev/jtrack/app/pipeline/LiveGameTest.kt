@@ -4,6 +4,7 @@ import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundMode
@@ -58,8 +59,8 @@ class LiveGameTest {
 
                 override fun start() = Unit
 
-                override fun popup(kind: ArcadeKind) {
-                    popupSounds.add(kind)
+                override fun popup(popup: ArcadePopup) {
+                    popupSounds.add(popup.kind)
                 }
 
                 override fun miss() {
@@ -79,12 +80,16 @@ class LiveGameTest {
         for (frame in fromSec * FPS until toSec * FPS) juggleFrame(frame)
     }
 
-    private fun juggleFrame(frame: Int) {
+    private fun juggleFrame(
+        frame: Int,
+        apexYPx: Double = 200.0,
+        gravityPxPerS2: Double = 2400.0,
+    ) {
         val sec = frame.toDouble() / FPS
         val u = sec % 1.0
         val goingRight = sec.toInt() % 2 == 0
         val x = if (goingRight) 340 + 200 * u else 940 - 200 * u
-        val y = 200 + 2400 * (u - 0.5) * (u - 0.5) / 2
+        val y = apexYPx + gravityPxPerS2 * (u - 0.5) * (u - 0.5) / 2
         frameAt(sec)
         game.onDetections(
             (sec * 1e9).toLong() + 1,
@@ -284,6 +289,22 @@ class LiveGameTest {
     }
 
     @Test
+    fun aRoundAfterThePhoneWasMovedIsScoredWithItsOwnScale() {
+        val finished = mutableListOf<FinishedRound>()
+        game.onRoundFinished = { finished += it }
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(autoCorrect = false, prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        // Twice as close now: 40 px is 8.2 cm (59 points), and 16.3 cm (12 points) by the scale from before.
+        for (frame in 8 * FPS until 24 * FPS) juggleFrame(frame, apexYPx = 240.0, gravityPxPerS2 = 4800.0)
+        game.stopRound()
+        game.interrupt("test")
+        val scores = finished.single().throws.map { it.score }
+        assertTrue("$scores", scores.size > 10 && scores.all { it in 50..80 })
+    }
+
+    @Test
     fun aRoundThatScoredThrowsIsHandedToTheHistoryOnce() {
         val finished = mutableListOf<FinishedRound>()
         game.onRoundFinished = { finished += it }
@@ -291,7 +312,7 @@ class LiveGameTest {
         game.suggestTargets()
         game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
         game.startRound()
-        juggle(8, 12)
+        juggle(8, 20) // long enough for 2x
         game.stopRound()
         game.interrupt("test") // the summary comes after a wall-clock grace; an interrupt closes it now
         assertEquals(RoundPhase.OVER, phase())
@@ -310,6 +331,11 @@ class LiveGameTest {
         val stored = storedRound(round)
         assertEquals(round.summary.totalScore, stored.record.points)
         assertEquals(APP_ANDROID, stored.record.app)
+        val steadiness = stored.record.steadiness!!
+        assertTrue("$steadiness", steadiness.stops == 0 && steadiness.nonstopSec > 10 && steadiness.spreadCm!! < 5)
+        // The last throws, after 10 s without a stop, counted double.
+        assertTrue(round.summary.totalScore > round.throws.sumOf { it.score })
+        assertEquals(2, game.snapshot().multiplier)
     }
 
     @Test

@@ -75,11 +75,13 @@ Holding still on the picture for about a second between rounds puts the targets 
 - **Mode:** **Basic** scores your throws. **Beat** adds a metronome and rewards an even throw rate close to its tempo, not landing on the ticks. **Sniper** shrinks the targets over the last 20 seconds of a timed round.
 - **Balls and length:** tap the ball icon to change between 3, 4 and 5 balls, and the clock icon for the round length: 30, 60, 90, 120 or 180 seconds, or untimed (∞), which runs until you tap **Stop**.
 - **In a round,** only **Stop**, the clock and the score show. Each scored throw leaves a dot at its peak, or a cross for a miss, which fades over 30 seconds. Milestones, such as "10 throws", slide out under the score.
+- **Points:** each throw earns up to 100 points by how close its peak is to the target's center, in real centimeters: about 88 at 4 cm, 61 at 8 cm and 32 at 12 cm. Near misses earn too, and the size of the targets makes no difference.
+- **Multiplier:** juggle 10 seconds without stopping and every throw counts double (**2x**); after 20 seconds, four times (**4x**). It shows under the score. A stop of 1.5 seconds takes it one step down, and the next step needs 10 seconds again. You never lose points you have.
 - **Interruptions:** a phone call, leaving the app or losing the camera ends the round early. The dashboard says why.
 
 ### After a round
 
-The dashboard opens with three tabs:
+The points count up as the dots appear, beside your longest streak without a stop and the multiplier it reached. The dashboard has three tabs:
 
 - **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). Tap a dot or path for its details.
 - **Numbers:** score, accuracy, left and right, spread and tempo, and how the round compares with earlier ones.
@@ -109,7 +111,7 @@ The settings button opens a panel; tap outside it to close it. Besides the round
 | Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                        | on         |
 | Double tap starts a round     | Double tap the picture instead of **Start**                                                | off        |
 | Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                      | on         |
-| Milestone messages and sounds | "10 throws", hit streaks and on-tempo runs                                                 | on         |
+| Milestone messages and sounds | "10 throws", "2x points" and on-tempo runs                                                 | on         |
 | Sound on a miss               | A sound for each scored miss                                                               | off        |
 | Trails behind the balls       | Off, Ball color, Beads or Neon                                                             | Ball color |
 | Mirror the picture            | Shows the picture as a mirror does                                                         | on         |

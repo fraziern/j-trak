@@ -141,6 +141,9 @@ internal const val DROPS_KPI_LABEL = "lowest drops per min"
 /** The tile the Android screen fills from its own count of stops ([appKpis]). */
 internal const val RUN_KPI_LABEL = "longest run"
 
+/** The tiles about points, which the Android screen does not mix between the two kinds of points ([appKpis]). */
+internal val POINTS_KPI_LABELS = setOf("best points", "average points", "last 5 rounds")
+
 /** The totals tiles for the (filtered) rounds, oldest first; empty for none. */
 fun historyKpis(records: List<RoundRecord>): List<Kpi> {
     val summary = summarizeHistory(records) ?: return emptyList()

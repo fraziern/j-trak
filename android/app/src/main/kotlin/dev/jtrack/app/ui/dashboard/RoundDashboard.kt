@@ -24,19 +24,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,8 +51,13 @@ import dev.jtrack.core.game.BlockPart
 import dev.jtrack.core.game.MetricsBlock
 import dev.jtrack.core.game.MetricsInput
 import dev.jtrack.core.game.RoundDetail
+import dev.jtrack.core.game.RoundSteadiness
+import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.game.metricsBlocks
+import dev.jtrack.core.game.nonstopClock
+import dev.jtrack.core.game.streakLabel
+import dev.jtrack.core.game.talliedPoints
 import dev.jtrack.core.game.timeColor
 import kotlinx.coroutines.launch
 
@@ -56,6 +67,10 @@ private val MUTED = Color(0xFFB8B8C4)
 private const val PAGES = 3
 private const val LEGEND_STOPS = 5
 private const val MIN_TEXT = 0.9f
+private const val POINTS_SP = 38
+
+/** The points are large already: they grow only this much with the text size, so the tabs stay beside them. */
+private const val POINTS_MAX_SCALE = 1.3f
 
 /**
  * The round dashboard (Android SPEC N7): swipeable cards, one for the peaks or trails on the still, one for the
@@ -75,6 +90,9 @@ fun RoundDashboard(
     val pager = rememberPagerState { PAGES }
     val scope = rememberCoroutineScope()
     val record = shown.round.record
+    // How far the dots have come in, for the points that count up with them. It never goes back: when the dots come in
+    // again (from another tab, or from Trails), the points stay.
+    var dotsMs by remember(shown.round) { mutableDoubleStateOf(if (detail == null) Double.POSITIVE_INFINITY else 0.0) }
     Column(modifier.background(PANEL).padding(horizontal = 16.dp, vertical = 8.dp)) {
         // The tabs go under the title in a narrow window (split screen).
         FlowRow(
@@ -82,14 +100,13 @@ fun RoundDashboard(
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
-                Text(
-                    "${record.points} points · ${record.hits}/${record.throws} hits",
-                    color = MUTED,
-                    fontSize = 14.sp * textScale,
-                )
-                interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
+                    Text("${record.hits}/${record.throws} hits", color = MUTED, fontSize = 14.sp * textScale)
+                    interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
+                }
+                PointsAndStreak(textScale, record.steadiness) { Points(record.points, detail, { dotsMs }, textScale) }
             }
             FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
@@ -112,7 +129,7 @@ fun RoundDashboard(
             if (detail == null) {
                 Text("This round has no detail to show.", color = MUTED, modifier = Modifier.padding(16.dp))
             } else if (page == 0) {
-                PeaksCard(detail, textScale)
+                PeaksCard(detail, textScale) { dotsMs = maxOf(dotsMs, it) }
             } else if (page == 1) {
                 NumbersCard(shown, detail, textScale)
             } else {
@@ -128,10 +145,62 @@ fun RoundDashboard(
     }
 }
 
+/** The [points] with the longest nonstop time beside them, or under them, smaller, with text too large for that. */
+@Composable
+private fun PointsAndStreak(
+    textScale: Float,
+    steadiness: RoundSteadiness?,
+    points: @Composable () -> Unit,
+) {
+    if (steadiness == null) {
+        points()
+    } else if (textScale < POINTS_MAX_SCALE) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            points()
+            Text(bigNumber(nonstopClock(steadiness), streakLabel(steadiness), textScale), color = Color.White)
+        }
+    } else {
+        Column {
+            points()
+            val text = "${nonstopClock(steadiness)} ${streakLabel(steadiness)}"
+            Text(text, color = Color.White, fontSize = 18.sp * POINTS_MAX_SCALE)
+        }
+    }
+}
+
+private fun bigNumber(
+    value: String,
+    unit: String,
+    scale: Float,
+) = buildAnnotatedString {
+    withStyle(SpanStyle(fontSize = POINTS_SP.sp * scale, fontWeight = FontWeight.Bold)) { append(value) }
+    withStyle(SpanStyle(fontSize = 18.sp * scale)) { append(" $unit") }
+}
+
+/** The round's [total] points in large text, counting up from 0 as the dots come in ([dotsMs]). */
+@Composable
+private fun Points(
+    total: Int,
+    detail: RoundDetail?,
+    dotsMs: () -> Double,
+    textScale: Float,
+) {
+    val throws = remember(detail) { detail?.throws.orEmpty().sortedBy { it.tSec } }
+    val schedule = remember(throws) { dotSchedule(throws) }
+
+    fun line(points: Int) = bigNumber("$points", "points", minOf(textScale, POINTS_MAX_SCALE))
+    Box {
+        // The final text holds its room, so the tabs beside it do not move as the number gets longer.
+        Text(line(total), Modifier.alpha(0f).clearAndSetSemantics {})
+        Text(line(talliedPoints(throws, schedule, dotsMs(), total)), color = Color.White)
+    }
+}
+
 @Composable
 private fun PeaksCard(
     detail: RoundDetail,
     textScale: Float,
+    onDotsMs: (Double) -> Unit,
 ) {
     var view by remember { mutableStateOf(ScatterView.PEAKS) }
     var picked by remember { mutableStateOf<Picked?>(null) }
@@ -168,6 +237,7 @@ private fun PeaksCard(
                         "The path of every counted throw on the picture, one color for each direction it travels"
                     }
             },
+            onDotsMs,
         )
         Text(
             picked?.let { pickedText(it, detail.mirrored) } ?: "Tap a ${if (view == ScatterView.PEAKS) "dot" else "path"} for its details",
@@ -228,6 +298,7 @@ private fun NumbersCard(
                     mirrored = detail.mirrored,
                     earlier = shown.earlier,
                     metronomeBpm = detail.metronomeBpm,
+                    steadiness = record.steadiness,
                 ),
             )
         }

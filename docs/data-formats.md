@@ -27,9 +27,14 @@ optional `metronome` (`bpm`, `onTempo`, `fast`, `slow`), `balls` (1 to 9), `patt
 frame rates and detectors differ), so the Android app keeps totals, bests and comparisons per app. A record with no
 `app` was played on the web, which never writes the field; both apps keep the field through an import and an export.
 
+`steadiness` marks an Android round whose points go by the distance in centimeters (`android/SPEC.md` N12), which do not
+compare with other rounds' points: `spreadCm` (or `null`), `stops`, `nonstopSec` and `nonstopMultiplier`. The web does not
+use it, and keeps it through an import and an export.
+
 ### `detail` (`RoundDetail`)
 
-What the round dashboard shows: `throws` (time, segment, side, hit, score, position, offsets in target radii), `endSec`,
+What the round dashboard shows: `throws` (time, segment, side, hit, score, position, offsets in target radii, and on Android
+`multiplier` when it is not 1), `endSec`,
 `mode` (`"points"` or `"hits"`), `mirrored`, `targets` (two circles in video pixels, or `null`), `frame` (`widthPx`,
 `heightPx`), `stillUrl` (a `data:image/...` URL of the frame at the round's start, or `null`), `arcs` (each throw's peak,
 direction `"ltr"` or `"rtl"`, points, start and end time), `summary` (the stats at the end of the round) and the

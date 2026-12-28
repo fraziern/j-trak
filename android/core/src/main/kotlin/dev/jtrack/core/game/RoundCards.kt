@@ -47,13 +47,14 @@ fun thumbDots(
     }
 
 /**
- * The rounds (by when they ended) with the most points of their kind: the same length, balls and pattern. A kind needs
- * two rounds to have a best, and untimed rounds have none (a longer one scores more). The first to reach it keeps it.
+ * The rounds (by when they ended) with the most points of their kind: the same length, balls and pattern. Rounds with
+ * points by the distance in cm ([RoundRecord.steadiness]) are kinds of their own. A kind needs two rounds to have a
+ * best, and untimed rounds have none (a longer one scores more). The first to reach it keeps it.
  */
 fun bestRounds(records: List<RoundRecord>): Set<Long> =
     records
         .filter { it.plannedSec > 0 }
-        .groupBy { Triple(it.plannedSec, it.balls, it.pattern) }
+        .groupBy { listOf(it.plannedSec, it.balls, it.pattern, it.steadiness != null) }
         .values
         .filter { it.size > 1 }
         .mapNotNull { kind -> kind.sortedBy { it.endedAtMs }.maxByOrNull { it.points } }

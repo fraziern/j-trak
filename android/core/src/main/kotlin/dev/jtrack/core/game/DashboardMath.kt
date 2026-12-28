@@ -179,20 +179,32 @@ fun offsetText(
 
 private fun jsToFixedAbs(v: Double) = jsToFixed(abs(v), 1)
 
-/** The peaks are added to the picture two at a time, one per side, a pair every this many ms (50 dots a second). */
-const val DOT_STEP_MS = 40.0
+/**
+ * The peaks are added to the picture two at a time, one per side, a pair every this many ms (20 dots a second). Slower
+ * than the web's 40 ms, so the points can be watched counting up.
+ */
+const val DOT_STEP_MS = 100.0
 
 /** How long each added dot takes to pop in. */
 const val DOT_POP_MS = 120.0
 
-/** The whole round's dots are in within this long: a long round adds its pairs faster. */
-const val DOTS_MAX_MS = 5000.0
+/** The whole round's dots are in within this long: a long round adds its pairs faster. The web's is 5 s. */
+const val DOTS_MAX_MS = 10_000.0
 
 /** For each throw, in the order given, the step that adds it; [stepMs] is the time between steps. */
 data class DotSchedule(
     val steps: List<Int>,
     val stepMs: Double,
-)
+) {
+    /** When the last dot is in. */
+    val endMs: Double get() = (steps.maxOrNull() ?: 0) * stepMs + DOT_POP_MS
+
+    /** How far throw [i]'s dot has popped in after [elapsedMs]: 0 before it is added, 1 once it is in. */
+    fun grown(
+        i: Int,
+        elapsedMs: Double,
+    ): Double = ((elapsedMs - steps[i] * stepMs) / DOT_POP_MS).coerceIn(0.0, 1.0)
+}
 
 /**
  * When each peak is added to the picture (the web's `dotSchedule`): step k adds the k-th throw of each side, so a
@@ -210,4 +222,21 @@ fun dotSchedule(throws: List<RoundThrow>): DotSchedule {
     val lastStep = steps.maxOrNull() ?: 0
     val stepMs = if (lastStep == 0) DOT_STEP_MS else min(DOT_STEP_MS, (DOTS_MAX_MS - DOT_POP_MS) / lastStep)
     return DotSchedule(steps, stepMs)
+}
+
+/**
+ * The round's points to show while its dots come in: those of the [throws] in the picture after [elapsedMs], counting
+ * up from 0 to [total]. In an older round the throws do not add up to the total (it had bonuses, and their
+ * multipliers were not kept), so they count in proportion. [schedule] is that of the same throws.
+ */
+fun talliedPoints(
+    throws: List<RoundThrow>,
+    schedule: DotSchedule,
+    elapsedMs: Double,
+    total: Int,
+): Int {
+    val sum = throws.sumOf { it.points }
+    if (sum == 0 || elapsedMs >= schedule.endMs) return total
+    val shown = throws.indices.sumOf { throws[it].points * schedule.grown(it, elapsedMs) }
+    return (total * (shown / sum)).toInt()
 }

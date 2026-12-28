@@ -85,6 +85,16 @@ export interface RoundRecord {
    * Android app says so; none means this app, which never writes it. It is kept so a history passes through here intact.
    */
   app?: 'web' | 'android';
+  /**
+   * The Android app's, for a round with points by the distance in cm (Android SPEC N12). Its points do not compare with
+   * others, and this marks them. Not used here; kept so a history passes through intact.
+   */
+  steadiness?: {
+    spreadCm: number | null;
+    stops: number;
+    nonstopSec: number;
+    nonstopMultiplier?: number;
+  };
 }
 
 /** What the player can change on a saved round (SPEC 8.4). */
@@ -166,6 +176,11 @@ export function parseRound(v: unknown): RoundRecord | null {
   const analysis = parseAnalysis(v.analysis);
   if (analysis !== null) record.analysis = analysis;
   if (v.app === 'web' || v.app === 'android') record.app = v.app;
+  const s = v.steadiness;
+  if (isRecord(s) && maybe(s.spreadCm) && count(s.stops) && count(s.nonstopSec)) {
+    record.steadiness = { spreadCm: s.spreadCm, stops: s.stops, nonstopSec: s.nonstopSec };
+    if (count(s.nonstopMultiplier)) record.steadiness.nonstopMultiplier = s.nonstopMultiplier;
+  }
   return record;
 }
 

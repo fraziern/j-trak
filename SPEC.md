@@ -44,7 +44,7 @@ A browser web app that watches a person juggling LED balls through a camera, tra
 - Each peak is attributed to the **left or right** target by which side of the center line it's on.
 - A peak outside both targets counts as a miss for the target on its side.
 - Only peaks above a configurable minimum height (default: bottom of target − 1 radius) count, so low passes/carries are ignored.
-- **Score** (D9): `score = round(100 × (1 − dPx / radiusPx))` for a hit, where `dPx` is the distance from the peak to the target center; a miss scores 0. *(Default chosen: linear falloff. Revisit if it feels wrong in practice.)* Each peak also records its signed offset `(dxPx, dyPx)` from the target center for consistency stats.
+- **Score** (D9): `score = round(100 × (1 − dPx / radiusPx))` for a hit, where `dPx` is the distance from the peak to the target center; a miss scores 0. *(Default chosen: linear falloff. Revisit if it feels wrong in practice. Scoring that does not depend on the target size is on trial in the Android app: `android/SPEC.md` N12.)* Each peak also records its signed offset `(dxPx, dyPx)` from the target center for consistency stats.
 
 ## 5. Tracking architecture
 

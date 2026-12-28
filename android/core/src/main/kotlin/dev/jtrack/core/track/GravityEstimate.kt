@@ -131,6 +131,10 @@ class GravityEstimator(
     /** How many fits the estimate rests on (at most `window`). */
     val fitCount: Int get() = fits.size
 
+    /** How many fits were taken in since the start; [reset] does not set it back. */
+    var totalFits = 0
+        private set
+
     /** Back to the starting value with no fits. */
     fun reset() {
         fits.clear()
@@ -153,6 +157,7 @@ class GravityEstimator(
         }
         rejectedInARow = 0
         fits.addLast(g)
+        totalFits++
         if (fits.size > opts.window) fits.removeFirst()
         if (fits.size >= opts.minFits) gPxPerS2 = median(fits.toList())
         return true
