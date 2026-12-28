@@ -11,7 +11,7 @@ enum class WizardStep(
 ) {
     PROP(
         "Aim the phone at where you will juggle",
-        "Prop up the phone. Aim the camera at where you will juggle, and stay within reach for now.",
+        "Prop up the phone. Aim the camera at where you will juggle.",
     ),
     THROW("Throw a few times", "Throw a few times. Nothing is scored yet."),
     SUGGEST("Tap Suggest to put the targets here", "Tap Suggest. The targets go where your throws peaked."),
