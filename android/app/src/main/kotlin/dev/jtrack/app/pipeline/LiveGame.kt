@@ -711,6 +711,7 @@ class LiveGame(
         }
         stopMetronome()
         popupQueue.clear()
+        roundMarks.clear()
         flow.cancel()
         overSummary = null
         interruption = null
