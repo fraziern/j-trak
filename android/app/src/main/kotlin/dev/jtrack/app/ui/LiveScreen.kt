@@ -1030,7 +1030,7 @@ internal fun TrailRow(
 
 /** The pattern saved with the rounds. A siteswap sets Balls once the field is left or Done is pressed. */
 @Composable
-private fun PatternRow(
+internal fun PatternRow(
     pattern: String,
     enabled: Boolean,
     commit: (String) -> Unit,
@@ -1043,7 +1043,13 @@ private fun PatternRow(
         label = { Text("Pattern (such as 531 or a name)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { commit(text) }),
+        keyboardActions =
+            KeyboardActions(
+                onDone = {
+                    commit(text)
+                    defaultKeyboardAction(ImeAction.Done) // closes the keyboard, which an action of our own does not
+                },
+            ),
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && text != pattern) commit(text) },
     )
 }
