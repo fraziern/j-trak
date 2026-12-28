@@ -228,6 +228,27 @@ class LiveGameTest {
     }
 
     @Test
+    fun whenTheTargetsAreCorrectedTheRoundsMarksAreJudgedAgainToo() {
+        juggle(0, 8)
+        // Circles of 50 px centered 70 px below the peaks: every throw misses until they move.
+        game.applySettings(savedSetup.copy(target = Place(1.0, 0.275), radiusFrac = 0.125))
+        val before = game.snapshot().targets!!
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        var frame = 8 * FPS
+        while (game.snapshot().targets == before && frame < 20 * FPS) {
+            assertTrue("misses until then", game.snapshot().roundMarks.all { it.hit == false })
+            juggleFrame(frame++)
+        }
+        val view = game.snapshot()
+        assertEquals("Targets adjusted", view.message)
+        assertTrue("${view.roundMarks.size} marks", view.roundMarks.size >= 4)
+        assertEquals(view.summary.scored, view.roundMarks.size)
+        assertTrue("now hits", view.roundMarks.all { it.hit == true })
+        assertTrue("still fading from when they were thrown", view.roundMarks.first().alpha < view.roundMarks.last().alpha)
+    }
+
+    @Test
     fun editingTheTargetsInARoundCancelsItAndItsDots() {
         juggle(0, 8)
         game.suggestTargets()
