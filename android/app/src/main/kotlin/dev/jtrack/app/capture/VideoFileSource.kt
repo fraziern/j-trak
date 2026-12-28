@@ -5,6 +5,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import dev.jtrack.core.detect.YuvColorSpace
 import java.io.File
 
 /** The clip's size once upright, and its rotation metadata. */
@@ -14,6 +15,27 @@ data class VideoInfo(
     val rotationDeg: Int,
 )
 
+/** A clip's raw frame size, its rotation metadata and its colors. */
+data class ClipFormat(
+    val widthPx: Int,
+    val heightPx: Int,
+    val rotationDeg: Int,
+    val colorSpace: YuvColorSpace,
+)
+
+/** The YUV matrix a clip's metadata names; HD video that does not say is BT.709, limited range. */
+internal fun clipColorSpace(
+    standard: Int?,
+    range: Int?,
+): YuvColorSpace {
+    val full = range == MediaFormat.COLOR_RANGE_FULL
+    return when (standard) {
+        MediaFormat.COLOR_STANDARD_BT601_PAL, MediaFormat.COLOR_STANDARD_BT601_NTSC ->
+            if (full) YuvColorSpace.BT601_FULL else YuvColorSpace.BT601_LIMITED
+        else -> if (full) YuvColorSpace.BT709_FULL else YuvColorSpace.BT709_LIMITED
+    }
+}
+
 /**
  * Decodes a video file frame by frame (MediaExtractor and MediaCodec into an ImageReader), so a recorded clip goes
  * through the same YUV pipeline as the camera. It never drops a frame: each frame is handed to [run]'s callback and
@@ -22,9 +44,31 @@ data class VideoInfo(
 class VideoFileSource(
     private val file: File,
 ) {
-    /** Decodes the whole file; [onFrame] gets each decoded image and its presentation time in microseconds. */
+    /** What the file says about its video, without decoding it. */
+    fun info(): ClipFormat {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            val track = (0 until extractor.trackCount).firstOrNull { isVideo(extractor.getTrackFormat(it)) }
+            checkNotNull(track) { "${file.name} has no video track" }
+            val format = extractor.getTrackFormat(track)
+
+            fun int(key: String) = if (format.containsKey(key)) format.getInteger(key) else null
+            return ClipFormat(
+                format.getInteger(MediaFormat.KEY_WIDTH),
+                format.getInteger(MediaFormat.KEY_HEIGHT),
+                int(MediaFormat.KEY_ROTATION) ?: 0,
+                clipColorSpace(int(MediaFormat.KEY_COLOR_STANDARD), int(MediaFormat.KEY_COLOR_RANGE)),
+            )
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /** Decodes the file, to its end or until [keepGoing] is false; [onFrame] gets each decoded image and its presentation time in microseconds. */
     fun run(
         onInfo: (VideoInfo) -> Unit,
+        keepGoing: () -> Boolean = { true },
         onFrame: (image: Image, ptsUs: Long, rotationDeg: Int) -> Unit,
     ) {
         val extractor = MediaExtractor()
@@ -44,7 +88,7 @@ class VideoFileSource(
         try {
             decoder.configure(format, null, null, 0)
             decoder.start()
-            decode(extractor, decoder, rotation, onFrame)
+            decode(extractor, decoder, rotation, keepGoing, onFrame)
         } finally {
             runCatching { decoder.stop() }
             decoder.release()
@@ -56,12 +100,13 @@ class VideoFileSource(
         extractor: MediaExtractor,
         decoder: MediaCodec,
         rotation: Int,
+        keepGoing: () -> Boolean,
         onFrame: (Image, Long, Int) -> Unit,
     ) {
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         var outputDone = false
-        while (!outputDone) {
+        while (!outputDone && keepGoing()) {
             if (!inputDone) {
                 val index = decoder.dequeueInputBuffer(TIMEOUT_US)
                 if (index >= 0) {

@@ -39,11 +39,12 @@ class FrameSlot {
     private var arrivedAtNs = 0L
     private var closed = false
 
-    /** Copies [image] in if the slot is empty; false (nothing copied) if the consumer still holds the last one. */
+    /** Copies [image], taken at [timestampNs], in if the slot is empty; false (nothing copied) if the consumer still holds the last one. */
     fun offer(
         image: Image,
         rotationDeg: Int,
         arrivedAtNs: Long,
+        timestampNs: Long = image.timestamp,
     ): Boolean {
         synchronized(lock) {
             if (full || closed) return false
@@ -58,7 +59,7 @@ class FrameSlot {
             yBuf = copy(p[0].buffer, yBuf)
             uBuf = copy(p[1].buffer, uBuf)
             vBuf = copy(p[2].buffer, vBuf)
-            timestampNs = image.timestamp
+            this.timestampNs = timestampNs
             this.rotationDeg = rotationDeg
             this.arrivedAtNs = arrivedAtNs
             full = true

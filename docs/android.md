@@ -104,6 +104,19 @@ npm run eval:detections -- fixtures-private/logs/android-<clip>.json
 
 Only a debug build takes these options; a release build, `-PjtrakLocalRelease` too, ignores them and opens the camera. The phone must be awake and unlocked (a sleeping phone stops the activity). `--es cs` picks the YUV-to-RGB matrix (`BT601_FULL` is the default; HD clips score better with `BT709_LIMITED`). The G3 numbers are in [android/SPEC.md](../android/SPEC.md).
 
+### Play a clip as if it were the camera (demo build)
+
+For screen recordings and trying the UI without juggling: the `demo` build type is the release build with a recorded clip in place of the front camera. The clip plays in real time, mirrored like the camera, over and over, and everything after the camera (detector cadence, tracking, targets, rounds, sounds, dashboard) is the live code. It is an app of its own, **J-Trak Demo** (`net.nickfrazier.jtrak.demo`), so your own app, setup and history are not touched. From `android/`:
+
+```bash
+./gradlew :app:assembleDemo
+adb install -r app/build/outputs/apk/demo/app-demo.apk
+adb shell mkdir -p /sdcard/Android/data/net.nickfrazier.jtrak.demo/files     # Git Bash: set MSYS_NO_PATHCONV=1 first
+adb push <clip>.mp4 /sdcard/Android/data/net.nickfrazier.jtrak.demo/files/demo.mp4
+```
+
+Then open J-Trak Demo; it needs no camera permission. The clip starts from its beginning each time the app comes to the front, and its colors and rotation are read from the file. The jump back to the start can cost a throw or add a false one, so use a clip that starts and ends without balls in the air. The sound of the clip is not played, the shutter setting does nothing, and rounds are not recorded. Uninstalling the app or clearing its data also deletes the clip. Never distribute this build.
+
 ### Peaks from the detector's boxes
 
 When the tracker loses a ball, or picks it up too late to see it rise, the trail gives no peak. `BoxPeakFinder` (`android/core`, not in the web app) then fits the detector's own boxes of that color with a parabola, and adds a peak if all of this holds:

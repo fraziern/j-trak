@@ -53,6 +53,7 @@ android {
         // New files count too, as they are built in; other folders (docs, clips) do not change the app.
         val changes = git("status", "--porcelain", "--", ":/android", ":/public", ":/LICENSE")
         buildConfigField("boolean", "GIT_CHANGED", changes.isNotEmpty().toString())
+        buildConfigField("boolean", "DEMO", "false")
     }
 
     signingConfigs {
@@ -88,6 +89,15 @@ android {
             val profiling = providers.gradleProperty("jtrakProfile").isPresent
             isMinifyEnabled = !profiling
             isShrinkResources = !profiling
+        }
+        // The release build playing a recorded clip in place of the camera, as an app of its own next to the real one:
+        // for screen recordings and trying the UI (docs/android.md). Never released.
+        create("demo") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".demo"
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "DEMO", "true")
         }
     }
 
@@ -177,6 +187,7 @@ val copyWebAssets by tasks.registering(CopyWebAssets::class) {
 
 // Registered through the variant API so every task that reads the assets (merge, lint) depends on the copy.
 androidComponents {
+    beforeVariants(selector().withBuildType("demo")) { (it as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = false }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyWebAssets, CopyWebAssets::outputDir)
 

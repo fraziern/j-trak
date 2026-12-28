@@ -17,6 +17,8 @@ import android.os.HandlerThread
 import android.util.Log
 import android.util.Range
 import android.view.Surface
+import dev.jtrack.core.detect.YuvColorSpace
+import dev.jtrack.core.detect.uprightRotationDeg
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -46,7 +48,7 @@ class Camera2Source(
     /** A second output (a [FrameRecorder]'s), made part of the session but only fed during [setRecording]. */
     private val recordSurface: Surface? = null,
     private val onImage: (Image) -> Unit,
-) {
+) : FrameSource {
     private var thread: HandlerThread? = null
     private var camera: CameraDevice? = null
     private var session: CameraCaptureSession? = null
@@ -72,16 +74,21 @@ class Camera2Source(
 
     /** The exposure of the latest frame, for the HUD and the round log. */
     @Volatile
-    var exposure: Exposure? = null
+    override var exposure: Exposure? = null
         private set
 
     /** The app may set the shutter (the camera offers manual sensor control). */
-    val canSetShutter: Boolean get() = isoRange != null
+    override val canSetShutter: Boolean get() = isoRange != null
 
     /** The session took [recordSurface] (some cameras cannot stream two outputs at once). */
     @Volatile
-    var canRecord = false
+    override var canRecord = false
         private set
+
+    override val colorSpace = YuvColorSpace.BT601_FULL
+
+    override fun uprightRotationDeg(displayRotationDeg: Int): Int =
+        info?.let { uprightRotationDeg(it.sensorOrientationDeg, displayRotationDeg, it.isFront) } ?: 0
 
     private val lock = Any()
     private var opening = false
@@ -108,11 +115,11 @@ class Camera2Source(
     }
 
     @Volatile
-    var info: CameraInfo? = null
+    override var info: CameraInfo? = null
         private set
 
     /** Opens the camera and starts streaming. Blocks (up to a few seconds), so call it off the main thread. */
-    fun start() {
+    override fun start() {
         synchronized(lock) {
             check(!stopped) { "stopped before it started" }
             opening = true
@@ -292,7 +299,7 @@ class Camera2Source(
      * Sets a fixed exposure time ([ns]) or auto exposure (null). The fixed shutter's ISO keeps the brightness auto
      * exposure had just before (re-measured each time it is set); ignored if the camera has no manual control.
      */
-    fun setShutter(ns: Long?) {
+    override fun setShutter(ns: Long?) {
         val h = handler ?: return
         h.post {
             wantedShutterNs = ns
@@ -315,14 +322,14 @@ class Camera2Source(
     }
 
     /** Starts or stops feeding [recordSurface]; false (nothing changed) if the camera cannot or is not streaming. */
-    fun setRecording(on: Boolean): Boolean {
+    override fun setRecording(on: Boolean): Boolean {
         synchronized(lock) {
             if (!streaming || !canRecord) return false
             return runCatching { repeat(on) }.onFailure { Log.w(TAG, "recording switch failed", it) }.isSuccess
         }
     }
 
-    fun stop() {
+    override fun stop() {
         synchronized(lock) {
             stopped = true
             streaming = false

@@ -138,6 +138,10 @@ class MainActivity : ComponentActivity() {
             model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip.file), clip.colorSpace)
             return
         }
+        if (BuildConfig.DEMO) { // plays a clip, so it needs no camera
+            model.pipeline.start()
+            return
+        }
         val granted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         cameraAccess = accessOnStart(granted, canAskForCamera(), cameraAccess)
         if (granted) model.pipeline.start()

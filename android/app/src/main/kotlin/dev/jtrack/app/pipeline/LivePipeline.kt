@@ -13,16 +13,19 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import dev.jtrack.app.BuildConfig
 import dev.jtrack.app.audio.BeatMetronome
 import dev.jtrack.app.audio.Haptics
 import dev.jtrack.app.audio.Speech
 import dev.jtrack.app.audio.Tones
 import dev.jtrack.app.capture.Camera2Source
 import dev.jtrack.app.capture.CameraClosedException
+import dev.jtrack.app.capture.ClipSource
 import dev.jtrack.app.capture.Exposure
 import dev.jtrack.app.capture.FramePacer
 import dev.jtrack.app.capture.FrameRecorder
 import dev.jtrack.app.capture.FrameSlot
+import dev.jtrack.app.capture.FrameSource
 import dev.jtrack.app.capture.cameraAccessText
 import dev.jtrack.app.capture.firstFrameLogSec
 import dev.jtrack.app.capture.shutterNs
@@ -37,9 +40,9 @@ import dev.jtrack.app.detect.OnnxDetector
 import dev.jtrack.app.settings.previewCap
 import dev.jtrack.core.detect.Cadence
 import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.detect.YuvColorSpace
 import dev.jtrack.core.detect.slowDetectorWarning
 import dev.jtrack.core.detect.uprightHeight
-import dev.jtrack.core.detect.uprightRotationDeg
 import dev.jtrack.core.detect.uprightWidth
 import dev.jtrack.core.detect.yuvToUprightArgb
 import dev.jtrack.core.game.APP_ANDROID
@@ -264,7 +267,7 @@ class LivePipeline(
     @Volatile private var roundStartExposure: Exposure? = null
 
     /** The round's camera and detector threads: a round the camera's loss ends is saved when no run is current. */
-    @Volatile private var roundCamera: Camera2Source? = null
+    @Volatile private var roundCamera: FrameSource? = null
 
     @Volatile private var roundThreads: Int? = null
 
@@ -307,7 +310,7 @@ class LivePipeline(
         val detectSlot = FrameSlot()
         val previewSlot = FrameSlot()
 
-        @Volatile var camera: Camera2Source? = null
+        @Volatile var camera: FrameSource? = null
         val threads = ArrayList<Thread>()
 
         /** The camera recorder, when "Record the camera in rounds" was on as the run started. */
@@ -365,7 +368,7 @@ class LivePipeline(
             return
         }
         val name = "round-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.mp4"
-        val rotation = uprightRotationDeg(info.sensorOrientationDeg, displayRotationDeg, info.isFront)
+        val rotation = camera.uprightRotationDeg(displayRotationDeg)
         val logStart = game.logStartSensorNs()
         game.roundClip = name
         recorderJobs.execute {
@@ -515,11 +518,21 @@ class LivePipeline(
     }
 
     private fun startBlocking(run: Run) {
-        var opening: Camera2Source? = null
+        var opening: FrameSource? = null
         try {
             val threads = game.options().prefs.detectThreads
             run.detectThreads = threads
-            val detector = OnnxDetector(appContext, "models/ball-416.onnx", MODEL_SIZE_PX, threads)
+            // The demo build plays a clip in place of the camera (docs/android.md).
+            val clip =
+                if (BuildConfig.DEMO) {
+                    ClipSource(File(appContext.getExternalFilesDir(null), DEMO_CLIP), { onCameraLost(run, it) }) { image, ns ->
+                        onImage(run, image, ns)
+                    }
+                } else {
+                    null
+                }
+            val colors = clip?.colorSpace ?: YuvColorSpace.BT601_FULL
+            val detector = OnnxDetector(appContext, "models/ball-416.onnx", MODEL_SIZE_PX, threads, colorSpace = colors)
             val source =
                 synchronized(lifecycle) {
                     if (!run.alive) {
@@ -537,7 +550,7 @@ class LivePipeline(
                             null
                         }
                     run.recorder = recorder
-                    Camera2Source(appContext, { onCameraLost(run, it) }, recorder?.surface) { onImage(run, it) }.also {
+                    (clip ?: Camera2Source(appContext, { onCameraLost(run, it) }, recorder?.surface) { onImage(run, it) }).also {
                         opening = it
                         run.camera = it
                         run.threads.add(Thread({ detectLoop(run, detector) }, "detect").also(Thread::start))
@@ -577,7 +590,7 @@ class LivePipeline(
 
     private fun recordText(
         run: Run,
-        source: Camera2Source,
+        source: FrameSource,
     ): String =
         when {
             run.recorder == null -> ""
@@ -702,20 +715,22 @@ class LivePipeline(
     private fun onImage(
         run: Run,
         image: android.media.Image,
+        timestampNs: Long = image.timestamp,
     ) {
         val nowNs = System.nanoTime()
-        val info = run.camera?.info ?: return
+        val source = run.camera ?: return
+        if (source.info == null) return
         if (!run.alive) return
         run.lastFrameNs = nowNs
         failures = 0
-        val rotation = uprightRotationDeg(info.sensorOrientationDeg, displayRotationDeg, info.isFront)
+        val rotation = source.uprightRotationDeg(displayRotationDeg)
         synchronized(stats) {
             captured++
-            if (firstTsNs < 0) firstTsNs = image.timestamp
-            lastTsNs = image.timestamp
+            if (firstTsNs < 0) firstTsNs = timestampNs
+            lastTsNs = timestampNs
         }
         game.onFrame(
-            image.timestamp,
+            timestampNs,
             uprightWidth(image.width, image.height, rotation),
             uprightHeight(image.width, image.height, rotation),
             run.isAlive,
@@ -730,10 +745,12 @@ class LivePipeline(
                 cadence.minSpacingMs = spacingMs
                 cadence.onFrame(nowNs / NS_PER_MS, false)
             }
-        if (due && run.detectSlot.offer(image, rotation, nowNs)) synchronized(cadence) { cadence.started() }
+        if (due && run.detectSlot.offer(image, rotation, nowNs, timestampNs)) synchronized(cadence) { cadence.started() }
         val perSec = previewCap(prefs, rests)
         val pacer = run.previewPacer
-        if (pacer.due(image.timestamp, perSec) && run.previewSlot.offer(image, rotation, nowNs)) pacer.taken(image.timestamp, perSec)
+        if (pacer.due(timestampNs, perSec) && run.previewSlot.offer(image, rotation, nowNs, timestampNs)) {
+            pacer.taken(timestampNs, perSec)
+        }
     }
 
     private fun detectLoop(
@@ -788,7 +805,7 @@ class LivePipeline(
                 val w = PREVIEW_WIDTH_PX
                 val h = w * uh / uw
                 if (argb.size != w * h) argb = IntArray(w * h)
-                yuvToUprightArgb(frame.yuv, frame.rotationDeg, w, h, out = argb)
+                yuvToUprightArgb(frame.yuv, frame.rotationDeg, w, h, run.camera?.colorSpace ?: YuvColorSpace.BT601_FULL, argb)
                 val slot = (sequence % RING).toInt()
                 var bmp = ring[slot]
                 if (bmp == null || bmp.width != w || bmp.height != h) {
@@ -961,6 +978,9 @@ class LivePipeline(
         private const val TAG = "jtrak"
 
         private const val MODEL_SIZE_PX = 416
+
+        /** The demo build's video, in the app's external files dir. */
+        private const val DEMO_CLIP = "demo.mp4"
         private const val PREVIEW_WIDTH_PX = 640
         private const val RING = 3
         private const val EMA_ALPHA = 0.1
