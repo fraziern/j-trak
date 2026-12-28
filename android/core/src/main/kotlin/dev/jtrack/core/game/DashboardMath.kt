@@ -192,7 +192,16 @@ const val DOTS_MAX_MS = 5000.0
 data class DotSchedule(
     val steps: List<Int>,
     val stepMs: Double,
-)
+) {
+    /** When the last dot is in. */
+    val endMs: Double get() = (steps.maxOrNull() ?: 0) * stepMs + DOT_POP_MS
+
+    /** How far throw [i]'s dot has popped in after [elapsedMs]: 0 before it is added, 1 once it is in. */
+    fun grown(
+        i: Int,
+        elapsedMs: Double,
+    ): Double = ((elapsedMs - steps[i] * stepMs) / DOT_POP_MS).coerceIn(0.0, 1.0)
+}
 
 /**
  * When each peak is added to the picture (the web's `dotSchedule`): step k adds the k-th throw of each side, so a
@@ -210,4 +219,21 @@ fun dotSchedule(throws: List<RoundThrow>): DotSchedule {
     val lastStep = steps.maxOrNull() ?: 0
     val stepMs = if (lastStep == 0) DOT_STEP_MS else min(DOT_STEP_MS, (DOTS_MAX_MS - DOT_POP_MS) / lastStep)
     return DotSchedule(steps, stepMs)
+}
+
+/**
+ * The round's points to show while its dots come in: those of the [throws] in the picture after [elapsedMs], counting
+ * up from 0 to [total]. In an older round the throws do not add up to the total (it had bonuses, and their
+ * multipliers were not kept), so they count in proportion. [schedule] is that of the same throws.
+ */
+fun talliedPoints(
+    throws: List<RoundThrow>,
+    schedule: DotSchedule,
+    elapsedMs: Double,
+    total: Int,
+): Int {
+    val sum = throws.sumOf { it.points }
+    if (sum == 0 || elapsedMs >= schedule.endMs) return total
+    val shown = throws.indices.sumOf { throws[it].points * schedule.grown(it, elapsedMs) }
+    return (total * (shown / sum)).toInt()
 }

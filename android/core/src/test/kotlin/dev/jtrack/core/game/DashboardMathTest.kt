@@ -118,4 +118,24 @@ class DashboardMathTest {
     fun dotScheduleIsEmptyForNoThrows() {
         assertEquals(DotSchedule(emptyList(), DOT_STEP_MS), dotSchedule(emptyList()))
     }
+
+    @Test
+    fun thePointsCountUpWithTheDots() {
+        val throws = listOf(Side.LEFT, Side.RIGHT, Side.LEFT).map { throwAt(0.0, 0.0, it) }
+        val multiplied = throws.dropLast(1) + throws.last().copy(multiplier = 4) // 50 + 50, then 200
+        val schedule = dotSchedule(multiplied)
+
+        fun at(
+            ms: Double,
+            total: Int = 300,
+        ) = talliedPoints(multiplied, schedule, ms, total)
+        assertEquals(0, at(0.0))
+        assertEquals("the first pair, a third in", 33, at(DOT_STEP_MS))
+        assertEquals("the pair is in, the third two thirds", 233, at(DOT_POP_MS))
+        assertEquals(300, at(schedule.endMs))
+        assertEquals(300, at(Double.POSITIVE_INFINITY))
+        assertEquals("an older round's bonus counts up too", 400, at(schedule.endMs, 400))
+        assertEquals(44, at(DOT_STEP_MS, 400))
+        assertEquals("nothing to count", 100, talliedPoints(emptyList(), dotSchedule(emptyList()), 0.0, 100))
+    }
 }

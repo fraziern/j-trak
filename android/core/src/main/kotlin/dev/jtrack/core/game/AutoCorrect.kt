@@ -110,7 +110,7 @@ fun rebuildRun(
         val result = p.result ?: continue
         stats = addBonus(addResult(stats, result, p.tempo), (p.multiplier - 1) * result.score)
         // The time and segment the peak had when it was thrown, not the timeline's now.
-        throws.add(roundThrow(result, timeline).copy(tSec = p.tSec, segment = p.segment))
+        throws.add(roundThrow(result, timeline, p.multiplier).copy(tSec = p.tSec, segment = p.segment))
     }
     return RebuiltRun(stats, throws)
 }

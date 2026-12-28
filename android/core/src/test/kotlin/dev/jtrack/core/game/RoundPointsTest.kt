@@ -109,6 +109,7 @@ class RoundPointsTest {
         val sc = play(juggle(0.0, 29.5))
         assertEquals(20 * 100 + 20 * 200 + 20 * 400, sc.summary.totalScore)
         assertEquals("a throw's own points are plain", 100.0, sc.summary.meanScore!!, 0.0)
+        assertEquals("the dashboard's throws add up to it", sc.summary.totalScore, sc.throws.sumOf { it.points })
         assertEquals(4, sc.multiplier)
         sc.reset()
         assertEquals(1, sc.multiplier)
@@ -170,6 +171,17 @@ class RoundPointsTest {
         assertNotNull(sc.autoCorrect(24.0, editor))
         assertEquals(total(juggle(0.0, 24.0)), sc.summary.totalScore)
         assertTrue(sc.summary.totalScore > before)
+        assertEquals(sc.summary.totalScore, sc.throws.sumOf { it.points })
+    }
+
+    @Test
+    fun `a throw's multiplier is stored, and is 1 where there is none`() {
+        val plain = play(listOf(peak(0.0, 390.0, 290.0))).throws.single()
+        val detail = parseExport(java.io.File("../golden/history-export.json").readText()).first().detail!!
+        val throws = listOf(plain, plain.copy(tSec = 12.0, multiplier = 2))
+        val text = detailText(detail.copy(throws = throws))
+        assertEquals(throws, parseDetailText(text)!!.throws)
+        assertEquals("only where it says something", 1, text.split("\"multiplier\"").size - 1)
     }
 
     @Test

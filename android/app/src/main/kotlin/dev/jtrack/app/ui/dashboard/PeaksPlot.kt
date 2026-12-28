@@ -125,6 +125,7 @@ fun arcColor(
 /**
  * Every peak of the round on its dimmed still, colored by when it happened, or every counted throw's arc. Everything
  * stays in unmirrored video pixels; mirroring is one transform on the drawing (as the web's SVG group has).
+ * [onDotsMs] hears how many ms the peaks have been coming in, and infinity once they are in or no longer shown.
  */
 @Composable
 fun PeaksPlot(
@@ -133,6 +134,7 @@ fun PeaksPlot(
     picked: Picked?,
     onPick: (Picked?) -> Unit,
     modifier: Modifier = Modifier,
+    onDotsMs: (Double) -> Unit = {},
 ) {
     val still = rememberStill(detail.stillUrl)
     val w = detail.frameWidthPx
@@ -153,8 +155,12 @@ fun PeaksPlot(
     // without recomposing. Zero animator scale (Remove animations) skips it.
     val elapsedMs = remember(detail, view) { Animatable(0f) }
     LaunchedEffect(elapsedMs) {
-        val endMs = ((schedule.steps.maxOrNull() ?: 0) * schedule.stepMs + DOT_POP_MS).toFloat()
-        elapsedMs.animateTo(endMs, tween(endMs.toInt(), easing = LinearEasing))
+        val endMs = schedule.endMs.toFloat()
+        try {
+            elapsedMs.animateTo(endMs, tween(endMs.toInt(), easing = LinearEasing)) { onDotsMs(value.toDouble()) }
+        } finally {
+            onDotsMs(Double.POSITIVE_INFINITY)
+        }
     }
     Canvas(
         modifier
@@ -219,8 +225,7 @@ private fun DrawScope.drawFrame(
         val endSec = detail.endSec
         // Oldest first, so later throws lie on top.
         for ((i, t) in dots.withIndex()) {
-            val startMs = schedule.steps[i] * schedule.stepMs
-            val grown = ((elapsedMs - startMs) / DOT_POP_MS).toFloat().coerceIn(0f, 1f)
+            val grown = schedule.grown(i, elapsedMs.toDouble()).toFloat()
             if (grown == 0f) continue // not added yet
             val radius = unit * DOT_FRAC * (DOT_POP_SCALE - (DOT_POP_SCALE - 1f) * grown)
             drawCircle(timeColor(t.tSec / endSec).toColor(), radius, Offset(t.xPx.toFloat(), t.yPx.toFloat()), alpha = grown)

@@ -243,7 +243,7 @@ class RoundScorer(
         if (corrector.active) corrector.add(judged)
         if (result == null) return null
         stats = addBonus(addResult(stats, result, tempo), (multiplier - 1) * result.score)
-        throwList.add(roundThrow(result, timeline))
+        throwList.add(roundThrow(result, timeline, multiplier))
         return ScoredPeak(result, tempo, popups, multiplier * result.score)
     }
 
