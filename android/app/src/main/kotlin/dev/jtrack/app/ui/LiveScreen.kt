@@ -162,6 +162,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
     for (m in g.marks) {
         drawCircle(Color.White.copy(alpha = m.alpha.toFloat()), 7f, Offset(mx(m.xPx), my(m.yPx)))
     }
+    for (m in g.roundMarks) drawPeak(Offset(mx(m.xPx), my(m.yPx)), m.hit == true, m.alpha.toFloat())
     // The tracker's rings are debug drawing, as on the web: only with the tracker details.
     for (tr in if (trackerAids) g.tracks else emptyList()) {
         if (tr.status == TrackStatus.TENTATIVE) continue
@@ -185,23 +186,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
             val grown = radius * (1 + (RIPPLE_GROWTH - 1) * (a.ageSec / RIPPLE_SEC)).toFloat()
             drawCircle(RIPPLE_COLOR.copy(alpha = rippleLeft * RIPPLE_ALPHA), grown, center, style = Stroke(width = RIPPLE_STROKE_PX))
         }
-        val dot = fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat()
-        if (dot > 0f) {
-            val peak = Offset(mx(e.peakXPx), my(e.peakYPx))
-            if (e.hit) {
-                drawCircle(Color.White.copy(alpha = dot), 8f, peak)
-                drawCircle(Color.Black.copy(alpha = dot), 8f, peak, style = Stroke(width = 2f))
-            } else {
-                // A cross for a miss, so hit and miss differ by shape as well as color.
-                val arm = 10f
-                for (sign in listOf(-1f, 1f)) {
-                    val a = Offset(peak.x - arm, peak.y - arm * sign)
-                    val b = Offset(peak.x + arm, peak.y + arm * sign)
-                    drawLine(Color.Black.copy(alpha = dot), a, b, strokeWidth = 8f)
-                    drawLine(Color.White.copy(alpha = dot), a, b, strokeWidth = 4f)
-                }
-            }
-        }
+        // Between rounds, for a moment on the throw's plain dot; a round's throws have [GameView.roundMarks].
+        if (!e.showScore) drawPeak(Offset(mx(e.peakXPx), my(e.peakYPx)), e.hit, fadeAlpha(a.ageSec, MISS_MARKER_SEC).toFloat())
         val popup = fadeAlpha(a.ageSec, POPUP_SEC).toFloat()
         if (e.hit && e.showScore && popup > 0f) {
             // The score rises by a target radius over its life.
@@ -213,6 +199,27 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
                 scorePaint.apply { alpha = (popup * 255).toInt() },
             )
         }
+    }
+}
+
+/** Where a judged throw peaked: a dot for a hit and a cross for a miss, so they differ by shape as well as color. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPeak(
+    peak: Offset,
+    hit: Boolean,
+    alpha: Float,
+) {
+    if (alpha <= 0f) return
+    if (hit) {
+        drawCircle(Color.White.copy(alpha = alpha), 8f, peak)
+        drawCircle(Color.Black.copy(alpha = alpha), 8f, peak, style = Stroke(width = 2f))
+        return
+    }
+    val arm = 10f
+    for (sign in listOf(-1f, 1f)) {
+        val a = Offset(peak.x - arm, peak.y - arm * sign)
+        val b = Offset(peak.x + arm, peak.y + arm * sign)
+        drawLine(Color.Black.copy(alpha = alpha), a, b, strokeWidth = 8f)
+        drawLine(Color.White.copy(alpha = alpha), a, b, strokeWidth = 4f)
     }
 }
 

@@ -74,7 +74,7 @@ Holding still on the picture for about a second between rounds puts the targets 
 
 - **Mode:** **Basic** scores your throws. **Beat** adds a metronome and rewards an even throw rate close to its tempo, not landing on the ticks. **Sniper** shrinks the targets over the last 20 seconds of a timed round.
 - **Balls and length:** tap the ball icon to change between 3, 4 and 5 balls, and the clock icon for the round length: 30, 60, 90, 120 or 180 seconds, or untimed (∞), which runs until you tap **Stop**.
-- **In a round,** only **Stop**, the clock and the score show. Milestones, such as "10 throws", slide out under the score.
+- **In a round,** only **Stop**, the clock and the score show. Each scored throw leaves a dot at its peak, or a cross for a miss, which fades over 30 seconds. Milestones, such as "10 throws", slide out under the score.
 - **Interruptions:** a phone call, leaving the app or losing the camera ends the round early. The dashboard says why.
 
 ### After a round
