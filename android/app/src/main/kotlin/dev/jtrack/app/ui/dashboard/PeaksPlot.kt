@@ -148,7 +148,7 @@ fun PeaksPlot(
         }
     val shown = displayCrop(crop, w, detail.mirrored)
     var size by remember { mutableStateOf(IntSize.Zero) }
-    // The peaks in time order and when each is added: a pair (left and right) at a time, all in within 5 s.
+    // The peaks in time order and when each is added: a pair (left and right) at a time, all in within 10 s.
     val dots = remember(detail) { detail.throws.sortedBy { it.tSec } }
     val schedule = remember(dots) { dotSchedule(dots) }
     // Milliseconds since the dots began to come in. Read only in the draw phase, so the animation redraws the canvas

@@ -37,9 +37,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,7 +51,6 @@ import dev.jtrack.core.game.BlockPart
 import dev.jtrack.core.game.MetricsBlock
 import dev.jtrack.core.game.MetricsInput
 import dev.jtrack.core.game.RoundDetail
-import dev.jtrack.core.game.RoundRecord
 import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.game.metricsBlocks
@@ -62,6 +64,10 @@ private val MUTED = Color(0xFFB8B8C4)
 private const val PAGES = 3
 private const val LEGEND_STOPS = 5
 private const val MIN_TEXT = 0.9f
+private const val POINTS_SP = 38
+
+/** The points are large already: they grow only this much with the text size, so the tabs stay beside them. */
+private const val POINTS_MAX_SCALE = 1.3f
 
 /**
  * The round dashboard (Android SPEC N7): swipeable cards, one for the peaks or trails on the still, one for the
@@ -91,10 +97,13 @@ fun RoundDashboard(
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
-                PointsLine(record, detail, { dotsMs }, textScale)
-                interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
+                    Text("${record.hits}/${record.throws} hits", color = MUTED, fontSize = 14.sp * textScale)
+                    interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
+                }
+                Points(record.points, detail, { dotsMs }, textScale)
             }
             FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 for ((i, label) in listOf("Picture", "Numbers", "Charts").withIndex()) {
@@ -133,10 +142,10 @@ fun RoundDashboard(
     }
 }
 
-/** The points, counting up from 0 as the dots come in ([dotsMs]), and the hits. */
+/** The round's [total] points in large text, counting up from 0 as the dots come in ([dotsMs]). */
 @Composable
-private fun PointsLine(
-    record: RoundRecord,
+private fun Points(
+    total: Int,
     detail: RoundDetail?,
     dotsMs: () -> Double,
     textScale: Float,
@@ -144,11 +153,17 @@ private fun PointsLine(
     val throws = remember(detail) { detail?.throws.orEmpty().sortedBy { it.tSec } }
     val schedule = remember(throws) { dotSchedule(throws) }
 
-    fun line(points: Int) = "$points points · ${record.hits}/${record.throws} hits"
+    val scale = minOf(textScale, POINTS_MAX_SCALE)
+
+    fun line(points: Int) =
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontSize = POINTS_SP.sp * scale, fontWeight = FontWeight.Bold)) { append("$points") }
+            withStyle(SpanStyle(fontSize = 18.sp * scale)) { append(" points") }
+        }
     Box {
         // The final text holds its room, so the tabs beside it do not move as the number gets longer.
-        Text(line(record.points), Modifier.alpha(0f).clearAndSetSemantics {}, fontSize = 14.sp * textScale)
-        Text(line(talliedPoints(throws, schedule, dotsMs(), record.points)), color = MUTED, fontSize = 14.sp * textScale)
+        Text(line(total), Modifier.alpha(0f).clearAndSetSemantics {})
+        Text(line(talliedPoints(throws, schedule, dotsMs(), total)), color = Color.White)
     }
 }
 

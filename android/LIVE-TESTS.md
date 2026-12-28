@@ -496,7 +496,7 @@ Use the same balls, pattern and phone place throughout.
 5. **Length.** Play 30 s and 60 s the same way. [ ] The longer one is worth clearly more. Points:
 6. **The number over the target.** [ ] It gets larger at 2x and 4x. [ ] Near misses add points too.
 7. **Dashboard, Numbers.** [ ] Points from the throws and from 2x and 4x add up to the total.
-   - **Counting up.** When a round ends, [ ] the points count up from 0 as the dots appear on the picture, and end at the round's score with the last dot. [ ] Going to another tab and back does not start them over.
+   - **Counting up.** When a round ends, [ ] the points count up from 0 as the dots appear on the picture, and end at the round's score with the last dot. [ ] The large number is easy to read and the pace feels right (up to 10 s for a long round). [ ] Going to another tab and back does not start them over.
 8. **History.** [ ] The Points chart has only the new rounds (if it is missing, switch it on in the history's chart settings).
 
 **Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12.
