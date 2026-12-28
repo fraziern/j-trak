@@ -485,17 +485,17 @@ The new application ID makes this another app than the J-Trak from before 2026-1
 
 **Result:** passed
 
-## N12: the round score (branch `experiment/consistency-score`, built, not yet tested)
+## N12: points in cm and the nonstop multiplier (branch `experiment/consistency-score`, built, not yet tested)
 
-Use the same balls, pattern and phone place throughout, and 30 s rounds. The score is on the dashboard after each round.
+Use the same balls, pattern and phone place throughout.
 
-1. **Target size.** Play two rounds with small targets and two with large ones, juggling the same way. [ ] The four round scores are close. [ ] The hits differ a lot, the score does not. Scores:
-2. **Looser throws.** Play one round deliberately uneven. [ ] Consistency falls clearly, and the spread in cm under Numbers looks believable. Score:
-3. **One drop.** Drop once, pick up and go on. [ ] Stops/drops says 1, and continuity falls. [ ] If it says 0, picking up the ball made false peaks: note it here. [ ] The loss feels fair. Score:
-4. **Stop early in the round.** Stop juggling with 10 s left and let the time run out. [ ] Continuity falls to about 60 to 65%, and the score loses about a fifth.
-5. **Many stops.** Juggle tightly but stop often. [ ] The score is low but at least half of the consistency. Score:
-6. **Untimed.** Juggle about 30 s without a stop, then walk to the phone and tap Stop. [ ] Continuity is 100%.
-7. **Nonstop.** In a round without a stop: [ ] "20 s nonstop" slides out from under the score.
-8. **History.** [ ] The new cards show "score", the older ones "pts". [ ] The Round score chart is there (if not, switch it on in the history's chart settings).
+1. **Multiplier.** Play a 60 s round without a stop. [ ] After 10 s "2x points" slides out like "10 throws", with its sound, and 2x stays under the score. [ ] After 20 s the same for 4x. [ ] You can read it from where you juggle, and it covers nothing you need.
+2. **One drop at 4x.** Drop once and go on. [ ] 4x falls to 2x about 2 s after the drop. [ ] It is back at 4x, with a popup, 10 s after you go on. [ ] If it stays at 4x, picking up the ball made false peaks: note it here.
+3. **Many stops.** Stop often in one round. [ ] The points never go down, and the total feels fair. Points:
+4. **Target size.** Play two 30 s rounds with small targets and two with large ones, juggling the same way. [ ] The points are close, while the hits differ. Points:
+5. **Length.** Play 30 s and 60 s the same way. [ ] The longer one is worth clearly more. Points:
+6. **The number over the target.** [ ] It gets larger at 2x and 4x. [ ] Near misses add points too.
+7. **Dashboard, Numbers.** [ ] Points from the throws and from 2x and 4x add up to the total.
+8. **History.** [ ] The Points chart has only the new rounds (if it is missing, switch it on in the history's chart settings).
 
-**Result:**
+**Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12.

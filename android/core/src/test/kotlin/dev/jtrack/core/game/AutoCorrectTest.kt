@@ -191,10 +191,10 @@ class AutoCorrectTest {
     }
 
     @Test
-    fun rebuildRunKeepsEachThrowsTempoClassAndArcadeBonus() {
+    fun rebuildRunKeepsEachThrowsTempoClassAndMultiplier() {
         val peaks =
             listOf(
-                runPeak(400.0, 300.0, 1.0).copy(tempo = TempoClass.ON_TEMPO, bonus = 100),
+                runPeak(400.0, 300.0, 1.0).copy(tempo = TempoClass.ON_TEMPO, multiplier = 2),
                 runPeak(800.0, 300.0, 2.0).copy(tempo = TempoClass.FAST),
                 runPeak(400.0, 300.0, 3.0).copy(tempo = TempoClass.SLOW),
             )
@@ -202,6 +202,6 @@ class AutoCorrectTest {
         assertEquals(1, stats.onTempo)
         assertEquals(1, stats.fast)
         assertEquals(1, stats.slow)
-        assertEquals(100, stats.bonusPoints)
+        assertEquals(80, stats.bonusPoints) // the first throw, 10 px from the moved center, counts twice
     }
 }

@@ -193,7 +193,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGame(
             // The score rises by a target radius over its life.
             val rise = radius * (a.ageSec / POPUP_SEC).toFloat()
             drawContext.canvas.nativeCanvas.drawText(
-                e.score.toString(),
+                e.points.toString(),
                 center.x,
                 center.y - rise,
                 scorePaint.apply { alpha = (popup * 255).toInt() },

@@ -142,8 +142,7 @@ private fun CardText(
     val ended = cardDateFormat.format(Instant.ofEpochMilli(r.endedAtMs).atZone(ZoneId.systemDefault()))
     Column(modifier) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            val score = r.score
-            if (score != null) BigNumber("${score.score}", "score", textScale) else BigNumber("%,d".format(r.points), "pts", textScale)
+            BigNumber("%,d".format(r.points), "pts", textScale)
             text.hit?.let { BigNumber(it, "hit", textScale) }
             BigNumber("%,d".format(text.throws), if (text.throws == 1) "throw" else "throws", textScale)
             if (best) {

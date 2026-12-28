@@ -212,7 +212,7 @@ fun previousRounds(
 ): PreviousRounds? {
     val like =
         history
-            .filter { it.plannedSec == plannedSec && it.throws > 0 && (it.score != null) == inCm }
+            .filter { it.plannedSec == plannedSec && it.throws > 0 && (it.steadiness != null) == inCm }
             .filter { ranInFull(it.durationSec, plannedSec) }
             .takeLast(COMPARED_ROUNDS)
     if (like.isEmpty()) return null

@@ -47,22 +47,20 @@ fun thumbDots(
     }
 
 /**
- * The rounds (by when they ended) with the best score of their kind: the same length, balls and pattern. Rounds without
- * a [RoundRecord.score] are a kind of their own and go by their points. A kind needs two rounds to have a best, and
- * untimed rounds have none (a longer one gets more points). The first to reach it keeps it.
+ * The rounds (by when they ended) with the most points of their kind: the same length, balls and pattern. Rounds with
+ * points by the distance in cm ([RoundRecord.steadiness]) are kinds of their own. A kind needs two rounds to have a
+ * best, and untimed rounds have none (a longer one scores more). The first to reach it keeps it.
  */
 fun bestRounds(records: List<RoundRecord>): Set<Long> =
     records
         .filter { it.plannedSec > 0 }
-        .groupBy { listOf(it.plannedSec, it.balls, it.pattern, it.score != null) }
+        .groupBy { listOf(it.plannedSec, it.balls, it.pattern, it.steadiness != null) }
         .values
         .filter { it.size > 1 }
-        .mapNotNull { kind -> kind.sortedBy { it.endedAtMs }.maxByOrNull { bestBy(it) } }
-        .filter { bestBy(it) > 0 }
+        .mapNotNull { kind -> kind.sortedBy { it.endedAtMs }.maxByOrNull { it.points } }
+        .filter { it.points > 0 }
         .map { it.endedAtMs }
         .toSet()
-
-private fun bestBy(r: RoundRecord): Int = r.score?.score ?: r.points
 
 /** The texts of a round's card, but for its date; those the round has no number for are null. */
 data class RoundCardText(

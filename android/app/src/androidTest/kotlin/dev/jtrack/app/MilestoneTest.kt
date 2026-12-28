@@ -34,7 +34,7 @@ class MilestoneTest {
     @Test
     fun aMilestoneHasADarkOutlineOnALightPicture() {
         val idle = LiveGame().also { it.onFrame(1, 1280, 720) }.snapshot().controls()
-        val popup = ArcadePopup(ArcadeKind.GROOVE, "", 60, 100)
+        val popup = ArcadePopup(ArcadeKind.GROOVE, "", 60)
         val g = idle.copy(round = idle.round.copy(phase = RoundPhase.RUNNING, clockSec = 42), popup = popup)
         compose.mainClock.autoAdvance = false // the rainbow never rests
         compose.setContent {

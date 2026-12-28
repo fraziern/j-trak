@@ -47,7 +47,6 @@ import dev.jtrack.core.game.MetricsInput
 import dev.jtrack.core.game.RoundDetail
 import dev.jtrack.core.game.formatClock
 import dev.jtrack.core.game.metricsBlocks
-import dev.jtrack.core.game.scorePartsText
 import dev.jtrack.core.game.timeColor
 import kotlinx.coroutines.launch
 
@@ -85,13 +84,6 @@ fun RoundDashboard(
         ) {
             Column {
                 Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
-                record.score?.let {
-                    Text(
-                        "Score ${it.score} \u00b7 ${scorePartsText(it)}",
-                        color = Color.White,
-                        fontSize = 18.sp * textScale,
-                    )
-                }
                 Text(
                     "${record.points} points · ${record.hits}/${record.throws} hits",
                     color = MUTED,
@@ -236,7 +228,7 @@ private fun NumbersCard(
                     mirrored = detail.mirrored,
                     earlier = shown.earlier,
                     metronomeBpm = detail.metronomeBpm,
-                    score = record.score,
+                    steadiness = record.steadiness,
                 ),
             )
         }

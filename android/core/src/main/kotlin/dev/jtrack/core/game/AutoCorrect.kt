@@ -43,8 +43,8 @@ data class RunPeak(
     val radiusScale: Double = 1.0,
     /** The throw rate against the metronome when it was thrown; kept so a rebuild keeps the counts. */
     val tempo: TempoClass? = null,
-    /** Arcade bonus points this throw earned; kept so a rebuild keeps them. */
-    val bonus: Int? = null,
+    /** What its points are multiplied by; it does not depend on the targets, so a rebuild keeps it. */
+    val multiplier: Int = 1,
     /** The picture's scale it was judged with ([HitOptions.pxPerCm]). */
     val pxPerCm: Double? = null,
 )
@@ -78,16 +78,19 @@ fun translatePair(
 
 /**
  * The peaks scored again as if their targets had been [shift] from where they were (each keeps the radius it was
- * thrown at). A peak that was too low may now count, and the reverse.
+ * thrown at). A peak that was too low may now count, and the reverse. [pxPerCm] is a better scale than they had, if
+ * any.
  */
 fun rescore(
     peaks: List<RunPeak>,
     shift: Shift,
+    pxPerCm: Double? = null,
 ): List<RunPeak> =
     peaks.map { p ->
         val targets = translatePair(p.targets, shift)
-        val options = HitOptions(radiusScale = p.radiusScale, pxPerCm = p.pxPerCm)
-        p.copy(targets = targets, result = evaluatePeak(p.peak, targets, options))
+        val scale = pxPerCm ?: p.pxPerCm
+        val options = HitOptions(radiusScale = p.radiusScale, pxPerCm = scale)
+        p.copy(targets = targets, result = evaluatePeak(p.peak, targets, options), pxPerCm = scale)
     }
 
 /** The run's stats and its dashboard throws. */
@@ -105,8 +108,7 @@ fun rebuildRun(
     val throws = ArrayList<RoundThrow>()
     for (p in peaks) {
         val result = p.result ?: continue
-        stats = addResult(stats, result, p.tempo)
-        p.bonus?.let { stats = addBonus(stats, it) }
+        stats = addBonus(addResult(stats, result, p.tempo), (p.multiplier - 1) * result.score)
         // The time and segment the peak had when it was thrown, not the timeline's now.
         throws.add(roundThrow(result, timeline).copy(tSec = p.tSec, segment = p.segment))
     }
@@ -176,6 +178,13 @@ class AutoCorrector {
             lastThrowSec = peak.tSec
         }
         peaks.add(peak)
+    }
+
+    /** The run's peaks, scored again with a better scale, take the place of those added so far. */
+    fun replace(run: List<RunPeak>) {
+        check(run.size == peaks.size) { "the same peaks, in the same order" }
+        peaks.clear()
+        peaks.addAll(run)
     }
 
     /** At round time [nowSec], notices a drop before the correction: the measurement starts over. */

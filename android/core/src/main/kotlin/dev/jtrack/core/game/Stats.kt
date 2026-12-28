@@ -47,7 +47,7 @@ data class SessionStats(
     val scored: Int = 0,
     val hits: Int = 0,
     val scoreSum: Int = 0,
-    /** Bonus points from arcade messages, on top of the throws' scores. */
+    /** What the multiplier added (SPEC N12), on top of the throws' own scores. */
     val bonusPoints: Int = 0,
     /** Consecutive hits now. */
     val streak: Int = 0,
@@ -103,7 +103,7 @@ fun addResult(
     )
 }
 
-/** The stats with bonus points added (arcade messages). */
+/** The stats with bonus points added (the multiplier's). */
 fun addBonus(
     stats: SessionStats,
     points: Int,

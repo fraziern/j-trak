@@ -37,7 +37,7 @@ class HistoryTrendsTest {
     @Test
     fun fourChartsShowByDefault() {
         assertEquals(
-            listOf(HistoryChartId.SCORE, HistoryChartId.SPREAD, HistoryChartId.ACCURACY, HistoryChartId.PRACTICE),
+            listOf(HistoryChartId.POINTS, HistoryChartId.SPREAD, HistoryChartId.ACCURACY, HistoryChartId.PRACTICE),
             DEFAULT_HISTORY_CHARTS.toList(),
         )
     }

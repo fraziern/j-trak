@@ -99,39 +99,18 @@ class RoundScorerTest {
     }
 
     @Test
-    fun `classes the throw rate with the metronome and adds the bonus for staying on it`() {
+    fun `classes the throw rate with the metronome and says so for staying on it`() {
         val sc = start().scorer
         val bpm = 180.0
         val scored = (0 until 20).map { sc.score(peakAt(400.0, 300.0, it * 60 / bpm), setup(bpm = bpm)) }
         assertNull(scored[0]?.tempo)
         assertEquals(TempoClass.ON_TEMPO, scored.last()?.tempo)
         assertTrue(scored.flatMap { s -> s?.popups.orEmpty() }.any { it.kind == ArcadeKind.GROOVE })
-        assertEquals(20 * 100 + 100, sc.summary.totalScore)
+        assertEquals(20 * 100, sc.summary.totalScore)
         val lastSec = 19 * 60 / bpm
         assertFalse(sc.tempoLost(lastSec + DROP_SEC - 0.1))
         assertTrue(sc.tempoLost(lastSec + DROP_SEC + 0.01))
         assertNull(sc.score(peakAt(400.0, 300.0, lastSec + 0.3), setup())?.tempo)
-    }
-
-    @Test
-    fun `the round score uses the corrected targets and forgets the round on reset`() {
-        val sc = start(autoCorrect = true).scorer
-        throwOffCenter(sc)
-        val before = sc.roundScore(3.0, null)
-        assertEquals(100, before?.score)
-        val editor =
-            object : ShiftableTargets {
-                override val circles = pair
-
-                override fun shift(
-                    dxPx: Double,
-                    dyPx: Double,
-                ) = Shifted(dxPx, dyPx)
-            }
-        assertTrue(sc.autoCorrect(WINDOW_SEC + 1, editor) != null)
-        assertEquals(before, sc.roundScore(3.0, null))
-        sc.reset()
-        assertNull(sc.roundScore(3.0, null))
     }
 
     /** Throws 45 px right of both targets for longer than the correction waits, a frame each. */

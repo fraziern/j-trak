@@ -265,7 +265,7 @@ private fun RoundPanel(
             val clockSp = minOf(PANEL_TEXT_SP * textScale, most)
             RoundStats(g, clockSp)
             // The room a milestone hangs in.
-            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * (MILESTONE_SHARE + BONUS_SHARE) * LINE_HEIGHT).sp.toDp() }))
+            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * MILESTONE_SHARE * LINE_HEIGHT).sp.toDp() }))
         }
     }
 }
@@ -275,15 +275,17 @@ private const val PANEL_TEXT_SP = 84f
 /** The score's and a milestone's largest text size, as a share of the clock's. */
 private const val SCORE_SHARE = 0.75f
 private const val MILESTONE_SHARE = 1f
-private const val BONUS_SHARE = 0.5f
+
+/** The multiplier's, under the score. */
+private const val MULTIPLIER_SHARE = 0.6f
 private const val LINE_HEIGHT = 1.15f
 
-/** The height of the clock, the score and a milestone together, in clock text sizes; the clock's arrow makes its line taller. */
-private const val STACK_LINES = (1f + SCORE_SHARE + MILESTONE_SHARE + BONUS_SHARE) * LINE_HEIGHT + 0.1f
+/** The height of the clock, the score, the multiplier and a milestone together, in clock text sizes; the clock's arrow makes its line taller. */
+private const val STACK_LINES = (1f + SCORE_SHARE + MULTIPLIER_SHARE + MILESTONE_SHARE) * LINE_HEIGHT + 0.1f
 
 /**
- * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, and under that
- * the milestones as they come. The clock is [clockSp] large, or as large as there is room for.
+ * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, then the
+ * multiplier when there is one (its room is always kept, so nothing moves), and under that the milestones as they come. The clock is [clockSp] large, or as large as there is room for.
  */
 @Composable
 internal fun RoundStats(
@@ -301,6 +303,10 @@ internal fun RoundStats(
             }
             val points = "${g.summary.totalScore} pts"
             OutlinedText(points, fitted(points, width, clockSp * SCORE_SHARE))
+            val none = g.multiplier <= 1
+            Box(if (none) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                OutlinedText("${g.multiplier}x", (clockSp * MULTIPLIER_SHARE).sp)
+            }
             Milestone(g, clockSp)
         }
     }
@@ -318,7 +324,7 @@ internal fun RoundStatsPlaceholder(
 ) {
     BoxWithConstraints(modifier.alpha(PLACEHOLDER_ALPHA).clearAndSetSemantics {}) {
         val clock = if (g.round.drillSec == 0) "0:00 \u2191" else "0:00"
-        val points = "0000 pts"
+        val points = "00000 pts"
         val width = maxWidth
         Column(horizontalAlignment = Alignment.End) {
             OutlinedText(clock, fitted(clock, width, clockSp))
@@ -330,8 +336,8 @@ internal fun RoundStatsPlaceholder(
 private const val PLACEHOLDER_ALPHA = 0.55f
 
 /**
- * A milestone ("10 throws") that slides out from under the score, stays a moment and slides back up. It is as large as
- * the clock, to be read from where one juggles, with its bonus on a line of its own, which would make the text smaller.
+ * A milestone ("10 throws") that slides out from under the score and the multiplier, stays a moment and slides back up. It is as large as
+ * the clock, to be read from where one juggles.
  * It hangs below without taking room, so the score does not move.
  */
 @Composable
@@ -357,11 +363,8 @@ private fun Milestone(
         val text = milestoneText(shown)
         BoxWithConstraints(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             val size = measuredFit(text, maxWidth - OUTLINE_ROOM * 2, clockSp * MILESTONE_SHARE)
-            Column(Modifier.padding(horizontal = OUTLINE_ROOM), horizontalAlignment = Alignment.End) {
+            Box(Modifier.padding(horizontal = OUTLINE_ROOM)) {
                 OutlinedText(text, size, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
-                if (shown.points > 0) {
-                    OutlinedText("+${shown.points}", (clockSp * BONUS_SHARE).sp, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
-                }
             }
         }
     }
@@ -398,7 +401,7 @@ private const val SLIDE_MS = 280
 internal fun milestoneText(p: ArcadePopup): String =
     when (p.kind) {
         ArcadeKind.TOSSES -> "${p.count} throws"
-        ArcadeKind.STREAK -> "${p.count} s nonstop"
+        ArcadeKind.STREAK -> "${p.count}x points"
         ArcadeKind.GROOVE -> "${p.count} on tempo"
     }
 

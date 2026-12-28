@@ -45,8 +45,8 @@ class MetricsInput(
     /** The saved rounds from before this one, from the same app, oldest first. */
     val earlier: List<RoundRecord>,
     val metronomeBpm: Double? = null,
-    /** The round's score (SPEC N12), for the block that explains it. */
-    val score: RoundScore? = null,
+    /** Set for a round with points by the distance in cm (SPEC N12). */
+    val steadiness: RoundSteadiness? = null,
 ) {
     /** The round's length for the thirds and the drops: at least a second, and to the last throw. */
     val endSec: Double = maxOf(1.0, endSec, throws.maxOfOrNull { it.tSec } ?: 0.0)
@@ -80,24 +80,29 @@ fun changeText(
 
 private fun note(text: String) = BlockPart.Line(text, note = true)
 
-private fun roundScoreBlock(s: RoundScore) =
-    MetricsBlock(
-        "Round score",
+/** Where the points of a round with a multiplier come from; the web's rounds have no such block. */
+private fun pointsBlock(
+    s: StatsSummary,
+    steadiness: RoundSteadiness,
+): MetricsBlock {
+    val plain = s.left.score + s.right.score
+    return MetricsBlock(
+        "Points",
         listOf(
-            BlockPart.Stats(listOf("${s.score} of 100")),
             BlockPart.Table(
                 listOf("", ""),
                 listOf(
-                    listOf("consistency", jsToFixed(s.consistency, 0)),
-                    listOf("spread", "\u00b1${jsToFixed(s.spreadCm, 1)} cm"),
-                    listOf("continuity", percent(s.continuity)),
-                    listOf("stops/drops", "${s.stops}"),
-                    listOf("longest nonstop", formatClock(jsRound(s.nonstopSec).toDouble())),
+                    listOf("from the throws", "$plain"),
+                    listOf("from 2x and 4x", "${s.totalScore - plain}"),
+                    listOf("total", "${s.totalScore}"),
+                    listOf("longest nonstop", formatClock(jsRound(steadiness.nonstopSec).toDouble())),
+                    listOf("spread", steadiness.spreadCm?.let { "\u00b1${jsToFixed(it, 1)} cm" } ?: "–"),
                 ),
             ),
-            note("Consistency, less up to half for stops and drops. The size of the targets does not matter."),
+            note("Points go by the distance from the target's center in cm, whatever the target's size."),
         ),
     )
+}
 
 private fun scoreBlock(i: MetricsInput): MetricsBlock {
     val s = i.summary
@@ -213,7 +218,7 @@ private fun changeBlock(i: MetricsInput): MetricsBlock {
             ),
         )
     val s = i.summary
-    val previous = previousRounds(i.earlier, i.plannedSec, i.durationSec, inCm = i.score != null)
+    val previous = previousRounds(i.earlier, i.plannedSec, i.durationSec, inCm = i.steadiness != null)
     if (previous == null) {
         return MetricsBlock("Change over time", listOf(table, note("No earlier round of this length to compare with.")))
     }
@@ -255,8 +260,8 @@ private fun changeBlock(i: MetricsInput): MetricsBlock {
 /** The dashboard's blocks, in the order the web app shows them. */
 fun metricsBlocks(i: MetricsInput): List<MetricsBlock> =
     listOfNotNull(
-        i.score?.let { roundScoreBlock(it) },
         scoreBlock(i),
+        i.steadiness?.let { pointsBlock(i.summary, it) },
         i.metronomeBpm?.let { metronomeBlock(i, it) },
         tempoBlock(tempoOf(i.throws)),
         spreadBlock(i),
