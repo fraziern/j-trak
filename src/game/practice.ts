@@ -84,7 +84,7 @@ const minClusterGapFrac = 0.1;
  * midrange, so uneven numbers of throws on the two sides (or a few strays) do not shift the split
  * the way a median split would.
  */
-function splitInTwo(xs: readonly number[]): { left: number[]; right: number[] } {
+export function splitInTwo(xs: readonly number[]): { left: number[]; right: number[] } {
   let split = (Math.min(...xs) + Math.max(...xs)) / 2;
   let left: number[] = [];
   let right: number[] = [];

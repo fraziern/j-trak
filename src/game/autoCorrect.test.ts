@@ -4,6 +4,7 @@ import {
   AutoCorrector,
   correctionShift,
   isWorthMoving,
+  oneSidedShift,
   peakLagSec,
   rebuildRun,
   rescore,
@@ -63,6 +64,57 @@ describe('correctionShift', () => {
   it('needs enough throws, on both sides', () => {
     expect(correctionShift(results([400, 300], [800, 300], [800, 300]))).toBeNull();
     expect(correctionShift(results([800, 300], [800, 300], [800, 300], [800, 300]))).toBeNull();
+  });
+});
+
+describe('oneSidedShift', () => {
+  /** `n` throws in turn at each of the x positions, all left of the center line (600). */
+  const thrown = (n: number, ...xs: number[]): RunPeak[] =>
+    Array.from({ length: n }, (_, i) => runPeak(xs[i % xs.length] ?? 0, 320));
+
+  it('centers the targets on a pattern that is all on one side', () => {
+    expect(oneSidedShift(thrown(8, 300, 500))).toEqual({ dxPx: -200, dyPx: 20 });
+    expect(oneSidedShift(thrown(8, 700, 900))).toEqual({ dxPx: 200, dyPx: 20 });
+  });
+
+  it('needs more throws, and leaves throws on both sides to correctionShift', () => {
+    expect(oneSidedShift(thrown(7, 300, 500))).toBeNull();
+    expect(oneSidedShift(thrown(8, 400, 800))).toBeNull();
+    expect(oneSidedShift([])).toBeNull();
+  });
+
+  it('does not move for one column of throws, with or without a stray', () => {
+    expect(oneSidedShift(thrown(12, 465, 485))).toBeNull();
+    expect(oneSidedShift([...thrown(9, 470), runPeak(590, 320)])).toBeNull();
+  });
+
+  it('does not move when half of the throws hit', () => {
+    expect(oneSidedShift(thrown(8, 400, 500))).toBeNull();
+    expect(oneSidedShift(thrown(9, 500, 400))).not.toBeNull(); // 4 of 9
+  });
+
+  it('moves large targets early: throws of a real 4-ball round (2026-12-28)', () => {
+    const targets: TargetPair = {
+      left: { xPx: 556, yPx: 254, radiusPx: 114 },
+      right: { xPx: 785, yPx: 254, radiusPx: 114 },
+    };
+    const xy = [
+      [1024, 318],
+      [888, 353],
+      [975, 311],
+      [879, 335],
+      [985, 274],
+      [854, 336],
+      [965, 254],
+      [897, 322],
+    ] as const;
+    const shift = oneSidedShift(
+      xy.map(([x, y]) => {
+        const peak = peakAt(x, y);
+        return { ...runPeak(x, y), targets, result: evaluatePeak(peak, targets) };
+      }),
+    );
+    expect(shift).toEqual({ dxPx: 261.25, dyPx: 66 });
   });
 });
 
@@ -145,6 +197,19 @@ describe('AutoCorrector', () => {
     expect(a.take(20)).toBeNull();
     throws(a, 21);
     expect(a.take(26)).not.toBeNull();
+  });
+
+  it('moves targets that are off to one side of every throw, once there are enough', () => {
+    const a = new AutoCorrector();
+    a.arm();
+    for (let i = 0; i < 7; i++) a.add(runPeak(i % 2 === 0 ? 300 : 500, 320, i));
+    expect(a.take(7)).toBeNull();
+    a.add(runPeak(500, 320, 7));
+    const due = a.take(7.1);
+    expect(due).toEqual({ shift: { dxPx: -200, dyPx: 20 }, from: 0 });
+    if (due === null) return;
+    const { after } = a.apply(due);
+    expect(new Set(after.map((p) => p.result?.side))).toEqual(new Set(['left', 'right']));
   });
 
   it('does not correct again after a drop: once per run', () => {
