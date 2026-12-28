@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -101,9 +102,16 @@ import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.formatClock
 
-/** The live screen's look: white on black, as in a camera app. White marks what is selected; only Start has a color. */
+/**
+ * The whole app's look: white on black, as in a camera app. White marks what is selected; only Start has a color. Every
+ * screen is dark, so without it Material's light theme draws dark text on them.
+ */
 @Composable
-internal fun ControlsTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = CONTROL_COLORS, content = content)
+internal fun JTrakTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = CONTROL_COLORS, content = content)
+
+/** White text for an outlined button: Material's gray looks switched off next to white text. */
+@Composable
+internal fun actionColors() = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
 
 private val DIM = Color(0xFFA3A3A3)
 private val SOFT = Color(0xFFC4C4C4)

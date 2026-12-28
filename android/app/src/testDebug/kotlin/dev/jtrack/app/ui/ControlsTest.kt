@@ -105,7 +105,7 @@ class ControlsTest {
     private fun show(content: @Composable () -> Unit) =
         compose.setContent {
             root = LocalView.current
-            ControlsTheme(content)
+            JTrakTheme(content)
         }
 
     private fun press(name: String) {

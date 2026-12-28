@@ -2,7 +2,7 @@
 
 How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 
-> **Status (2026-12-27): signed release builds work** (section 3), but nothing is distributed yet, and the signed build is still to be tested on the phone. Parts marked **Planned** are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
+> **Status (2026-12-27): signed release builds work** (section 3) and passed their test on the phone, but nothing is distributed yet. Parts marked **Planned** are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
 
 ## 1. What ships
 

@@ -403,7 +403,7 @@ fun LiveScreen(
         }
         shown?.let {
             if (sheetOpen) {
-                ControlsTheme { SettingsPanel(pipeline, it, resetApp, { aboutOpen = true }) { sheetOpen = false } }
+                SettingsPanel(pipeline, it, resetApp, { aboutOpen = true }) { sheetOpen = false }
             }
         }
         if (camera.access != CameraAccess.GRANTED) {
@@ -679,7 +679,7 @@ private fun RoundOver(
         if (shownRound != null) {
             RoundDashboard(shownRound, r.interruption, textScale, done, Modifier.fillMaxSize())
         } else {
-            r.over?.let { ControlsTheme { RoundSummary(done, it, r, savedRound, textScale, Modifier) } }
+            r.over?.let { RoundSummary(done, it, r, savedRound, textScale, Modifier) }
         }
     }
 }
@@ -822,6 +822,7 @@ private fun SettingsPanel(
             OutlinedButton(
                 onClick = { game.matchThrows() },
                 enabled = idle,
+                colors = actionColors(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
             ) { Text("Match my throws") }
             SwitchRow("Pulse with the beat", o.metronomePulse) { game.changeOptions { c -> c.copy(metronomePulse = it) } }
@@ -901,6 +902,7 @@ private fun SettingsPanel(
                 close()
                 openAbout()
             },
+            colors = actionColors(),
             modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
         ) { Text("About and licenses") }
         OutlinedButton(
