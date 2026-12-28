@@ -75,27 +75,41 @@ class RoundScoreTest {
     }
 
     @Test
-    fun `a stop costs its own time and three seconds more`() {
-        // 60 s with one gap of 4 s: (4 + 3) / 60 is lost.
+    fun `a stop counts as three seconds longer than it was`() {
+        // 60 s with one gap of 4 s, which counts as 7 s: 56 of 63 s juggled.
         val s = roundScore(juggle(0.0, 20.0) + juggle(24.0, 60.0), scale, 60.0)!!
         assertEquals(1, s.stops)
-        assertEquals(1 - 7.0 / 60, s.continuity, 1e-9)
-        assertEquals(88, s.score)
+        assertEquals(56.0 / 63, s.continuity, 1e-9)
+        assertEquals(94, s.score)
         assertEquals(36.0, s.nonstopSec, 1e-9)
     }
 
     @Test
     fun `stopping before the time runs out counts, unless the player ended the round`() {
         val peaks = juggle(0.0, 40.0)
-        assertEquals(1 - 23.0 / 60, roundScore(peaks, scale, 60.0)!!.continuity, 1e-9)
+        assertEquals(40.0 / 63, roundScore(peaks, scale, 60.0)!!.continuity, 1e-9)
         assertEquals(1.0, roundScore(peaks, scale, null)!!.continuity, 0.0)
     }
 
     @Test
-    fun `continuity does not go below 0`() {
-        // Four stops of 3 s in 17 s: 24 s would be lost.
-        val peaks = juggle(0.0, 5.0) + listOf(8.0, 11.0, 14.0).map { JudgedPeak(it, 400.0, 300.0, targets()) }
-        assertEquals(0, roundScore(peaks, scale, 17.0)!!.score)
+    fun `tight throws keep at least half the points however often they stop`() {
+        // 2 s of juggling, then 3 s of nothing, 12 times over.
+        val peaks = (0 until 12).flatMap { juggle(it * 5.0, it * 5.0 + 2) }
+        val s = roundScore(peaks, scale, 60.0)!!
+        assertEquals(12, s.stops)
+        assertEquals(24.0 / 96, s.continuity, 1e-9)
+        assertEquals(63, s.score)
+    }
+
+    @Test
+    fun `every further stop costs something`() {
+        fun withStops(n: Int): RoundScore {
+            val peaks = juggle(0.0, 60.0).filter { p -> (1..n).none { p.tSec > it * 5.0 && p.tSec < it * 5.0 + 2 } }
+            return roundScore(peaks, scale, 60.0)!!
+        }
+        val scores = (0..10).map { withStops(it) }
+        assertEquals((0..10).toList(), scores.map { it.stops })
+        assertTrue(scores.zipWithNext().all { (fewer, more) -> more.score < fewer.score })
     }
 
     @Test

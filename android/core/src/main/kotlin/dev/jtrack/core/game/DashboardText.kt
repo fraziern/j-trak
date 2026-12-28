@@ -95,7 +95,7 @@ private fun roundScoreBlock(s: RoundScore) =
                     listOf("longest nonstop", formatClock(jsRound(s.nonstopSec).toDouble())),
                 ),
             ),
-            note("Consistency times continuity. The size of the targets does not matter."),
+            note("Consistency, less up to half for stops and drops. The size of the targets does not matter."),
         ),
     )
 

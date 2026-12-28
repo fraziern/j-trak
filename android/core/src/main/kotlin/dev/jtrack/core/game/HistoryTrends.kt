@@ -88,7 +88,7 @@ class TrendChart(
 }
 
 private const val RUN_HINT = "Throws in a row before a drop or a pause ($STOP_SEC s without a throw)."
-private const val SCORE_HINT = "Consistency times continuity, 0 to 100. Compare rounds of the same balls and pattern."
+private const val SCORE_HINT = "Consistency, less up to half for stops. Compare rounds of the same balls and pattern."
 private const val OWN_SPREAD_HINT = "How tightly the peaks cluster, wherever the targets are. Lower is better."
 
 /** The line charts among [ids], for the (filtered) rounds, oldest first. */

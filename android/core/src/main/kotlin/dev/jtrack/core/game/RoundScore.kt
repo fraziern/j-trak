@@ -9,8 +9,8 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /*
- * The round score that does not depend on the size of the targets (SPEC N12): how tightly the throws cluster, times how
- * much of the round was juggled without dropping or stopping. Distances are in centimeters, by the gravity the tracker
+ * The round score that does not depend on the size of the targets (SPEC N12): how tightly the throws cluster, less
+ * up to half for dropping and stopping. Distances are in centimeters, by the gravity the tracker
  * learned: a ball falls at 981 cm/s² however far away the camera is. The app's own, on trial. Pure.
  */
 
@@ -23,8 +23,11 @@ const val POINTS_SIGMA_CM = 5.0
 /** A peak farther than this below the target's center is a low pass, whatever the target's size. */
 const val LOW_PASS_CM = 25.0
 
-/** What each stop costs on top of its own time, so a quick pickup is not free. */
+/** Each stop counts as this much longer than it was, so a quick pickup is not free. */
 const val STOP_COST_SEC = 3.0
+
+/** The most that stops can take off the score: tight throws keep at least half of it, with any number of stops. */
+const val CONTINUITY_WEIGHT = 0.5
 
 /** The tracker's gravity rests on at least this many flights before it gives a scale; until then it is a guess. */
 const val MIN_SCALE_FITS = 8
@@ -52,11 +55,11 @@ class JudgedPeak(
 
 /** A round's score and its two parts. */
 data class RoundScore(
-    /** 0 to 100: [consistency] times [continuity]. */
+    /** 0 to 100: [consistency], less up to [CONTINUITY_WEIGHT] of it for a low [continuity]. */
     val score: Int,
     /** 0 to 100: the mean points of the throws, by their distance from the middle of their own side's throws. */
     val consistency: Double,
-    /** 0 to 1: the share of the round juggled, less [STOP_COST_SEC] for each stop. */
+    /** 0 to 1: the time juggled as a share of itself plus the stops, each [STOP_COST_SEC] longer than it was. */
     val continuity: Double,
     /** The typical (RMS) distance of a throw from the middle of its side's throws. */
     val spreadCm: Double,
@@ -101,14 +104,15 @@ fun roundScore(
     val end = max(endSec ?: lastCounted, times.last())
     val stops = dropPeriods(times, end, STOP_SEC)
     val totalSec = end - times.first()
-    val lostSec = stops.sumOf { it.toSec - it.fromSec + STOP_COST_SEC }
-    val continuity = if (totalSec > 0) max(0.0, 1 - lostSec / totalSec) else 0.0
+    val stoppedSec = stops.sumOf { it.toSec - it.fromSec }
+    // The cost of the stops is added to the time, not taken from the juggling, so many stops cannot use it all up.
+    val continuity = if (totalSec > 0) (totalSec - stoppedSec) / (totalSec + STOP_COST_SEC * stops.size) else 0.0
 
     // The runs lie between the stops.
     val starts = listOf(times.first()) + stops.map { it.toSec }
     val ends = stops.map { it.fromSec } + end
     return RoundScore(
-        score = jsRound(consistency * continuity),
+        score = jsRound(consistency * (1 - CONTINUITY_WEIGHT * (1 - continuity))),
         consistency = consistency,
         continuity = continuity,
         spreadCm = sqrt(distances.sumOf { it * it } / distances.size),
@@ -117,6 +121,6 @@ fun roundScore(
     )
 }
 
-/** "consistency 71 × continuity 88%". */
+/** "consistency 71 · continuity 88%". */
 fun scorePartsText(s: RoundScore): String =
-    "consistency ${jsToFixed(s.consistency, 0)} \u00d7 continuity ${jsToFixed(FULL_POINTS * s.continuity, 0)}%"
+    "consistency ${jsToFixed(s.consistency, 0)} \u00b7 continuity ${jsToFixed(FULL_POINTS * s.continuity, 0)}%"

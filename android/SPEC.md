@@ -364,10 +364,10 @@ The web app's acceptance, on the phone: peak error on the fixture-clip replays (
 
 **The scale.** Distances are in centimeters: a ball falls at 981 cm/s², so the learned gravity in px/s² gives the pixels per centimeter. In those 41 rounds the balls came out at 6.5 to 7.1 cm in nearly every round although the scale varied more than twofold, and the scale of the first and second half agreed within 5% in 38 of them (17% at worst). A tilted camera is not corrected for.
 
-**Round score = consistency × continuity, 0 to 100.**
+**Round score = consistency × (0.5 + 0.5 × continuity), 0 to 100.** Stops take off at most half, so tight throws always count.
 
 - **Consistency (0 to 100):** the mean over the counted throws of `100 × exp(−d² / 2σ²)`, σ = 5 cm, where `d` is the distance from the median place of the player's own throws on that side. Where the targets are does not matter *(assumed from the discussion)*.
-- **Continuity (0 to 1):** `1 − (stopped time + 3 s for each stop) / round time`, never below 0. A stop is 1.5 s or more without a peak (`STOP_SEC`, as everywhere in this app). Low passes are not throws but keep a run going. The time runs from the first peak to the end of a timed round; an untimed round, or one the player ended early, ends at its last counted throw, so walking to the phone is not a stop.
+- **Continuity (0 to 1):** `time juggled / (round time + 3 s for each stop)`. One 4 s stop in 60 s gives 89%, twelve 3 s stops 25%. A stop is 1.5 s or more without a peak (`STOP_SEC`, as everywhere in this app). Low passes are not throws but keep a run going. The time runs from the first peak to the end of a timed round; an untimed round, or one the player ended early, ends at its last counted throw, so walking to the phone is not a stop.
 - **None** with fewer than 10 counted throws, or while the scale rests on fewer than 8 measured flights.
 - Round length does not change the score: a clean 30 s round and a clean 3 min round tie. The longest nonstop time is shown beside it.
 - Higher patterns get no extra allowance: compare rounds of the same balls and pattern.
@@ -379,7 +379,9 @@ The web app's acceptance, on the phone: peak error on the fixture-clip replays (
 - **"50 in a row" (+100)** is replaced by "20 s nonstop" and every 20 s after, without points. "In the groove" keeps its +100.
 - **Shown** on the round dashboard (title and Numbers), on the history card in place of the points, and as a history chart. "Best" goes by it. Rounds without a score (older ones, the web's) are compared only with each other.
 
-**To settle on new rounds:** σ (5 cm), the 3 s per stop, the 25 cm line, and whether picking up a dropped ball makes peaks that hide the stop.
+*Changed 2026-12-27 (user, after the first live rounds):* the score was consistency × `1 − (stopped time + 3 s for each stop) / round time`, which gave 0 to any round with many stops, however tight its throws. The round that showed it (21:35, 17 stops in 60 s, consistency 24) scores 14 now.
+
+**To settle on new rounds:** σ (5 cm), the 3 s per stop, the half that stops can take, the 25 cm line, and whether picking up a dropped ball makes peaks that hide the stop.
 
 *Done when:* the user has played rounds with small and large targets, and with and without stops, and has accepted or changed these numbers.
 
