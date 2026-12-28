@@ -2,6 +2,9 @@ package dev.jtrack.app.ui
 
 import dev.jtrack.core.game.MIN_MARKS_FOR_SUGGESTION
 
+private const val DRAGS =
+    "drag a circle to move it, or its edge to resize it. Drag outside the circles to move both. Tap Done when they fit."
+
 /** The steps of the setup wizard. From [SUGGEST] on, the player goes on by pressing the real button beside the picture. */
 enum class WizardStep(
     /** The one line on the screen. */
@@ -17,8 +20,7 @@ enum class WizardStep(
     SUGGEST("Tap Suggest to put the targets here", "Tap Suggest. The targets go where your throws peaked."),
     ADJUST(
         "Tap Edit targets to fit them",
-        "Tap Edit targets. Then drag a circle to move it, or its edge to resize it. " +
-            "Drag outside the circles to move both. Tap Done when they fit.",
+        "Tap Edit targets. Then $DRAGS",
     ),
     START("Tap Start, then step back", "Tap Start, then step back. The countdown gives you time."),
 }
@@ -28,6 +30,12 @@ internal fun hintOf(
     step: WizardStep,
     editing: Boolean,
 ): String = if (step == WizardStep.ADJUST && editing) "Tap Done when the targets fit" else step.hint
+
+/** What TalkBack reads for [step]; like [hintOf], it no longer says to tap Edit targets once that is on. */
+internal fun sayOf(
+    step: WizardStep,
+    editing: Boolean,
+): String = if (step == WizardStep.ADJUST && editing) DRAGS.replaceFirstChar { it.uppercase() } else step.say
 
 /**
  * The step the setup is at. [propped]: the player has said the phone is in place. [throws]: the dots on screen that

@@ -175,7 +175,7 @@ class ControlsTest {
         compose.onNodeWithContentDescription("Mode: sniper").assertIsSelected()
         compose.onNodeWithContentDescription("Edit targets").assertIsOff()
         press("Edit targets")
-        compose.onNodeWithContentDescription("Edit targets").assertIsOn()
+        compose.onNodeWithContentDescription("Done, edit targets").assertIsOn()
         draw("cover-editing")
         press("Settings")
         assertTrue(menuOpened)

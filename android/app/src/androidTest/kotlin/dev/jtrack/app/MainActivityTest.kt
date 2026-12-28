@@ -107,7 +107,7 @@ class MainActivityTest {
         launch()
         compose.onNodeWithContentDescription("Edit targets").performClick()
         waitFor(hasContentDescription("step 4 of 5", substring = true))
-        compose.onNodeWithContentDescription("Edit targets").performClick()
+        compose.onNodeWithContentDescription("Done, edit targets").performClick()
         waitFor(hasContentDescription("step 5 of 5", substring = true))
         compose.onNodeWithContentDescription("Start").performClick()
         waitFor(hasContentDescription("Stop"))

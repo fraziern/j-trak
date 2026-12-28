@@ -175,7 +175,7 @@ On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev
 On the Fold. Needs a file manager that can show the Downloads folder (the system "Files" app is enough). This checks what Export and Import say, and the files; the history screen itself is slice 5, below.
 
 1. **Save.** Play a 30 s round and tap Done. Play a second one but tap **Stop** at once, before any throw counts (a round with no scored throw is not kept).
-2. **Export.** Open the settings menu, tap **Round history**, then **Export history** (at the bottom), save to Downloads. [ ] The picker opens, the screen says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
+2. **Export.** Tap **History** on the main screen, then **Export history** (at the bottom), save to Downloads. [ ] The picker opens, the screen says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
 3. **Import the same file.** In the history, tap **Import history** and pick that file. [ ] It says "Nothing new: all 1 rounds are already here".
 4. **Import from the PC.** On the PC play a round on the web app, open Round history, **Export**, copy the file to the phone (cable, or any file share). Tap **Import history** and pick it. [ ] The screen says how many rounds it added. Export again. [ ] The new file holds the phone's rounds and the PC's.
 5. **Back to the web.** Copy the phone's export to the PC. In the web app, Round history, **Import…**. [ ] The phone's round is added; its totals match. Open it. (The dashboard opens, the throws are there. Known: the phone's coordinates and the picture are the phone's.)
@@ -223,7 +223,7 @@ On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall,
 
 ## N7 slice 5: the history screen (round cards tested 2026-12-23; the rest not yet tested)
 
-On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it from the settings menu, **Round history**.
+On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it with **History** on the main screen.
 
 1. **Totals.** [ ] The tiles say rounds, best points, average points, accuracy, last 5 rounds (with the trend) and longest run. [ ] The round count is the rounds you played on the phone. If you imported web rounds, a **Played in** switch shows **This app** and **The web app**: [ ] tapping each changes every number, and the two are never added together.
 2. **Filters.** Tap a length (**0:30**), a ball count, a pattern. [ ] Tiles, line charts and rounds all follow; the practice calendar does not change. A ball count with no round is grayed out. Tap **All** to clear.
@@ -461,18 +461,18 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 
 **Result:**
 
-## Tutorial as hints (built, not yet tested)
+## Tutorial as hints (passed)
 
 Settings, **Reset app**, then follow the tutorial, on the cover screen and again unfolded.
 
-1. **Step 1.** [ ] One line in a dark pill low on the picture, with Ready and Skip. Tap Ready.
-2. **Step 2, from where you juggle.** [ ] The pill does not hide your hands or the balls. [ ] You can read the line, or the spoken cue is enough. [ ] The four dots fill as you throw.
-3. **Step 3.** [ ] Two dashed white circles are around your peaks, and a white line fades in and out around Suggest. [ ] They follow new throws. Tap Suggest: [ ] the green targets are where the dashed circles were.
-4. **Step 4.** [ ] The line is around Edit targets. Tap it: [ ] arrows and labels show the three drags. Try each: [ ] in a circle moves it and its mirror, [ ] its edge resizes, [ ] outside the circles moves both. [ ] The labels follow without jumping about, and none covers the clock's place or the pill. Tap Done.
-5. **Step 5.** [ ] The line is around Start, whole at the screen's edge too. Tap it: [ ] the hint goes away and the countdown starts.
-6. **Later.** Tap Edit targets with the tutorial over. [ ] No arrows or labels.
+1. **Step 1.** [x] One line in a dark pill low on the picture, with Ready and Skip. Tap Ready.
+2. **Step 2, from where you juggle.** [x] The pill does not hide your hands or the balls. [x] You can read the line, or the spoken cue is enough. [x] The four dots fill as you throw.
+3. **Step 3.** [x] Two dashed white circles are around your peaks, and a white line fades in and out around Suggest. [x] They follow new throws. Tap Suggest: [x] the green targets are where the dashed circles were.
+4. **Step 4.** [x] The line is around Edit targets. Tap it: [x] arrows and labels show the three drags. Try each: [x] in a circle moves it and its mirror, [x] its edge resizes, [x] outside the circles moves both. [x] The labels follow without jumping about, and none covers the clock's place or the pill. Tap Done.
+5. **Step 5.** [x] The line is around Start, whole at the screen's edge too. Tap it: [x] the hint goes away and the countdown starts.
+6. **Later.** Tap Edit targets with the tutorial over. [x] No arrows or labels.
 
-**Result:**
+**Result:** (2026-12-27, on the Fold) The user: all steps passed.
 
 ## N10: icon, About and the signed build (branch `feature/android-about`, built, not yet tested)
 
