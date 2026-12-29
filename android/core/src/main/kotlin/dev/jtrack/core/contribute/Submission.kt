@@ -66,6 +66,9 @@ data class SubmissionInfo(
 
 const val MAX_NOTE_LENGTH = 300
 
+/** What the submission page takes, about four minutes of video. */
+const val MAX_SUBMISSION_BYTES = 500_000_000L
+
 private const val FORMAT = "j-trak-clip-submission"
 private const val FORMAT_VERSION = 1
 private val prettyJson = Json { prettyPrint = true }

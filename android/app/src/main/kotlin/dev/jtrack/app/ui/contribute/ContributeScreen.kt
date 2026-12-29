@@ -68,6 +68,7 @@ import dev.jtrack.core.contribute.BallKind
 import dev.jtrack.core.contribute.CONSENT_TERMS
 import dev.jtrack.core.contribute.Lighting
 import dev.jtrack.core.contribute.MAX_NOTE_LENGTH
+import dev.jtrack.core.contribute.MAX_SUBMISSION_BYTES
 import dev.jtrack.core.contribute.RecordedRound
 import dev.jtrack.core.contribute.submissionFileName
 import dev.jtrack.core.contribute.submissionId
@@ -250,6 +251,14 @@ private fun ColumnScope.ClipForm(
         Text(if (watching) "Hide the video" else "Watch what you will send")
     }
     if (watching) ClipVideo(round.video)
+    if (round.sizeBytes > MAX_SUBMISSION_BYTES) {
+        Line(
+            "This round is too long to send. The limit is 500 MB, about four minutes. Please choose a shorter one.",
+            textScale,
+            color = Color.Yellow,
+        )
+        return
+    }
 
     Chips("Balls", BALL_COUNTS.toList(), details.ballCount, textScale, { "$it" }) { details = details.copy(ballCount = it) }
     Chips("Kind", BallKind.entries, details.balls, textScale, { it.label }) { details = details.copy(balls = it) }

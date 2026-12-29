@@ -36,6 +36,7 @@ import dev.jtrack.app.ui.contribute.roundLabel
 import dev.jtrack.core.contribute.BallKind
 import dev.jtrack.core.contribute.CONSENT_TERMS
 import dev.jtrack.core.contribute.Lighting
+import dev.jtrack.core.contribute.MAX_SUBMISSION_BYTES
 import dev.jtrack.core.contribute.recordedRounds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.zip.ZipFile
 import kotlin.coroutines.CoroutineContext
 
@@ -141,6 +143,15 @@ class ContributeScreenTest {
         draw("agreed")
         compose.onNodeWithText(CONSENT_TERMS[0]).performScrollTo().performClick()
         save.assertIsNotEnabled()
+    }
+
+    @Test
+    fun aRoundTooLargeForThePageCannotBeSaved() {
+        RandomAccessFile(File(folder.root, "round-20261226-140500.mp4"), "rw").use { it.setLength(MAX_SUBMISSION_BYTES) }
+        show()
+        compose.onNodeWithText("Choose").performScrollTo().performClick()
+        waitFor("too long to send")
+        compose.onNodeWithText("Save the file").assertDoesNotExist()
     }
 
     @Test
