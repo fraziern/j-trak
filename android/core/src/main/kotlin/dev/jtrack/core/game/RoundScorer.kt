@@ -100,6 +100,9 @@ class RoundScorer(
 
     /** Every peak judged in the round, low passes included, to score them again. */
     private val run = ArrayList<RunPeak>()
+
+    /** The round's peaks as they are judged now, low passes (no result) included: [autoCorrect] judges them again. */
+    val judgedPeaks: List<RunPeak> get() = run.toList()
     private val nonstop = NonstopMultiplier()
 
     /** The scale the whole round is scored with, from when it was first measured; null while it is a guess. */
