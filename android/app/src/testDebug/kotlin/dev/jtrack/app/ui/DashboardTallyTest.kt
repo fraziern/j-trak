@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -40,7 +41,7 @@ class DashboardTallyTest {
 
     private lateinit var root: View
 
-    private val round =
+    private var round =
         parseExport(File("../golden/history-export.json").readText())
             .first { it.detail != null }
             .let { it.copy(record = it.record.copy(points = 12_345, steadiness = RoundSteadiness(4.5, 0, 26.2, 4))) }
@@ -90,10 +91,16 @@ class DashboardTallyTest {
         assertEquals(tab, compose.onNodeWithText("Picture").getUnclippedBoundsInRoot())
     }
 
-    private fun fits(size: TextSize) {
+    private fun fits(
+        size: TextSize,
+        pattern: String? = null,
+    ) {
+        round = round.copy(record = round.record.copy(pattern = pattern))
         open(size.scale)
         compose.mainClock.advanceTimeBy(1000)
-        draw("tally-${size.name.lowercase()}")
+        draw("tally-${size.name.lowercase()}-${pattern ?: "balls"}")
+        compose.onNodeWithText(pattern ?: "4 balls").assertIsDisplayed()
+        compose.onNodeWithText("Round over").assertIsDisplayed()
         val tab = compose.onNodeWithText("Picture").getUnclippedBoundsInRoot()
         for (text in listOf("12345 points", "0:26.2 Streak (4x)")) {
             val at = compose.onNode(hasText(text)).getUnclippedBoundsInRoot()
@@ -143,6 +150,15 @@ class DashboardTallyTest {
     @Test
     @Config(qualifiers = "w840dp-h750dp-420dpi")
     fun theWholePictureShowsOnTheInnerScreen() = pictureFits("inner")
+
+    @Test
+    fun aPatternTakesThePlaceOfTheBallCount() = fits(TextSize.NORMAL, "552")
+
+    @Test
+    fun aLongPatternNameFits() = fits(TextSize.NORMAL, "Reverse cascade, 4 balls")
+
+    @Test
+    fun aLongPatternNameFitsWithTheLargestText() = fits(TextSize.HUGE, "Reverse cascade, 4 balls")
 
     @Test
     fun leavingTheDotsShowsAllThePointsAndTheyStay() {

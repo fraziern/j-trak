@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -56,6 +58,7 @@ import dev.jtrack.core.game.RoundDetail
 import dev.jtrack.core.game.RoundSteadiness
 import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
+import dev.jtrack.core.game.juggledText
 import dev.jtrack.core.game.metricsBlocks
 import dev.jtrack.core.game.nonstopClock
 import dev.jtrack.core.game.streakLabel
@@ -73,6 +76,10 @@ private val WIDE_CARD_DP = 700.dp
 /** The least height of the picture. */
 private val MIN_PICTURE_DP = 120.dp
 private const val PAGES = 3
+
+/** A pattern name with more characters than this is a long one. */
+private const val LONG_NAME = 8
+private val JUGGLED_MAX_DP = 160.dp
 private const val LEGEND_STOPS = 5
 private const val MIN_TEXT = 0.9f
 private const val POINTS_SP = 38
@@ -82,7 +89,7 @@ private const val POINTS_MAX_SCALE = 1.3f
 
 /**
  * The round dashboard (Android SPEC N7): swipeable cards, one for the peaks or trails on the still, one for the
- * numbers, one for the time series. [onClose] closes it. [title] is "Round over" after a round, or the date of a past
+ * numbers, one for the time series. The pattern, or the ball count, heads it. [onClose] closes it. [title] is "Round over" after a round, or the date of a past
  * round opened from the history.
  */
 @Composable
@@ -110,8 +117,18 @@ fun RoundDashboard(
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
-                    Text("${record.hits}/${record.throws} hits", color = MUTED, fontSize = 14.sp * textScale)
+                    val juggled = juggledText(record)
+                    if (juggled != null) Juggled(juggled, textScale)
+                    val hits = "${record.hits}/${record.throws} hits"
+                    if (juggled == null) {
+                        Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
+                        Text(hits, color = MUTED, fontSize = 14.sp * textScale)
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(title, color = MUTED, fontSize = 14.sp * textScale)
+                            Text(hits, color = MUTED, fontSize = 14.sp * textScale)
+                        }
+                    }
                     interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
                 }
                 PointsAndStreak(textScale, record.steadiness) { Points(record.points, detail, { dotsMs }, textScale) }
@@ -151,6 +168,24 @@ fun RoundDashboard(
             }
         }
     }
+}
+
+/** What was juggled, in large text; a long pattern name is smaller, on up to two lines. */
+@Composable
+private fun Juggled(
+    text: String,
+    textScale: Float,
+) {
+    val long = text.length > LONG_NAME
+    Text(
+        text,
+        color = Color.White,
+        fontSize = (if (long) 18 else 30).sp * minOf(textScale, POINTS_MAX_SCALE),
+        fontWeight = FontWeight.Bold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = JUGGLED_MAX_DP * minOf(textScale, POINTS_MAX_SCALE)),
+    )
 }
 
 /** The [points] with the longest nonstop time beside them, or under them, smaller, with text too large for that. */
