@@ -62,6 +62,49 @@ class AutoCorrectTest {
         assertNull(correctionShift(results(800.0 to 300.0, 800.0 to 300.0, 800.0 to 300.0, 800.0 to 300.0)))
     }
 
+    /** [n] throws in turn at each of the x positions, all left of the center line (600). */
+    private fun thrown(
+        n: Int,
+        vararg xs: Double,
+    ) = List(n) { runPeak(xs[it % xs.size], 320.0) }
+
+    @Test
+    fun oneSidedShiftCentersTheTargetsOnAPatternThatIsAllOnOneSide() {
+        assertEquals(Shift(-200.0, 20.0), oneSidedShift(thrown(8, 300.0, 500.0)))
+        assertEquals(Shift(200.0, 20.0), oneSidedShift(thrown(8, 700.0, 900.0)))
+    }
+
+    @Test
+    fun oneSidedShiftNeedsMoreThrowsAndLeavesThrowsOnBothSidesToCorrectionShift() {
+        assertNull(oneSidedShift(thrown(7, 300.0, 500.0)))
+        assertNull(oneSidedShift(thrown(8, 400.0, 800.0)))
+        assertNull(oneSidedShift(emptyList()))
+    }
+
+    @Test
+    fun oneSidedShiftDoesNotMoveForOneColumnOfThrowsWithOrWithoutAStray() {
+        assertNull(oneSidedShift(thrown(12, 465.0, 485.0)))
+        assertNull(oneSidedShift(thrown(9, 470.0) + runPeak(590.0, 320.0)))
+    }
+
+    @Test
+    fun oneSidedShiftDoesNotMoveWhenHalfOfTheThrowsHit() {
+        assertNull(oneSidedShift(thrown(8, 400.0, 500.0)))
+        assertNotNull(oneSidedShift(thrown(9, 500.0, 400.0))) // 4 of 9
+    }
+
+    @Test
+    fun oneSidedShiftMovesLargeTargetsEarlyInARealFourBallRound() {
+        val targets = TargetPair(Circle(556.0, 254.0, 114.0), Circle(785.0, 254.0, 114.0))
+        val xs = listOf(1024.0, 888.0, 975.0, 879.0, 985.0, 854.0, 965.0, 897.0)
+        val ys = listOf(318.0, 353.0, 311.0, 335.0, 274.0, 336.0, 254.0, 322.0)
+        val peaks =
+            xs.zip(ys) { x, y ->
+                runPeak(x, y).copy(targets = targets, result = evaluatePeak(peakAt(x, y), targets))
+            }
+        assertEquals(Shift(261.25, 66.0), oneSidedShift(peaks))
+    }
+
     @Test
     fun ignoresATinyShift() {
         assertFalse(isWorthMoving(Shift(3.0, 3.0), 50.0))
@@ -123,6 +166,25 @@ class AutoCorrectTest {
         assertEquals(Correction(Shift(0.0, 20.0), 0), a.take(2 + WINDOW_SEC))
         assertFalse(a.active) // corrected: nothing more is collected
         assertNull(a.take(100.0))
+    }
+
+    @Test
+    fun movesTargetsThatAreOffToOneSideOfEveryThrowOnceThereAreEnough() {
+        val a = AutoCorrector()
+        a.arm()
+        for (i in 0 until 7) a.add(runPeak(if (i % 2 == 0) 300.0 else 500.0, 320.0, i.toDouble()))
+        assertNull(a.take(7.0))
+        a.add(runPeak(500.0, 320.0, 7.0))
+        val due = a.take(7.1)!!
+        assertEquals(Correction(Shift(-200.0, 20.0), 0), due)
+        assertEquals(
+            setOf(Side.LEFT, Side.RIGHT),
+            a
+                .apply(due)
+                .after
+                .map { it.result?.side }
+                .toSet(),
+        )
     }
 
     @Test
@@ -191,10 +253,10 @@ class AutoCorrectTest {
     }
 
     @Test
-    fun rebuildRunKeepsEachThrowsTempoClassAndArcadeBonus() {
+    fun rebuildRunKeepsEachThrowsTempoClassAndMultiplier() {
         val peaks =
             listOf(
-                runPeak(400.0, 300.0, 1.0).copy(tempo = TempoClass.ON_TEMPO, bonus = 100),
+                runPeak(400.0, 300.0, 1.0).copy(tempo = TempoClass.ON_TEMPO, multiplier = 2),
                 runPeak(800.0, 300.0, 2.0).copy(tempo = TempoClass.FAST),
                 runPeak(400.0, 300.0, 3.0).copy(tempo = TempoClass.SLOW),
             )
@@ -202,6 +264,6 @@ class AutoCorrectTest {
         assertEquals(1, stats.onTempo)
         assertEquals(1, stats.fast)
         assertEquals(1, stats.slow)
-        assertEquals(100, stats.bonusPoints)
+        assertEquals(80, stats.bonusPoints) // the first throw, 10 px from the moved center, counts twice
     }
 }

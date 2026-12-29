@@ -30,6 +30,8 @@ data class FinishedRound(
     val patternText: String = "",
     /** The ball count read from the ball colors. */
     val ballsSeen: Int,
+    /** Set for a round with points by the distance in cm (SPEC N12). */
+    val steadiness: RoundSteadiness? = null,
 )
 
 /** The record and the detail of [round], marked as played on this app ([app], [APP_ANDROID] by default). */
@@ -56,6 +58,7 @@ fun storedRound(
             pattern = pattern.ifEmpty { null },
             app = app,
             stops = roundStops(round.throws, endSec),
+            steadiness = round.steadiness,
         )
     val detail =
         RoundDetail(

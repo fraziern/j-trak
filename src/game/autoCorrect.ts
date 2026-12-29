@@ -13,14 +13,21 @@ import { dropSec } from './drop';
 import { evaluatePeak, type HitResult } from './hits';
 import { roundThrow, type RoundThrow, type RoundTimeline } from './roundLog';
 import type { TempoClass } from './metronome';
+import { splitInTwo } from './practice';
 import { addBonus, addResult, emptyStats, type SessionStats } from './stats';
 import type { TargetPair } from './targets';
 
 export const windowSec = 5;
 /** A peak is found a little after its apex: a quiet stretch is only a drop this much later. */
 export const peakLagSec = 0.4;
-/** Fewest scored throws a correction is made from, at least one of them on each side. */
+/** Fewest scored throws a correction is made from, when there are some on each side. */
 export const minThrows = 4;
+/** Fewest when they are all on one side of the center line (`oneSidedShift`). */
+export const minThrowsOneSided = 8;
+/** Each group of a pattern that is all on one side has at least this share of its throws... */
+export const minGroupShare = 0.25;
+/** ...and the groups are at least this many target radii apart; else it is one column of throws. */
+export const minGroupGapRadii = 0.5;
 /** A shift smaller than this many target radii is not worth moving for. */
 export const minShiftRadii = 0.1;
 
@@ -59,6 +66,31 @@ export function correctionShift(results: readonly HitResult[]): Shift | null {
   const meanOfSideMedians = (of: (r: HitResult) => number): number =>
     (median(left.map(of)) + median(right.map(of))) / 2;
   return { dxPx: meanOfSideMedians((r) => r.dxPx), dyPx: meanOfSideMedians((r) => r.dyPx) };
+}
+
+/**
+ * The shift for targets so far off that every throw is on one side of their center line, where
+ * `correctionShift` has nothing to compare. The throws are split into a left and a right group, as
+ * Suggest targets does, and the center line goes halfway between the groups' medians, the targets
+ * to the median height. Null with too few throws, throws on both sides, a single column of
+ * throws, or half of them hits: that is someone who does throw to one side only. The peaks must share one target pair.
+ */
+export function oneSidedShift(peaks: readonly RunPeak[]): Shift | null {
+  const results = peaks.flatMap((p) => (p.result === null ? [] : [p.result]));
+  const first = results[0];
+  const targets = peaks[0]?.targets;
+  if (first === undefined || targets === undefined) return null;
+  if (results.length < minThrowsOneSided || results.some((r) => r.side !== first.side)) return null;
+  if (results.filter((r) => r.hit).length * 2 >= results.length) return null;
+  const { left, right } = splitInTwo(results.map((r) => r.peak.xPx));
+  if (Math.min(left.length, right.length) < minGroupShare * results.length) return null;
+  const leftXPx = median(left);
+  const rightXPx = median(right);
+  if (rightXPx - leftXPx < minGroupGapRadii * first.radiusPx) return null;
+  return {
+    dxPx: (leftXPx + rightXPx) / 2 - (targets.left.xPx + targets.right.xPx) / 2,
+    dyPx: median(results.map((r) => r.dyPx)),
+  };
 }
 
 export function isWorthMoving(shift: Shift, radiusPx: number): boolean {
@@ -181,7 +213,7 @@ export class AutoCorrector {
     const results = measured.flatMap((p) => (p.result === null ? [] : [p.result]));
     const first = measured.find((p) => p.result !== null);
     if (first === undefined || nowSec - first.tSec < windowSec) return null;
-    const shift = correctionShift(results);
+    const shift = correctionShift(results) ?? oneSidedShift(measured);
     if (shift === null) return null;
     this.measuring = false;
     this.corrected = true;

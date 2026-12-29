@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -101,9 +102,16 @@ import dev.jtrack.core.game.RoundPhase
 import dev.jtrack.core.game.drillLabel
 import dev.jtrack.core.game.formatClock
 
-/** The live screen's look: white on black, as in a camera app. White marks what is selected; only Start has a color. */
+/**
+ * The whole app's look: white on black, as in a camera app. White marks what is selected; only Start has a color. Every
+ * screen is dark, so without it Material's light theme draws dark text on them.
+ */
 @Composable
-internal fun ControlsTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = CONTROL_COLORS, content = content)
+internal fun JTrakTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = CONTROL_COLORS, content = content)
+
+/** White text for an outlined button: Material's gray looks switched off next to white text. */
+@Composable
+internal fun actionColors() = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
 
 private val DIM = Color(0xFFA3A3A3)
 private val SOFT = Color(0xFFC4C4C4)
@@ -128,6 +136,10 @@ private val START_COLOR = Color(0xFF00E0A0)
 /** On the cover screen; at least 72 dp high, for a thumb that comes from the phone's edge. */
 private val START_SIZE = DpSize(86.dp, 72.dp)
 private val START_SIZE_LARGE = DpSize(148.dp, 88.dp)
+
+/** The corners of a control and of Start, for the tutorial's line around them too. */
+internal val CONTROL_CORNER = 14.dp
+internal val START_CORNER = 20.dp
 private val ICON_CONTROL = DpSize(66.dp, 60.dp)
 private val TARGET_CONTROL = DpSize(86.dp, 76.dp)
 private val MODE_SIZE = DpSize(70.dp, 50.dp)
@@ -139,18 +151,19 @@ internal val SIDE_BARS_MIN_WIDTH = 640.dp
 /** The least height the controls below the picture need. */
 internal val PANEL_MIN_HEIGHT = 192.dp
 
-/** Below this width the panel's buttons are one row that scrolls sideways, Start first. */
-private val WIDE_PANEL_MIN = 640.dp
+/** Below this width the panel's buttons are one row that scrolls sideways, Start first: the four setup buttons need it beside Start. */
+private val WIDE_PANEL_MIN = 780.dp
 
-/** Left of the picture: settings, ball count and round length. Empty but as wide during a round, so the picture stays put. */
+/** Left of the picture: settings, round history, ball count and round length. Empty but as wide during a round, so the picture stays put. */
 @Composable
 internal fun SetupBar(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
 ) {
     Bar(Modifier.width(ICON_CONTROL.width)) {
-        if (g.round.phase == RoundPhase.IDLE) SetupControls(game, g, openMenu)
+        if (g.round.phase == RoundPhase.IDLE) SetupControls(game, g, openMenu, openHistory)
     }
 }
 
@@ -190,6 +203,7 @@ internal fun ControlPanel(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
     textScale: Float,
     onPlaced: (WizardStep, Rect) -> Unit,
     modifier: Modifier,
@@ -207,7 +221,7 @@ internal fun ControlPanel(
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GAP)) { ModeButtons(game, g) }
                     if (wide) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), Arrangement.spacedBy(GAP)) { SetupControls(game, g, openMenu) }
+                            Row(Modifier.weight(1f), Arrangement.spacedBy(GAP)) { SetupControls(game, g, openMenu, openHistory) }
                             StartOrStop(game, g, START_SIZE_LARGE, onPlaced)
                             Row(Modifier.weight(1f), Arrangement.spacedBy(GAP, Alignment.End)) {
                                 EditControl(game, g, onPlaced)
@@ -223,7 +237,7 @@ internal fun ControlPanel(
                             StartOrStop(game, g, START_SIZE, onPlaced)
                             EditControl(game, g, onPlaced)
                             SuggestControl(game, onPlaced)
-                            SetupControls(game, g, openMenu)
+                            SetupControls(game, g, openMenu, openHistory)
                         }
                     }
                 }
@@ -251,7 +265,7 @@ private fun RoundPanel(
             val clockSp = minOf(PANEL_TEXT_SP * textScale, most)
             RoundStats(g, clockSp)
             // The room a milestone hangs in.
-            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * (MILESTONE_SHARE + BONUS_SHARE) * LINE_HEIGHT).sp.toDp() }))
+            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * MILESTONE_SHARE * LINE_HEIGHT).sp.toDp() }))
         }
     }
 }
@@ -261,15 +275,17 @@ private const val PANEL_TEXT_SP = 84f
 /** The score's and a milestone's largest text size, as a share of the clock's. */
 private const val SCORE_SHARE = 0.75f
 private const val MILESTONE_SHARE = 1f
-private const val BONUS_SHARE = 0.5f
+
+/** The multiplier's, under the score. */
+private const val MULTIPLIER_SHARE = 0.6f
 private const val LINE_HEIGHT = 1.15f
 
-/** The height of the clock, the score and a milestone together, in clock text sizes; the clock's arrow makes its line taller. */
-private const val STACK_LINES = (1f + SCORE_SHARE + MILESTONE_SHARE + BONUS_SHARE) * LINE_HEIGHT + 0.1f
+/** The height of the clock, the score, the multiplier and a milestone together, in clock text sizes; the clock's arrow makes its line taller. */
+private const val STACK_LINES = (1f + SCORE_SHARE + MULTIPLIER_SHARE + MILESTONE_SHARE) * LINE_HEIGHT + 0.1f
 
 /**
- * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, and under that
- * the milestones as they come. The clock is [clockSp] large, or as large as there is room for.
+ * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, then the
+ * multiplier when there is one (its room is always kept, so nothing moves), and under that the milestones as they come. The clock is [clockSp] large, or as large as there is room for.
  */
 @Composable
 internal fun RoundStats(
@@ -287,6 +303,10 @@ internal fun RoundStats(
             }
             val points = "${g.summary.totalScore} pts"
             OutlinedText(points, fitted(points, width, clockSp * SCORE_SHARE))
+            val none = g.multiplier <= 1
+            Box(if (none) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                OutlinedText("${g.multiplier}x", (clockSp * MULTIPLIER_SHARE).sp)
+            }
             Milestone(g, clockSp)
         }
     }
@@ -304,7 +324,7 @@ internal fun RoundStatsPlaceholder(
 ) {
     BoxWithConstraints(modifier.alpha(PLACEHOLDER_ALPHA).clearAndSetSemantics {}) {
         val clock = if (g.round.drillSec == 0) "0:00 \u2191" else "0:00"
-        val points = "0000 pts"
+        val points = "00000 pts"
         val width = maxWidth
         Column(horizontalAlignment = Alignment.End) {
             OutlinedText(clock, fitted(clock, width, clockSp))
@@ -316,8 +336,8 @@ internal fun RoundStatsPlaceholder(
 private const val PLACEHOLDER_ALPHA = 0.55f
 
 /**
- * A milestone ("10 throws") that slides out from under the score, stays a moment and slides back up. It is as large as
- * the clock, to be read from where one juggles, with its bonus on a line of its own, which would make the text smaller.
+ * A milestone ("10 throws") that slides out from under the score and the multiplier, stays a moment and slides back up. It is as large as
+ * the clock, to be read from where one juggles.
  * It hangs below without taking room, so the score does not move.
  */
 @Composable
@@ -343,11 +363,8 @@ private fun Milestone(
         val text = milestoneText(shown)
         BoxWithConstraints(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             val size = measuredFit(text, maxWidth - OUTLINE_ROOM * 2, clockSp * MILESTONE_SHARE)
-            Column(Modifier.padding(horizontal = OUTLINE_ROOM), horizontalAlignment = Alignment.End) {
+            Box(Modifier.padding(horizontal = OUTLINE_ROOM)) {
                 OutlinedText(text, size, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
-                if (shown.points > 0) {
-                    OutlinedText("+${shown.points}", (clockSp * BONUS_SHARE).sp, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
-                }
             }
         }
     }
@@ -384,7 +401,7 @@ private const val SLIDE_MS = 280
 internal fun milestoneText(p: ArcadePopup): String =
     when (p.kind) {
         ArcadeKind.TOSSES -> "${p.count} throws"
-        ArcadeKind.STREAK -> "${p.count} in a row"
+        ArcadeKind.STREAK -> "${p.count}x points"
         ArcadeKind.GROOVE -> "${p.count} on tempo"
     }
 
@@ -478,9 +495,11 @@ private fun SetupControls(
     game: LiveGame,
     g: ControlsView,
     openMenu: () -> Unit,
+    openHistory: () -> Unit,
 ) {
     val balls = g.options.ballCount
     IconControl(ControlIcons.Settings, "Settings", "Settings", onClick = openMenu)
+    IconControl(ControlIcons.History, "History", "Round history", onClick = openHistory)
     IconControl(ControlIcons.balls(balls), "$balls balls", "Balls: $balls. Tap to change.") {
         game.changeOptions { it.copy(ballCount = nextBallCount(it.ballCount)) }
     }
@@ -503,7 +522,7 @@ private fun EditControl(
     IconControl(
         ControlIcons.Edit,
         if (editing) "Done" else "Edit targets",
-        "Edit targets",
+        if (editing) "Done, edit targets" else "Edit targets", // starts with the label on the screen
         Modifier.onGloballyPositioned { onPlaced(WizardStep.ADJUST, it.boundsInRoot()) },
         TARGET_CONTROL,
         editing,
@@ -544,7 +563,7 @@ private fun IconControl(
     Column(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CONTROL_CORNER))
             .then(press)
             .semantics { contentDescription = description },
         verticalArrangement = Arrangement.Center,
@@ -635,7 +654,7 @@ private fun RoundButton(
     Column(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(if (large) 26.dp else 20.dp))
+            .clip(RoundedCornerShape(if (large) 26.dp else START_CORNER))
             .background(color)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },

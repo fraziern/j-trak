@@ -18,8 +18,17 @@ const val WINDOW_SEC = 5.0
 /** A peak is found a little after its apex: a quiet stretch is only a drop this much later. */
 const val PEAK_LAG_SEC = 0.4
 
-/** Fewest scored throws a correction is made from, at least one of them on each side. */
+/** Fewest scored throws a correction is made from, when there are some on each side. */
 const val MIN_THROWS = 4
+
+/** Fewest when they are all on one side of the center line ([oneSidedShift]). */
+const val MIN_THROWS_ONE_SIDED = 8
+
+/** Each group of a pattern that is all on one side has at least this share of its throws... */
+const val MIN_GROUP_SHARE = 0.25
+
+/** ...and the groups are at least this many target radii apart; else it is one column of throws. */
+const val MIN_GROUP_GAP_RADII = 0.5
 
 /** A shift smaller than this many target radii is not worth moving for. */
 const val MIN_SHIFT_RADII = 0.1
@@ -43,8 +52,10 @@ data class RunPeak(
     val radiusScale: Double = 1.0,
     /** The throw rate against the metronome when it was thrown; kept so a rebuild keeps the counts. */
     val tempo: TempoClass? = null,
-    /** Arcade bonus points this throw earned; kept so a rebuild keeps them. */
-    val bonus: Int? = null,
+    /** What its points are multiplied by; it does not depend on the targets, so a rebuild keeps it. */
+    val multiplier: Int = 1,
+    /** The picture's scale it was judged with ([HitOptions.pxPerCm]). */
+    val pxPerCm: Double? = null,
 )
 
 /**
@@ -59,6 +70,30 @@ fun correctionShift(results: List<HitResult>): Shift? {
 
     fun meanOfSideMedians(of: (HitResult) -> Double): Double = (median(left.map(of)) + median(right.map(of))) / 2
     return Shift(meanOfSideMedians { it.dxPx }, meanOfSideMedians { it.dyPx })
+}
+
+/**
+ * The shift for targets so far off that every throw is on one side of their center line, where [correctionShift] has
+ * nothing to compare. The throws are split into a left and a right group, as Suggest targets does, and the center line
+ * goes halfway between the groups' medians, the targets to the median height. Null with too few throws, throws on both
+ * sides, a single column of throws, or half of them hits: that is someone who does throw to one side only. The peaks
+ * must share one target pair.
+ */
+fun oneSidedShift(peaks: List<RunPeak>): Shift? {
+    val results = peaks.mapNotNull { it.result }
+    val first = results.firstOrNull() ?: return null
+    if (results.size < MIN_THROWS_ONE_SIDED || results.any { it.side != first.side }) return null
+    if (results.count { it.hit } * 2 >= results.size) return null
+    val targets = peaks[0].targets
+    val (left, right) = splitInTwo(results.map { it.peak.xPx })
+    if (minOf(left.size, right.size) < MIN_GROUP_SHARE * results.size) return null
+    val leftXPx = median(left)
+    val rightXPx = median(right)
+    if (rightXPx - leftXPx < MIN_GROUP_GAP_RADII * first.radiusPx) return null
+    return Shift(
+        (leftXPx + rightXPx) / 2 - (targets.left.xPx + targets.right.xPx) / 2,
+        median(results.map { it.dyPx }),
+    )
 }
 
 fun isWorthMoving(
@@ -76,15 +111,19 @@ fun translatePair(
 
 /**
  * The peaks scored again as if their targets had been [shift] from where they were (each keeps the radius it was
- * thrown at). A peak that was too low may now count, and the reverse.
+ * thrown at). A peak that was too low may now count, and the reverse. [pxPerCm] is a better scale than they had, if
+ * any.
  */
 fun rescore(
     peaks: List<RunPeak>,
     shift: Shift,
+    pxPerCm: Double? = null,
 ): List<RunPeak> =
     peaks.map { p ->
         val targets = translatePair(p.targets, shift)
-        p.copy(targets = targets, result = evaluatePeak(p.peak, targets, HitOptions(radiusScale = p.radiusScale)))
+        val scale = pxPerCm ?: p.pxPerCm
+        val options = HitOptions(radiusScale = p.radiusScale, pxPerCm = scale)
+        p.copy(targets = targets, result = evaluatePeak(p.peak, targets, options), pxPerCm = scale)
     }
 
 /** The run's stats and its dashboard throws. */
@@ -102,10 +141,9 @@ fun rebuildRun(
     val throws = ArrayList<RoundThrow>()
     for (p in peaks) {
         val result = p.result ?: continue
-        stats = addResult(stats, result, p.tempo)
-        p.bonus?.let { stats = addBonus(stats, it) }
+        stats = addBonus(addResult(stats, result, p.tempo), (p.multiplier - 1) * result.score)
         // The time and segment the peak had when it was thrown, not the timeline's now.
-        throws.add(roundThrow(result, timeline).copy(tSec = p.tSec, segment = p.segment))
+        throws.add(roundThrow(result, timeline, p.multiplier).copy(tSec = p.tSec, segment = p.segment))
     }
     return RebuiltRun(stats, throws)
 }
@@ -175,6 +213,13 @@ class AutoCorrector {
         peaks.add(peak)
     }
 
+    /** The run's peaks, scored again with a better scale, take the place of those added so far. */
+    fun replace(run: List<RunPeak>) {
+        check(run.size == peaks.size) { "the same peaks, in the same order" }
+        peaks.clear()
+        peaks.addAll(run)
+    }
+
     /** At round time [nowSec], notices a drop before the correction: the measurement starts over. */
     fun checkDrop(nowSec: Double) {
         val last = lastThrowSec
@@ -199,7 +244,7 @@ class AutoCorrector {
         val results = measured.mapNotNull { it.result }
         val first = measured.firstOrNull { it.result != null }
         if (first == null || nowSec - first.tSec < WINDOW_SEC) return null
-        val shift = correctionShift(results) ?: return null
+        val shift = correctionShift(results) ?: oneSidedShift(measured) ?: return null
         measuring = false
         corrected = true
         return Correction(shift, from)

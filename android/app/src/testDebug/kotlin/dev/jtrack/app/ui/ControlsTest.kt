@@ -63,7 +63,9 @@ import java.io.File
 private const val COVER = "w960dp-h411dp-420dpi"
 private const val INNER = "w832dp-h282dp-420dpi" // the inner screen's part under the picture
 private const val SPLIT = "w400dp-h200dp-420dpi"
-private val ALL = listOf("Settings", "Start", "Edit targets", "Suggest targets", "Mode: basic", "Mode: beat", "Mode: sniper")
+private const val NARROWEST_WIDE_PANEL = "w781dp-h282dp-420dpi" // 780 dp comes out a pixel short
+private val ALL =
+    listOf("Settings", "Round history", "Start", "Edit targets", "Suggest targets", "Mode: basic", "Mode: beat", "Mode: sniper")
 
 /** The controls beside and under the picture. Each layout is also drawn to `build/controls/`, to look at. */
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +78,7 @@ class ControlsTest {
     private val game = LiveGame().also { it.onFrame(1, 1280, 720) }
     private var controls by mutableStateOf(game.snapshot().controls())
     private var menuOpened = false
+    private var historyOpened = false
     private lateinit var root: View
     private val placed = mutableMapOf<WizardStep, Rect>()
 
@@ -87,7 +90,7 @@ class ControlsTest {
     private fun showBars() =
         show {
             Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.SpaceBetween) {
-                SetupBar(game, controls) { menuOpened = true }
+                SetupBar(game, controls, { menuOpened = true }, { historyOpened = true })
                 PlayBar(game, controls) { step, at -> placed[step] = at }
             }
         }
@@ -96,13 +99,13 @@ class ControlsTest {
         show {
             ControlPanel(game, controls, {
                 menuOpened = true
-            }, textScale, { step, at -> placed[step] = at }, Modifier.fillMaxSize().background(Color.Black))
+            }, { historyOpened = true }, textScale, { step, at -> placed[step] = at }, Modifier.fillMaxSize().background(Color.Black))
         }
 
     private fun show(content: @Composable () -> Unit) =
         compose.setContent {
             root = LocalView.current
-            ControlsTheme(content)
+            JTrakTheme(content)
         }
 
     private fun press(name: String) {
@@ -172,10 +175,13 @@ class ControlsTest {
         compose.onNodeWithContentDescription("Mode: sniper").assertIsSelected()
         compose.onNodeWithContentDescription("Edit targets").assertIsOff()
         press("Edit targets")
-        compose.onNodeWithContentDescription("Edit targets").assertIsOn()
+        compose.onNodeWithContentDescription("Done, edit targets").assertIsOn()
         draw("cover-editing")
         press("Settings")
         assertTrue(menuOpened)
+        assertFalse(historyOpened)
+        press("Round history")
+        assertTrue(historyOpened)
     }
 
     @Test
@@ -203,6 +209,14 @@ class ControlsTest {
     }
 
     @Test
+    @Config(qualifiers = NARROWEST_WIDE_PANEL)
+    fun theNarrowestWidePanelHasRoomForAllItsButtons() {
+        showPanel()
+        assertLaidOut(ALL + listOf("Balls: 3. Tap to change.", "Round length: 1 min. Tap to change."))
+        draw("narrowest-wide")
+    }
+
+    @Test
     @Config(qualifiers = INNER)
     fun aRoundsClockAndScoreFitAtTheLargestTextSize() {
         showPanel(TextSize.HUGE.scale)
@@ -216,11 +230,11 @@ class ControlsTest {
         draw("inner-round-huge")
     }
 
-    private val streak = ArcadePopup(ArcadeKind.STREAK, "50 IN A ROW! +100", 50, 100)
+    private val groove = ArcadePopup(ArcadeKind.GROOVE, "", 60)
 
     private fun milestoneTop(): Float? =
         compose
-            .onAllNodesWithText("50 in a row")
+            .onAllNodesWithText("60 on tempo")
             .fetchSemanticsNodes()
             .firstOrNull()
             ?.positionInRoot
@@ -232,8 +246,12 @@ class ControlsTest {
         val score = compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot()
         val clock = compose.onNodeWithText("1:42 \u2191").getUnclippedBoundsInRoot()
         assertTrue("the score $score is under the clock $clock", score.top >= clock.bottom && score.right == clock.right)
+        compose.onNodeWithText("1x").assertDoesNotExist()
+        controls = controls.copy(multiplier = 4)
+        compose.waitForIdle()
+        assertEquals("the multiplier moves nothing", score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
         compose.mainClock.autoAdvance = false
-        controls = controls.copy(popup = streak)
+        controls = controls.copy(popup = groove)
         val tops =
             (1..12).mapNotNull {
                 compose.mainClock.advanceTimeByFrame()
@@ -243,19 +261,19 @@ class ControlsTest {
         assertTrue("it slides, step by step: $tops", tops.distinct().size > 5)
         draw("$name-sliding")
         compose.mainClock.advanceTimeBy(500)
-        val card = compose.onNodeWithText("50 in a row").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithText("60 on tempo").getUnclippedBoundsInRoot()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
-        val bonus = compose.onNodeWithText("+100", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("$bonus on $screen", bonus.bottom <= screen.bottom && bonus.right <= screen.right)
-        assertTrue("$card under $score", card.top >= score.bottom)
+        val multiplier = compose.onNodeWithText("4x").getUnclippedBoundsInRoot()
+        assertTrue("$multiplier under $score", multiplier.top >= score.bottom && multiplier.right <= screen.right)
+        assertTrue("$card under $multiplier", card.top >= multiplier.bottom)
         assertTrue("$card on $screen", card.bottom <= screen.bottom && card.left >= screen.left && card.right <= screen.right)
         assertEquals(score, compose.onNodeWithText("12340 pts").getUnclippedBoundsInRoot())
         draw("$name-milestone")
         controls = controls.copy(popup = null)
         compose.mainClock.advanceTimeBy(140)
-        compose.onNodeWithText("50 in a row").assertExists() // on its way up
+        compose.onNodeWithText("60 on tempo").assertExists() // on its way up
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("50 in a row").assertDoesNotExist()
+        compose.onNodeWithText("60 on tempo").assertDoesNotExist()
     }
 
     @Test
@@ -278,7 +296,7 @@ class ControlsTest {
         compose.waitForIdle()
         draw("placeholder")
         val area = zeros.boundsInRoot()
-        compose.onNodeWithText("0000 pts").assertDoesNotExist() // not for TalkBack
+        compose.onNodeWithText("00000 pts").assertDoesNotExist() // not for TalkBack
         val summary = controls.summary.copy(totalScore = 8_888)
         controls = controls.copy(summary = summary, round = controls.round.copy(phase = RoundPhase.RUNNING, clockSec = 48, timed = true))
         for (text in listOf("0:48", "8888 pts")) {
@@ -308,8 +326,9 @@ class ControlsTest {
 
     @Test
     fun milestonesSayWhatTheyCount() {
-        assertEquals("10 throws", milestoneText(ArcadePopup(ArcadeKind.TOSSES, "", 10, 0)))
-        assertEquals("35 on tempo", milestoneText(ArcadePopup(ArcadeKind.GROOVE, "", 35, 100)))
+        assertEquals("10 throws", milestoneText(ArcadePopup(ArcadeKind.TOSSES, "", 10)))
+        assertEquals("35 on tempo", milestoneText(ArcadePopup(ArcadeKind.GROOVE, "", 35)))
+        assertEquals("4x points", milestoneText(ArcadePopup(ArcadeKind.STREAK, "", 4)))
     }
 
     @Test

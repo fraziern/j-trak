@@ -89,4 +89,4 @@ The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.
 
 ## 6. Android app
 
-A separate native Android app is planned beside this web app (it does not replace it). Its build, signing, distribution and licensing notes are in [android/DEPLOYMENT.md](android/DEPLOYMENT.md), and its design in [android/SPEC.md](android/SPEC.md). Nothing in this file changes for it: the web build (`npm run build`) ignores `android/`, and the models in `public/models/` stay the single copy both apps use.
+A separate native Android app exists beside this web app (it does not replace it). Its build, signing, distribution and licensing notes are in [android/DEPLOYMENT.md](android/DEPLOYMENT.md), and its design in [android/SPEC.md](android/SPEC.md). Nothing in this file changes for it: the web build (`npm run build`) ignores `android/`, and the models in `public/models/` stay the single copy both apps use.

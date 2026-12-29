@@ -175,7 +175,7 @@ On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev
 On the Fold. Needs a file manager that can show the Downloads folder (the system "Files" app is enough). This checks what Export and Import say, and the files; the history screen itself is slice 5, below.
 
 1. **Save.** Play a 30 s round and tap Done. Play a second one but tap **Stop** at once, before any throw counts (a round with no scored throw is not kept).
-2. **Export.** Open the settings menu, tap **Round history**, then **Export history** (at the bottom), save to Downloads. [ ] The picker opens, the screen says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
+2. **Export.** Tap **History** on the main screen, then **Export history** (at the bottom), save to Downloads. [ ] The picker opens, the screen says "Exported 1 round". Open the file size in Files. [ ] It is a few hundred KB (the still is in it).
 3. **Import the same file.** In the history, tap **Import history** and pick that file. [ ] It says "Nothing new: all 1 rounds are already here".
 4. **Import from the PC.** On the PC play a round on the web app, open Round history, **Export**, copy the file to the phone (cable, or any file share). Tap **Import history** and pick it. [ ] The screen says how many rounds it added. Export again. [ ] The new file holds the phone's rounds and the PC's.
 5. **Back to the web.** Copy the phone's export to the PC. In the web app, Round history, **Import…**. [ ] The phone's round is added; its totals match. Open it. (The dashboard opens, the throws are there. Known: the phone's coordinates and the picture are the phone's.)
@@ -190,8 +190,8 @@ On the Fold. Needs a file manager that can show the Downloads folder (the system
 
 On the Fold, cover screen first, then the inner screen. Play three rounds of 30 s or longer so the comparison has something to compare with.
 
-1. **After a round.** [ ] The dashboard replaces the old summary a moment after the round ends. The header says the points and hits, and has **Picture**, **Numbers** and **Done**.
-2. **Peaks.** [ ] The picture is the frame from the start of the round, dimmed, cropped to your throws and the two circles. Dots go from pale yellow (early) to deep purple (late). [ ] The circles and the guide line between them are where you set them. [ ] **The sides are right:** the dot cluster over the circle you threw to is where you threw (the picture is mirrored like the live one). Tap a dot: [ ] it says the time, left or right, hit or miss and the offset ("0.4 high, 0.2 left").
+1. **After a round.** [ ] The dashboard replaces the old summary a moment after the round ends. The header says in large text the pattern, or the ball count, then the points and hits, and has **Picture**, **Numbers** and **Done**.
+2. **Peaks.** [ ] The picture is the frame from the start of the round, dimmed, cropped to your throws and the two circles. [ ] Both circles are fully in sight without scrolling, also in **Trails**. Dots go from pale yellow (early) to deep purple (late). [ ] The circles and the guide line between them are where you set them. [ ] **The sides are right:** the dot cluster over the circle you threw to is where you threw (the picture is mirrored like the live one). Tap a dot: [ ] it says the time, left or right, hit or miss and the offset ("0.4 high, 0.2 left").
 3. **Trails.** Tap **Trails**. [ ] Every counted throw is a path: cyan for left to right on screen, orange for right to left. They match how you threw. Tap a path: [ ] it says its time and direction.
 4. **Swipe.** Swipe left on the picture, or tap **Numbers**. [ ] Blocks: Accuracy and score, Tempo, Consistency, Change over time. Scroll down to see all. [ ] The score, hits, accuracy and drops agree with what the screen showed during the round.
 5. **Earlier rounds.** After the second and third round: [ ] "Change over time" compares with the earlier rounds of the same length ("Against the average of 2 earlier rounds").
@@ -223,7 +223,7 @@ On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall,
 
 ## N7 slice 5: the history screen (round cards tested 2026-12-23; the rest not yet tested)
 
-On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it from the settings menu, **Round history**.
+On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it with **History** on the main screen.
 
 1. **Totals.** [ ] The tiles say rounds, best points, average points, accuracy, last 5 rounds (with the trend) and longest run. [ ] The round count is the rounds you played on the phone. If you imported web rounds, a **Played in** switch shows **This app** and **The web app**: [ ] tapping each changes every number, and the two are never added together.
 2. **Filters.** Tap a length (**0:30**), a ball count, a pattern. [ ] Tiles, line charts and rounds all follow; the practice calendar does not change. A ball count with no round is grayed out. Tap **All** to clear.
@@ -294,14 +294,14 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 
 ## N8 slice 4: trail looks (built, not yet tested)
 
-1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet or Psychedelic (the web has them). [ ] Ball color: a tail in the ball's color. [ ] Beads: dots in the ball's color, smaller away from the ball. [ ] Neon: a thin bright line in a faint halo. [ ] Off: none.
-2. **The ball stays visible.** [ ] They all end just behind the ball.
-3. **Saved.** Pick Neon, close the app and open it again. [ ] Still Neon.
+1. **Looks.** In the settings sheet, under Trails behind the balls, try each look between rounds while juggling. [ ] There is no Comet or Psychedelic (the web has them). [ x] Ball color: a tail in the ball's color. [x] Beads: dots in the ball's color, smaller away from the ball. [x] Neon: a thin bright line in a faint halo. [x] Off: none.
+2. **The ball stays visible.** [x] They all end just behind the ball.
+3. **Saved.** Pick Neon, close the app and open it again. [ x] Still Neon.
 4. **Beat.** In a Beat round, [ ] the trails stay the same with each tick; only the circles pulse.
 5. **Beside the web app.** Open the web app with the same looks (its Trails menu). [ ] They look alike. Note any that do not.
 6. **Frame time.** [x] Measured 2026-12-23 in a release build: within the 16 ms budget (numbers in SPEC.md, N8).
 
-**Result:** (write here)
+**Result:** some trails were problematic or not useful so got rid of them.
 
 ---
 
@@ -431,7 +431,7 @@ Menu button, scroll to **Advanced**. Tracker details on.
 4. **Round.** Play a round at 1/100 with **Record the camera in rounds** on. [ ] Capture fps stays near 60. The round log's `meta.camera` says 1/100.
 5. **Saved and back.** Close the app and reopen. [ ] It still reads 1/100 and the panel says fixed within about a second. Set Auto: [ ] the panel says auto again.
 
-**Result:** Room 1 shutter 1/120s, iso 3926 auto.
+**Result:** passed. Room 1 shutter 1/120s, iso 3926 auto.
 
 ## Recording: no leftover frame from the last round (branch `exp/android-tracker-rise`, tested 2026-12-22)
 
@@ -455,26 +455,39 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 5. **Unfold.** [ ] The picture fills the width, with the controls under it. [ ] In a round the clock and score are large under the picture. [ ] The dashboard afterwards fills the screen.
 6. **Half folded on a table.** [ ] The picture is above the hinge and all the controls below it, also in a round.
 7. **Fold and unfold during a round.** [ ] The round goes on, and its clock and score stay.
-8. **Tutorial.** Settings, Reset app, then follow it on both screens. [ ] Each ring is around the right button, and its label is on the screen.
+8. **Tutorial.** Replaced by "Tutorial as hints" below.
 9. **Placeholder (cover screen).** [ ] Between rounds a faded "0:00" and "0000 pts" are at the top right, where the clock and score come in the round. [ ] A target under them can still be dragged.
 10. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the rainbow (or not). [ ] The clock, score and milestones, now without a background, still read against a bright wall.
 
 **Result:**
 
+## Tutorial as hints (passed)
+
+Settings, **Reset app**, then follow the tutorial, on the cover screen and again unfolded.
+
+1. **Step 1.** [x] One line in a dark pill low on the picture, with Ready and Skip. Tap Ready.
+2. **Step 2, from where you juggle.** [x] The pill does not hide your hands or the balls. [x] You can read the line, or the spoken cue is enough. [x] The four dots fill as you throw.
+3. **Step 3.** [x] Two dashed white circles are around your peaks, and a white line fades in and out around Suggest. [x] They follow new throws. Tap Suggest: [x] the green targets are where the dashed circles were.
+4. **Step 4.** [x] The line is around Edit targets. Tap it: [x] arrows and labels show the three drags. Try each: [x] in a circle moves it and its mirror, [x] its edge resizes, [x] outside the circles moves both. [x] The labels follow without jumping about, and none covers the clock's place or the pill. Tap Done.
+5. **Step 5.** [x] The line is around Start, whole at the screen's edge too. Tap it: [x] the hint goes away and the countdown starts.
+6. **Later.** Tap Edit targets with the tutorial over. [x] No arrows or labels.
+
+**Result:** (2026-12-27, on the Fold) The user: all steps passed.
+
 ## N10: icon, About and the signed build (branch `feature/android-about`, built, not yet tested)
 
 The new application ID makes this another app than the J-Trak from before 2026-12-25: that one stays, with its history.
 
-1. **Icon.** Install the debug build. [ ] The J-Trak with the green ring is in the app list and on the home screen, and reads well at that size. [ ] It also looks right with themed icons on, if you use them.
-2. **About.** Settings, scroll down, **About and licenses**. [ ] It shows the version and a commit. [ ] **Source code** opens that commit on GitHub (only for a pushed commit). [ ] Every license opens, and the long "Software inside ONNX Runtime" scrolls smoothly. [ ] Back closes the license, then the screen, and the camera picture is there.
-3. **History.** Export the history in the old app and import it in the new one. [ ] The rounds are all there.
-4. **Signed build.** Android does not install it over a debug build: export the history, uninstall the debug build, then `adb -s RFCY715QAPR install android/app/build/outputs/apk/release/app-release.apk`. [ ] It installs, the camera starts, and a round plays with sounds and is saved. [ ] The imported history is there.
+1. **Icon.** Install the debug build. [x ] The J-Trak with the green ring is in the app list and on the home screen, and reads well at that size. [ x] It also looks right with themed icons on, if you use them.
+2. **About.** Settings, scroll down, **About and licenses**. [ x] It shows the version and a commit. [ x] **Source code** opens that commit on GitHub (only for a pushed commit). [x ] Every license opens, and the long "Software inside ONNX Runtime" scrolls smoothly. [ x] Back closes the license, then the screen, and the camera picture is there.
+3. **History.** Export the history in the old app and import it in the new one. [ x] The rounds are all there.
+4. **Signed build.** Android does not install it over a debug build: export the history, uninstall the debug build, then `adb -s RFCY715QAPR install android/app/build/outputs/apk/release/app-release.apk`. [ x] It installs, the camera starts, and a round plays with sounds and is saved. [x ] The imported history is there.
 
-**Result:**
+**Result:** passed
 
 ---
 
-## N10b: Help improve tracking (branch `claude/dreamy-maxwell-ohs865`, built, not yet tested)
+## N10b: Help improve tracking (branch `feature/android-contribute`, built, not yet tested)
 
 A debug build shows it without a submission page. Allow 10 minutes; one juggled round of about a minute.
 
@@ -488,3 +501,21 @@ A debug build shows it without a submission page. Allow 10 minutes; one juggled 
 8. **Reset stops recording.** With **Record the camera in rounds** on, Settings, **Reset app**, then play a short round. [ ] The switch is off, and the round is not in the list. (Until 2026-12-27 it was still recorded.)
 
 **Result:**
+
+---
+
+## N12: points in cm and the nonstop multiplier (accepted 2026-12-28; the unticked items were not tried or not reported one by one)
+
+Use the same balls, pattern and phone place throughout.
+
+1. **Multiplier.** Play a 60 s round without a stop. [ ] After 10 s "2x points" slides out like "10 throws", with its own sound, and 2x stays under the score. [ ] After 20 s the same for 4x, with another sound. [ ] You can read it from where you juggle, and it covers nothing you need.
+2. **One drop at 4x.** Drop once and go on. [ ] 4x falls to 2x about 2 s after the drop. [ ] It is back at 4x, with a popup, 10 s after you go on. [ ] If it stays at 4x, picking up the ball made false peaks: note it here.
+3. **Many stops.** Stop often in one round. [ ] The points never go down, and the total feels fair. Points:
+4. **Target size.** Play two 30 s rounds with small targets and two with large ones, juggling the same way. [ ] The points are close, while the hits differ. Points:
+5. **Length.** Play 30 s and 60 s the same way. [ ] The longer one is worth clearly more. Points:
+6. **The number over the target.** [ ] It gets larger at 2x and 4x. [ ] Near misses add points too.
+7. **Dashboard, Numbers.** [ ] Points from the throws and from 2x and 4x add up to the total.
+   - **Counting up.** When a round ends, [ ] the points count up from 0 as the dots appear on the picture, and end at the round's score with the last dot. [ ] The large number is easy to read and the pace feels right (up to 10 s for a long round). [ ] The longest streak beside the points ("0:26.2 Streak (4x)") is right. [ ] Going to another tab and back does not start them over.
+8. **History.** [ ] The Points chart has only the new rounds (if it is missing, switch it on in the history's chart settings).
+
+**Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12. (2026-12-28) Six 30 s rounds with one or more stops: "everything felt good" (user). 4x was not reached, and the targets were all 10 to 15 cm in radius.

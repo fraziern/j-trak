@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PopupQueueTest {
-    private fun popup(text: String) = ArcadePopup(ArcadeKind.TOSSES, text, 10, 0)
+    private fun popup(text: String) = ArcadePopup(ArcadeKind.TOSSES, text, 10)
 
     @Test
     fun popupsThatFireTogetherStartASpaceApart() {

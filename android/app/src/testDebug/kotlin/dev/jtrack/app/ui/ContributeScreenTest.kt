@@ -109,7 +109,7 @@ class ContributeScreenTest {
         setContent {
             root = LocalView.current
             CompositionLocalProvider(LocalUriHandler provides uris, LocalActivityResultRegistryOwner provides picker) {
-                ControlsTheme { ContributeScreen(contributions, 1f, 4, false, {}, {}, Modifier.fillMaxSize(), PAGE) }
+                JTrakTheme { ContributeScreen(contributions, 1f, 4, false, {}, {}, Modifier.fillMaxSize(), PAGE) }
             }
         }
         waitFor("Choose")

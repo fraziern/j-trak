@@ -24,6 +24,8 @@ internal object ControlIcons {
             else -> threeBalls
         }
 
+    /** Bars of a chart: a clock, the usual sign for a history, would look like [Timer]. */
+    val History = lineIcon("History", "M3.5 20.5H20.5M7 16.5V12M12 16.5V4.5M17 16.5V8.5")
     val Timer = lineIcon("Timer", "M12 13.5V9.5M9.5 2.5H14.5" + circle(12f, 13.5f, 7.5f))
     val Edit = lineIcon("Edit", "M4 20L5 15.5L16 4.5L19.5 8L8.5 19ZM13.5 7L17 10.5")
 

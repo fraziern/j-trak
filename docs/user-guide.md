@@ -1,6 +1,6 @@
 # User guide
 
-How each part of J-Trak behaves. To get started, see the [README](../README.md).
+How each part of J-Trak behaves. To get started, see the [README](../README.md). This guide is about the web app; the Android app has [its own section](#android-app).
 
 Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate on 1080p60 clips.
 
@@ -20,7 +20,7 @@ Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate o
 
 - **Setting up** (no pattern box to draw): throw a few; whenever no round is running, each apex leaves a dot that fades over 30 s (the **Throw dots fade** slider under Advanced). Click **Suggest targets** (4 or more dots): the targets appear at the middle of those dots, mirrored about the middle of your pattern. Then move them if needed: drag a circle to move both (mirrored), drag its edge to resize, **Shift-drag anywhere to shift both targets together** across the screen. (You can also drag them during a round: it carries on, without auto-correct.) Once there are targets, throws between rounds also flash hit or miss and sound their tone, so you can warm up against them, but they earn no points and the score is hidden. To set the targets again, throw a few more and click **Suggest targets** again. **Start** counts down 5 s so you can get back in position, then clears the dots and starts scoring. Under the hood the targets hang on a pattern box that Suggest makes from your throws and keeps hidden (1.5 times as wide as their spread, which is what the radius is a fraction of); the **Pattern box** switch is optional, to draw or adjust one yourself.
 - **Target size**: drag a circle's edge to resize both circles; the **Target radius** slider under **Advanced** does the same (10% of the pattern box width to start). It is saved with the setup. The **Targets** switch is in Display, with a reset icon (↺) that puts the targets back to their default place and size.
-- **Auto-correct targets** (the **A** button next to Reset targets in the Display group; lit when on, on by default): once in each round or untimed run, 5 s after the first scored throw (later if there are fewer than 4, or none on one side; a drop, 2 s without a throw, before then starts the wait over), both targets glide together to fit where your throws are peaking, with a “Targets adjusted” message. It does not run again after later drops. The throws it measured are scored again against the new position, which is saved. Spacing and size do not change, and only hits and misses are used: a throw more than a radius below a circle does not count, so targets set far above your throws stay put.
+- **Auto-correct targets** (the **A** button next to Reset targets in the Display group; lit when on, on by default): once in each round or untimed run, 5 s after the first scored throw (later if there are fewer than 4; if they are all on one side of the middle between the circles, it takes at least 8 and centers the targets on your pattern, but does nothing if you really throw to one side only; a drop, 2 s without a throw, before then starts the wait over), both targets glide together to fit where your throws are peaking, with a “Targets adjusted” message. It does not run again after later drops. The throws it measured are scored again against the new position, which is saved. Spacing and size do not change, and only hits and misses are used: a throw more than a radius below a circle does not count, so targets set far above your throws stay put.
 - **Tracking zone:** once there is a pattern box (drawn, or made by **Suggest targets**), the tracker ignores, from **Start** to the end of the round, balls and color blobs far from it: more than 0.6 box widths to a side, 0.75 box heights above or 1.5 below. The tracker HUD (H) draws the zone as a dashed amber rectangle (faded between rounds, when it ignores nothing) and counts what it dropped (`zone`); detector boxes outside it are drawn faintly. It also stretches to take in targets dragged away from the box. The box is saved across reloads and carries over to another clip or camera, so if you or the camera moved or the framing differs, balls outside the old zone are ignored in a round: click **Clear box**, throw a few and Suggest again.
 
 ## Rounds and results
@@ -54,7 +54,83 @@ The detector (settings drawer) runs a YOLO model in your browser on WebGPU, fall
 - **The installed app shows `ERR_CONNECTION_REFUSED`:** it was probably installed from the dev server (`localhost:5173`), which has no offline cache, or its cache is missing. Install it from a production build as in the [README](../README.md#installing).
 - **Reporting a bad track:** with the tracker HUD on or off, **Save track log** in the settings drawer downloads a JSON record of what the tracker saw and decided (positions only, no video). Press it right after the problem, so the moment is easy to find.
 
-## Android app: sending in a video
+## Android app
+
+The native app does what the web app does, with controls made for touch. It has been tested on one phone, a Galaxy Z Fold 7, mostly on its cover screen. To install it, see the [README](../README.md#android-app).
+
+### Setting up
+
+The app starts with a short tutorial, spoken as well as shown (**Skip** ends it). A thin white line marks the button to tap next:
+
+1. **Prop up the phone** in landscape, with the front camera aimed at where you will juggle, and allow the camera. Tap **Ready**.
+2. **Throw a few times.** Between rounds nothing is scored; each throw leaves a dot at its peak, which fades.
+3. **Tap Suggest** once there are at least 4 dots. The two targets go where your throws peaked; dashed circles show where beforehand.
+4. **Adjust them** if you like: tap **Edit targets**, then drag a circle to move both, drag its edge or pinch to resize them, or drag elsewhere on the picture to shift them together. Tap **Done**.
+5. **Tap Start** and step back while it counts down.
+
+Holding still on the picture for about a second between rounds puts the targets back at their default place. To start over completely, use **Reset app** at the end of the settings: it clears the targets and settings and shows the tutorial again, and keeps your saved rounds.
+
+### Playing a round
+
+- **Mode:** **Basic** scores your throws. **Beat** adds a metronome and rewards an even throw rate close to its tempo, not landing on the ticks. **Sniper** shrinks the targets over the last 20 seconds of a timed round.
+- **Balls and length:** tap the ball icon to change between 3, 4 and 5 balls, and the clock icon for the round length: 30, 60, 90, 120 or 180 seconds, or untimed (∞), which runs until you tap **Stop**.
+- **In a round,** only **Stop**, the clock and the score show. Each scored throw leaves a dot at its peak, or a cross for a miss, which fades over 30 seconds. Milestones, such as "10 throws", slide out under the score.
+- **Points:** each throw earns up to 100 points by how close its peak is to the target's center, in real centimeters: about 88 at 4 cm, 61 at 8 cm and 32 at 12 cm. Near misses earn too, and the size of the targets makes no difference.
+- **Multiplier:** juggle 10 seconds without stopping and every throw counts double (**2x**); after 20 seconds, four times (**4x**). It shows under the score. A stop of 1.5 seconds takes it one step down, and the next step needs 10 seconds again. You never lose points you have.
+- **Interruptions:** a phone call, leaving the app or losing the camera ends the round early. The dashboard says why.
+
+### After a round
+
+The top shows the pattern you set, or the number of balls. The points count up as the dots appear, beside your longest streak without a stop and the multiplier it reached. The dashboard has three tabs:
+
+- **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). It is cropped to your throws and the targets, and all of it fits on the screen. Tap a dot or path for its details.
+- **Numbers:** score, accuracy, left and right, spread and tempo, and how the round compares with earlier ones.
+- **Charts:** height, sideways offset and tempo over the round. Pinch to zoom the time, drag to move, double tap to reset.
+
+### Round history
+
+Tap **History** on the main screen. The newest 1000 rounds are kept on the phone.
+
+- Tap a round to open its dashboard again. The menu on its card edits its ball count and pattern, or deletes it.
+- The buttons at the top limit the list, for example to one round length or ball count.
+- **Customize** chooses the charts: spread, accuracy and a practice calendar to start with, and tempo, longest run and beat steadiness if you want them.
+- **Export history** saves every round to a file you choose, and **Import history** adds the rounds from one; rounds already there are skipped. Files from the web app work too, and its rounds are then listed under **The web app**.
+
+**Uninstalling the app deletes its history.** Export it first.
+
+### Settings
+
+The settings button opens a panel; tap outside it to close it. Besides the round settings above:
+
+| Setting                       | What it does                                                                               | At first   |
+| ----------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
+| Tempo, Match my throws        | Beat mode only: the metronome's BPM (40 to 420), or set from your last throws              |            |
+| Pattern                       | A name or siteswap saved with your rounds. A siteswap for 3 to 5 balls also sets **Balls** | empty      |
+| Text size                     | The clock, score and countdown: Normal, Large or Huge                                      | Normal     |
+| Countdown                     | 3, 5 or 10 seconds before a round                                                          | 5 s        |
+| Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                        | on         |
+| Double tap starts a round     | Double tap the picture instead of **Start**                                                | off        |
+| Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                      | on         |
+| Milestone messages and sounds | "10 throws", "2x points" and on-tempo runs                                                 | on         |
+| Sound on a miss               | A sound for each scored miss                                                               | off        |
+| Trails behind the balls       | Off, Ball color, Beads or Neon                                                             | Ball color |
+| Mirror the picture            | Shows the picture as a mirror does                                                         | on         |
+| Buzz on hit and miss          | A short vibration for each                                                                 | on         |
+
+Under **Advanced**:
+
+- **Tracker details** shows the frame rate, detection rate, temperature and the detector's boxes.
+- **Beep delay** (150 ms at first) plays each hit or miss sound that long after the top of the throw, so the sounds keep a steady time. With less delay, peaks that are found late sound late.
+- **Shutter** (automatic at first) sets a faster shutter, which blurs the balls less but makes the picture grainier. Pick it in the light you will juggle in.
+- **Record the camera in rounds** saves a video of each round on the phone, about 120 MB a minute. It is meant for development; leave it off otherwise.
+
+### Troubleshooting
+
+- **"The camera is off for J-Trak":** tap **Allow the camera**, or **Open settings**, then Permissions, then Camera.
+- **"another app is using the camera"** or **"the phone has the camera switched off":** close the other app, or turn camera access back on in the phone's quick settings.
+- **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows LED balls that are lit; unlit ones are not found reliably.
+
+### Sending in a video
 
 If the app misses throws or mixes up balls, a video of it helps to improve the detection. The app sends nothing by itself: it saves a file, and you send it.
 
@@ -67,9 +143,13 @@ _Not open yet: the page to send videos to is still being set up, and release bui
 
 Recordings stay on your phone until you press **Delete** beside them, so switch recording off when you are done.
 
+### Privacy
+
+The app has no network permission, so no video, picture or round can leave the phone through it. A file leaves the app only when you export the history or save a recorded round to send in.
+
 ## Android app: heat in long rounds
 
-The Android app is still in development and has no guide of its own yet. Tracking works the processor hard, so the phone gets warm in a round and then looks for the balls less often. Measured on a Galaxy Z Fold 7, on battery and starting cool: about 19 times per second at first and about 15 after three to four minutes. In a 12-minute round limited to 15 per second it was still 14 at the end. Rounds at 12 to 14 per second still caught nearly every throw.
+Tracking works the processor hard, so the phone gets warm in a round and then looks for the balls less often. Measured on a Galaxy Z Fold 7, on battery and starting cool: about 19 times per second at first and about 15 after three to four minutes. In a 12-minute round limited to 15 per second it was still 14 at the end. Rounds at 12 to 14 per second still caught nearly every throw.
 
 - **Start cool, and unplug the phone.** Charging warms it, and a warm phone slows down sooner.
 - **Rest between rounds.** While no balls move between rounds, the app looks for them only 5 times per second, which lets the phone cool down.

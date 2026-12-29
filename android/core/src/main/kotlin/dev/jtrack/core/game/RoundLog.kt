@@ -22,7 +22,12 @@ data class RoundThrow(
     val upRadii: Double,
     /** Offset from the target center in target radii: away from the pattern's center line is positive. */
     val outRadii: Double,
-)
+    /** What its [score] was multiplied by for juggling nonstop (SPEC N12); 1 for the web's points. */
+    val multiplier: Int = 1,
+) {
+    /** What it added to the round's points. */
+    val points: Int get() = multiplier * score
+}
 
 /**
  * Seconds of footage since [reset], from frame media times. Media time itself will not do: a clip loops or is sought
@@ -64,6 +69,7 @@ class RoundTimeline {
 fun roundThrow(
     result: HitResult,
     timeline: RoundTimeline,
+    multiplier: Int = 1,
 ): RoundThrow {
     val peak = result.peak
     return RoundThrow(
@@ -76,5 +82,6 @@ fun roundThrow(
         yPx = peak.yPx,
         upRadii = -result.dyPx / result.radiusPx,
         outRadii = (if (result.side == Side.LEFT) -result.dxPx else result.dxPx) / result.radiusPx,
+        multiplier = multiplier,
     )
 }

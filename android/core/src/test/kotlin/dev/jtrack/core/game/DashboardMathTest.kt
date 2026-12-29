@@ -25,7 +25,11 @@ class DashboardMathTest {
 
     @Test
     fun cropShowsAtLeast35PercentOfTheWidthWithTheFrameShape() {
-        assertEquals(CropRect(416.0, 174.0, 448.0, 252.0), cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0))
+        val r = cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0)
+        assertEquals(416.0, r.xPx, 1e-9)
+        assertEquals(174.0, r.yPx, 1e-9)
+        assertEquals(448.0, r.widthPx, 1e-9)
+        assertEquals(252.0, r.heightPx, 1e-9)
     }
 
     @Test
@@ -37,6 +41,24 @@ class DashboardMathTest {
         assertTrue(r.xPx + r.widthPx >= 950)
         assertTrue(r.widthPx <= 1280)
         assertEquals(1280.0 / 720.0, r.widthPx / r.heightPx, 1e-9)
+    }
+
+    @Test
+    fun cropTakesTheShapeOfAWideSpaceAndHoldsTheDotsAndTargets() {
+        val targets = TargetPair(Circle(560.0, 200.0, 80.0), Circle(720.0, 200.0, 80.0))
+        val r = cropRect(listOf(Pt(600.0, 90.0), Pt(700.0, 310.0)), targets, 1280.0, 720.0, aspect = 3.0)
+        assertEquals(3.0, r.widthPx / r.heightPx, 1e-9)
+        assertEquals(220.0 * 1.3, r.heightPx, 1e-9)
+        assertTrue(r.yPx <= 90 && r.yPx + r.heightPx >= 310)
+        assertTrue(r.xPx <= 480 && r.xPx + r.widthPx >= 800)
+    }
+
+    @Test
+    fun cropIsNoWiderThanTheFrameAndNoNarrowerThanItsShape() {
+        val tall = cropRect(listOf(Pt(600.0, 50.0), Pt(700.0, 650.0)), null, 1280.0, 720.0, aspect = 3.0)
+        assertEquals(CropRect(0.0, 0.0, 1280.0, 720.0), tall)
+        val portrait = cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0, aspect = 0.5)
+        assertEquals(1280.0 / 720.0, portrait.widthPx / portrait.heightPx, 1e-9)
     }
 
     @Test
@@ -102,13 +124,13 @@ class DashboardMathTest {
     }
 
     @Test
-    fun dotsAreAddedOneLeftAndOneRightAtEachStepEvery40Ms() {
+    fun dotsAreAddedOneLeftAndOneRightAtEachStep() {
         val sides = listOf(Side.LEFT, Side.RIGHT, Side.LEFT, Side.LEFT, Side.RIGHT)
         assertEquals(DotSchedule(listOf(0, 0, 1, 2, 1), DOT_STEP_MS), dotSchedule(sides.map { throwAt(0.0, 0.0, it) }))
     }
 
     @Test
-    fun aLongRoundsDotsFitIn5sTheLastPopIncluded() {
+    fun aLongRoundsDotsFitIn10sTheLastPopIncluded() {
         val throws = (0 until 1000).map { throwAt(0.0, 0.0, if (it % 2 == 0) Side.LEFT else Side.RIGHT) }
         val (steps, stepMs) = dotSchedule(throws)
         assertEquals(DOTS_MAX_MS, steps.max() * stepMs + DOT_POP_MS, 1e-9)
@@ -117,5 +139,25 @@ class DashboardMathTest {
     @Test
     fun dotScheduleIsEmptyForNoThrows() {
         assertEquals(DotSchedule(emptyList(), DOT_STEP_MS), dotSchedule(emptyList()))
+    }
+
+    @Test
+    fun thePointsCountUpWithTheDots() {
+        val throws = listOf(Side.LEFT, Side.RIGHT, Side.LEFT).map { throwAt(0.0, 0.0, it) }
+        val multiplied = throws.dropLast(1) + throws.last().copy(multiplier = 4) // 50 + 50, then 200
+        val schedule = dotSchedule(multiplied)
+
+        fun at(
+            ms: Double,
+            total: Int = 300,
+        ) = talliedPoints(multiplied, schedule, ms, total)
+        assertEquals(0, at(0.0))
+        assertEquals("the first pair, half in", 50, at(DOT_POP_MS / 2))
+        assertEquals("the pair is in, the third half", 200, at(DOT_STEP_MS + DOT_POP_MS / 2))
+        assertEquals(300, at(schedule.endMs))
+        assertEquals(300, at(Double.POSITIVE_INFINITY))
+        assertEquals("an older round's bonus counts up too", 400, at(schedule.endMs, 400))
+        assertEquals(66, at(DOT_POP_MS / 2, 400))
+        assertEquals("nothing to count", 100, talliedPoints(emptyList(), dotSchedule(emptyList()), 0.0, 100))
     }
 }

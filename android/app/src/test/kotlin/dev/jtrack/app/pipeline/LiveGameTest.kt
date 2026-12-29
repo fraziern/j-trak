@@ -4,6 +4,7 @@ import dev.jtrack.core.detect.Box
 import dev.jtrack.core.detect.Detection
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.ArcadeKind
+import dev.jtrack.core.game.ArcadePopup
 import dev.jtrack.core.game.FinishedRound
 import dev.jtrack.core.game.Place
 import dev.jtrack.core.game.RoundMode
@@ -58,8 +59,8 @@ class LiveGameTest {
 
                 override fun start() = Unit
 
-                override fun popup(kind: ArcadeKind) {
-                    popupSounds.add(kind)
+                override fun popup(popup: ArcadePopup) {
+                    popupSounds.add(popup.kind)
                 }
 
                 override fun miss() {
@@ -79,12 +80,16 @@ class LiveGameTest {
         for (frame in fromSec * FPS until toSec * FPS) juggleFrame(frame)
     }
 
-    private fun juggleFrame(frame: Int) {
+    private fun juggleFrame(
+        frame: Int,
+        apexYPx: Double = 200.0,
+        gravityPxPerS2: Double = 2400.0,
+    ) {
         val sec = frame.toDouble() / FPS
         val u = sec % 1.0
         val goingRight = sec.toInt() % 2 == 0
         val x = if (goingRight) 340 + 200 * u else 940 - 200 * u
-        val y = 200 + 2400 * (u - 0.5) * (u - 0.5) / 2
+        val y = apexYPx + gravityPxPerS2 * (u - 0.5) * (u - 0.5) / 2
         frameAt(sec)
         game.onDetections(
             (sec * 1e9).toLong() + 1,
@@ -103,6 +108,27 @@ class LiveGameTest {
         val targets = game.snapshot().targets!!
         assertEquals(440.0, targets.left.xPx, 20.0)
         assertEquals(840.0, targets.right.xPx, 20.0)
+    }
+
+    @Test
+    fun theTutorialPreviewsExactlyWhatSuggestTargetsMakes() {
+        juggle(0, 8)
+        assertNull("only in the tutorial", game.snapshot().suggestion)
+        game.tutorialOn = true
+        val before = game.snapshot()
+        assertNull("a preview makes no targets", before.targets)
+        game.suggestTargets()
+        val after = game.snapshot()
+        assertNotNull(after.targets)
+        assertEquals(after.targets, before.suggestion)
+        assertNull("the targets are there now", after.suggestion)
+    }
+
+    @Test
+    fun theTutorialPreviewsNothingWithTooFewThrows() {
+        game.tutorialOn = true
+        juggle(0, 2)
+        assertNull(game.snapshot().suggestion)
     }
 
     @Test
@@ -181,6 +207,61 @@ class LiveGameTest {
     }
 
     @Test
+    fun aRoundsPeaksFadeAsSlowlyAsTheDotsBetweenRounds() {
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        juggle(8, 16)
+        frameAt(23.0) // 7 s after the last throw: the flashes are long gone
+        val view = game.snapshot()
+        assertEquals(RoundPhase.RUNNING, view.round.phase)
+        assertTrue(view.feedback.isEmpty())
+        assertEquals("every scored throw", view.summary.scored, view.roundMarks.size)
+        assertEquals(view.summary.hits, view.roundMarks.count { it.hit == true })
+        // The newest is about 7 s old, of the 30 s both take to fade.
+        assertEquals(1 - 7 / 30.0, view.roundMarks.last().alpha, 0.04)
+        assertTrue("for Suggest targets only throws between rounds count", view.marks.isEmpty())
+        game.stopRound()
+        game.interrupt("the round is closed at once")
+        assertTrue(game.snapshot().roundMarks.isEmpty())
+    }
+
+    @Test
+    fun whenTheTargetsAreCorrectedTheRoundsMarksAreJudgedAgainToo() {
+        juggle(0, 8)
+        // Circles of 50 px centered 70 px below the peaks: every throw misses until they move.
+        game.applySettings(savedSetup.copy(target = Place(1.0, 0.275), radiusFrac = 0.125))
+        val before = game.snapshot().targets!!
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        var frame = 8 * FPS
+        while (game.snapshot().targets == before && frame < 20 * FPS) {
+            assertTrue("misses until then", game.snapshot().roundMarks.all { it.hit == false })
+            juggleFrame(frame++)
+        }
+        val view = game.snapshot()
+        assertEquals("Targets adjusted", view.message)
+        assertTrue("${view.roundMarks.size} marks", view.roundMarks.size >= 4)
+        assertEquals(view.summary.scored, view.roundMarks.size)
+        assertTrue("now hits", view.roundMarks.all { it.hit == true })
+        assertTrue("still fading from when they were thrown", view.roundMarks.first().alpha < view.roundMarks.last().alpha)
+    }
+
+    @Test
+    fun editingTheTargetsInARoundCancelsItAndItsDots() {
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        juggle(8, 12)
+        assertTrue(game.snapshot().roundMarks.isNotEmpty())
+        game.setEditMode(EditMode.TARGETS)
+        assertEquals(RoundPhase.IDLE, phase())
+        assertTrue(game.snapshot().roundMarks.isEmpty())
+    }
+
+    @Test
     fun afterARoundTheDotsAreBackAndNothingCounts() {
         juggle(0, 8)
         game.suggestTargets()
@@ -229,6 +310,22 @@ class LiveGameTest {
     }
 
     @Test
+    fun aRoundAfterThePhoneWasMovedIsScoredWithItsOwnScale() {
+        val finished = mutableListOf<FinishedRound>()
+        game.onRoundFinished = { finished += it }
+        juggle(0, 8)
+        game.suggestTargets()
+        game.changeOptions { it.copy(autoCorrect = false, prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        // Twice as close now: 40 px is 8.2 cm (59 points), and 16.3 cm (12 points) by the scale from before.
+        for (frame in 8 * FPS until 24 * FPS) juggleFrame(frame, apexYPx = 240.0, gravityPxPerS2 = 4800.0)
+        game.stopRound()
+        game.interrupt("test")
+        val scores = finished.single().throws.map { it.score }
+        assertTrue("$scores", scores.size > 10 && scores.all { it in 50..80 })
+    }
+
+    @Test
     fun aRoundThatScoredThrowsIsHandedToTheHistoryOnce() {
         val finished = mutableListOf<FinishedRound>()
         game.onRoundFinished = { finished += it }
@@ -236,7 +333,7 @@ class LiveGameTest {
         game.suggestTargets()
         game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
         game.startRound()
-        juggle(8, 12)
+        juggle(8, 20) // long enough for 2x
         game.stopRound()
         game.interrupt("test") // the summary comes after a wall-clock grace; an interrupt closes it now
         assertEquals(RoundPhase.OVER, phase())
@@ -255,6 +352,11 @@ class LiveGameTest {
         val stored = storedRound(round)
         assertEquals(round.summary.totalScore, stored.record.points)
         assertEquals(APP_ANDROID, stored.record.app)
+        val steadiness = stored.record.steadiness!!
+        assertTrue("$steadiness", steadiness.stops == 0 && steadiness.nonstopSec > 10 && steadiness.spreadCm!! < 5)
+        // The last throws, after 10 s without a stop, counted double.
+        assertTrue(round.summary.totalScore > round.throws.sumOf { it.score })
+        assertEquals(2, game.snapshot().multiplier)
     }
 
     @Test

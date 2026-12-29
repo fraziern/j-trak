@@ -13,7 +13,6 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,9 +30,9 @@ import androidx.window.layout.WindowInfoTracker
 import dev.jtrack.app.pipeline.LivePipeline
 import dev.jtrack.app.settings.SettingsStore
 import dev.jtrack.app.ui.CameraRequest
+import dev.jtrack.app.ui.JTrakTheme
 import dev.jtrack.app.ui.LiveScreen
 import dev.jtrack.app.ui.postureOf
-import dev.jtrack.core.detect.YuvColorSpace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -114,7 +113,7 @@ class MainActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle(initialValue = null, context = Dispatchers.Main.immediate)
             val config = LocalConfiguration.current
             val posture = postureOf(config.screenWidthDp, config.screenHeightDp, layoutInfo)
-            MaterialTheme {
+            JTrakTheme {
                 LiveScreen(model.pipeline, cameraRequest, posture)
             }
         }
@@ -134,12 +133,9 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         updateDisplayRotation() // it may have turned while the app was away
-        // Dev: `am start ... --es clip <file name in the app's external files dir> [--es cs BT709_LIMITED]` runs a clip
-        val clip = intent.getStringExtra("clip")
+        val clip = clipLaunch(BuildConfig.DEBUG, intent::getStringExtra)
         if (clip != null) {
-            val space =
-                intent.getStringExtra("cs")?.let { name -> YuvColorSpace.entries.firstOrNull { it.name.equals(name, true) } }
-            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip), space ?: YuvColorSpace.BT601_FULL)
+            model.pipeline.startClip(java.io.File(getExternalFilesDir(null), clip.file), clip.colorSpace)
             return
         }
         val granted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED

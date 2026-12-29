@@ -34,7 +34,7 @@ class MilestoneTest {
     @Test
     fun aMilestoneHasADarkOutlineOnALightPicture() {
         val idle = LiveGame().also { it.onFrame(1, 1280, 720) }.snapshot().controls()
-        val popup = ArcadePopup(ArcadeKind.STREAK, "", 50, 100)
+        val popup = ArcadePopup(ArcadeKind.GROOVE, "", 60)
         val g = idle.copy(round = idle.round.copy(phase = RoundPhase.RUNNING, clockSec = 42), popup = popup)
         compose.mainClock.autoAdvance = false // the rainbow never rests
         compose.setContent {
@@ -47,7 +47,7 @@ class MilestoneTest {
             ) { RoundStats(g, 48f) }
         }
         compose.mainClock.advanceTimeBy(1000)
-        val at = compose.onNodeWithText("50 in a row").fetchSemanticsNode().boundsInRoot
+        val at = compose.onNodeWithText("60 on tempo").fetchSemanticsNode().boundsInRoot
         val image = compose.onNodeWithTag("picture").captureToImage()
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
         File(dir, "milestone.png").outputStream().use {

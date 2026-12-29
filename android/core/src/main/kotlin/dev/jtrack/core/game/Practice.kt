@@ -40,6 +40,8 @@ data class ApexMark(
     val tSec: Double,
     /** The interpolated apex time (the peak's own `tSec`), for Match my throws; falls back to [tSec]. */
     val apexSec: Double? = null,
+    /** In a round, whether the throw hit (the app only, not on the web); null between rounds. */
+    val hit: Boolean? = null,
 )
 
 data class FadingMark(
@@ -47,6 +49,8 @@ data class FadingMark(
     val yPx: Double,
     /** 1 when new, falling to 0 at the fade time. */
     val alpha: Double,
+    /** As in [ApexMark]. */
+    val hit: Boolean? = null,
 )
 
 fun clampFadeSec(fadeSec: Double): Double {
@@ -87,7 +91,7 @@ class ApexMarks {
         val fade = clampFadeSec(fadeSec)
         return marks
             .filter { nowSec - it.tSec < fade }
-            .map { FadingMark(it.xPx, it.yPx, max(0.0, 1 - max(0.0, nowSec - it.tSec) / fade)) }
+            .map { FadingMark(it.xPx, it.yPx, max(0.0, 1 - max(0.0, nowSec - it.tSec) / fade), it.hit) }
     }
 }
 
@@ -101,7 +105,7 @@ private fun mean(values: List<Double>): Double = values.fold(0.0) { a, b -> a + 
  * Splits x values into a left and a right group: two-means in one dimension, started at the midrange, so uneven
  * numbers of throws on the two sides (or a few strays) do not shift the split the way a median split would.
  */
-private fun splitInTwo(xs: List<Double>): Pair<List<Double>, List<Double>> {
+internal fun splitInTwo(xs: List<Double>): Pair<List<Double>, List<Double>> {
     var split = (xs.min() + xs.max()) / 2
     var left = emptyList<Double>()
     var right = emptyList<Double>()

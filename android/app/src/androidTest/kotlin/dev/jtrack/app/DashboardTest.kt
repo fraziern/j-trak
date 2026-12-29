@@ -17,6 +17,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -30,7 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.settings.TextSize
-import dev.jtrack.app.ui.TutorialCard
+import dev.jtrack.app.ui.TutorialHint
 import dev.jtrack.app.ui.WizardStep
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.core.game.Arc
@@ -160,12 +162,12 @@ class DashboardTest {
     @Test
     fun theTutorialFitsASplitScreen() {
         compose.setContent {
-            Box(Modifier.width(300.dp)) { TutorialCard(WizardStep.PROP, 0, TextSize.HUGE.scale, narrow = true, {}, {}) }
+            Box(Modifier.width(300.dp)) { TutorialHint(WizardStep.PROP, false, 0, TextSize.HUGE.scale, narrow = true, {}, {}) }
         }
-        for (label in listOf("Skip tutorial", "Ready")) {
+        for (label in listOf("Skip", "Ready")) {
             val at =
                 compose
-                    .onNodeWithText(label)
+                    .onNode(hasText(label) or hasContentDescription("$label tutorial"))
                     .performScrollTo()
                     .assertIsDisplayed()
                     .getUnclippedBoundsInRoot()

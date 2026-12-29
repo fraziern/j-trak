@@ -53,6 +53,7 @@ import dev.jtrack.app.pipeline.ShownRound
 import dev.jtrack.app.pipeline.shownRoundOf
 import dev.jtrack.app.ui.ScrollingSheet
 import dev.jtrack.app.ui.SwitchRow
+import dev.jtrack.app.ui.actionColors
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.core.game.APP_ANDROID
 import dev.jtrack.core.game.APP_WEB
@@ -193,7 +194,7 @@ fun HistoryScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { choosing = true }, modifier = Modifier.heightIn(min = TOUCH_MIN)) {
-                Text("Settings", color = LINK, fontSize = 15.sp * textScale)
+                Text("Customize", color = LINK, fontSize = 15.sp * textScale)
             }
             Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH_MIN)) { Text("Done") }
         }
@@ -321,7 +322,11 @@ fun HistoryScreen(
                 }
                 if (shown.size > SHOWN_ROUNDS) {
                     item {
-                        OutlinedButton(onClick = { showAll = !showAll }, modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH_MIN)) {
+                        OutlinedButton(
+                            onClick = { showAll = !showAll },
+                            colors = actionColors(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH_MIN),
+                        ) {
                             Text(if (showAll) "Show the newest $SHOWN_ROUNDS only" else "Show all ${shown.size} rounds")
                         }
                     }
@@ -340,10 +345,12 @@ fun HistoryScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { exportFile.launch("j-trak-history-${java.time.LocalDate.now()}.json") },
+                        colors = actionColors(),
                         modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH_MIN),
                     ) { Text("Export history") }
                     OutlinedButton(
                         onClick = { importFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                        colors = actionColors(),
                         modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH_MIN),
                     ) { Text("Import history") }
                     OutlinedButton(

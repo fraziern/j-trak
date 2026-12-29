@@ -142,6 +142,16 @@ describe('parseHistory / serializeHistory', () => {
   });
 });
 
+describe("the Android app's steadiness", () => {
+  it('passes through, and a bad one is dropped', () => {
+    const steadiness = { spreadCm: null, stops: 1, nonstopSec: 26.2, nonstopMultiplier: 4 };
+    const list = [round({ app: 'android', steadiness })];
+    expect(parseHistory(serializeHistory(list))).toEqual(list);
+    const bad = serializeHistory(list).replace('"stops":1', '"stops":"x"');
+    expect(parseHistory(bad)[0]).toEqual(round({ app: 'android' }));
+  });
+});
+
 describe('addRecord', () => {
   it('appends without changing the input, and drops the oldest past the limit', () => {
     const list = Array.from({ length: maxRecords }, (_, i) => round({ points: i }));

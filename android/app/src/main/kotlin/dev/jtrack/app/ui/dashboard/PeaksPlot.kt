@@ -8,7 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import dev.jtrack.core.game.Arc
 import dev.jtrack.core.game.ArcDirection
@@ -125,6 +126,8 @@ fun arcColor(
 /**
  * Every peak of the round on its dimmed still, colored by when it happened, or every counted throw's arc. Everything
  * stays in unmirrored video pixels; mirroring is one transform on the drawing (as the web's SVG group has).
+ * It is as large as fits in [space], with the crop in the shape of that space, so nothing of it is out of sight.
+ * [onDotsMs] hears how many ms the peaks have been coming in, and infinity once they are in or no longer shown.
  */
 @Composable
 fun PeaksPlot(
@@ -132,33 +135,39 @@ fun PeaksPlot(
     view: ScatterView,
     picked: Picked?,
     onPick: (Picked?) -> Unit,
+    space: DpSize,
     modifier: Modifier = Modifier,
+    onDotsMs: (Double) -> Unit = {},
 ) {
     val still = rememberStill(detail.stillUrl)
     val w = detail.frameWidthPx
     val h = detail.frameHeightPx
     val trails = view == ScatterView.TRAILS
     val crop =
-        remember(detail, view) {
+        remember(detail, view, space) {
             val inFrame = if (trails) arcPointsInFrame(detail.arcs, w, h) else emptyList()
             val points = if (inFrame.isNotEmpty()) inFrame else detail.throws.map { Pt(it.xPx, it.yPx) }
-            cropRect(points, detail.targets, w, h)
+            cropRect(points, detail.targets, w, h, aspect = (space.width / space.height).toDouble())
         }
     val shown = displayCrop(crop, w, detail.mirrored)
     var size by remember { mutableStateOf(IntSize.Zero) }
-    // The peaks in time order and when each is added: a pair (left and right) at a time, all in within 5 s.
+    // The peaks in time order and when each is added: a pair (left and right) at a time, all in within 10 s.
     val dots = remember(detail) { detail.throws.sortedBy { it.tSec } }
     val schedule = remember(dots) { dotSchedule(dots) }
     // Milliseconds since the dots began to come in. Read only in the draw phase, so the animation redraws the canvas
     // without recomposing. Zero animator scale (Remove animations) skips it.
     val elapsedMs = remember(detail, view) { Animatable(0f) }
     LaunchedEffect(elapsedMs) {
-        val endMs = ((schedule.steps.maxOrNull() ?: 0) * schedule.stepMs + DOT_POP_MS).toFloat()
-        elapsedMs.animateTo(endMs, tween(endMs.toInt(), easing = LinearEasing))
+        val endMs = schedule.endMs.toFloat()
+        try {
+            elapsedMs.animateTo(endMs, tween(endMs.toInt(), easing = LinearEasing)) { onDotsMs(value.toDouble()) }
+        } finally {
+            onDotsMs(Double.POSITIVE_INFINITY)
+        }
     }
     Canvas(
         modifier
-            .fillMaxWidth()
+            .sizeIn(maxWidth = space.width, maxHeight = space.height)
             .aspectRatio((crop.widthPx / crop.heightPx).toFloat())
             .clipToBounds()
             .pointerInput(detail, view, shown) {
@@ -219,8 +228,7 @@ private fun DrawScope.drawFrame(
         val endSec = detail.endSec
         // Oldest first, so later throws lie on top.
         for ((i, t) in dots.withIndex()) {
-            val startMs = schedule.steps[i] * schedule.stepMs
-            val grown = ((elapsedMs - startMs) / DOT_POP_MS).toFloat().coerceIn(0f, 1f)
+            val grown = schedule.grown(i, elapsedMs.toDouble()).toFloat()
             if (grown == 0f) continue // not added yet
             val radius = unit * DOT_FRAC * (DOT_POP_SCALE - (DOT_POP_SCALE - 1f) * grown)
             drawCircle(timeColor(t.tSec / endSec).toColor(), radius, Offset(t.xPx.toFloat(), t.yPx.toFloat()), alpha = grown)
