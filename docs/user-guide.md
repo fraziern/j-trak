@@ -134,12 +134,10 @@ Under **Advanced**:
 
 If the app misses throws or mixes up balls, a video of it helps to improve the detection. The app sends nothing by itself: it saves a file, and you send it.
 
-_Not open yet: the page to send videos to is still being set up, and release builds show this only once it is there._
-
 1. In Settings, **Help improve tracking**, switch on **Record the camera in rounds** and play a round of about a minute (about 120 MB, without sound).
 2. Open **Help improve tracking** again, press **Choose** beside the round, watch what you are about to send, and fill in the balls and the light.
 3. Read and tick both terms, then **Save the file** and **Open the page**, and add the file there.
-4. Keep the ID in the file's name: with it you can ask for the video to be deleted.
+4. Keep the ID in the file's name: with it you can delete the video on the same page, https://submit.jtrak.app.
 
 Recordings stay on your phone until you press **Delete** beside them, so switch recording off when you are done.
 

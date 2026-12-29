@@ -70,6 +70,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // A test build beside the installed app, which keeps its history: -PjtrakIdSuffix=.contribute (docs/android.md)
+            applicationIdSuffix = providers.gradleProperty("jtrakIdSuffix").orNull
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

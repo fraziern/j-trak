@@ -21,10 +21,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Where players send their zip: an https page that takes a file, such as a form. Empty until the project has one; until
- * then release builds do not offer the screen (SPEC A-D11).
+ * Where players send their zip: an https page that takes a file, such as a form. While it is empty,
+ * release builds do not offer the screen (SPEC A-D11). A build of your own needs a page of your own.
  */
-const val SUBMISSION_PAGE = ""
+const val SUBMISSION_PAGE = "https://submit.jtrak.app"
 
 /** Without a page to send to, only a debug build shows the screen, to try it. */
 fun offersContributing(

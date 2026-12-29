@@ -97,8 +97,8 @@ ONNX Runtime's library asks for network access and carries a usage-reporting com
 
 **Help improve tracking** (SPEC A-D11) saves a recorded round as a zip where the player chooses. The app does not send it: the player uploads it in their browser. Before a release offers it:
 
-1. **Set up the submission page**, for example a form with a file upload (a minute of video is about 120 MB; check the form's size limit, and whether it makes senders sign in). It must say who receives the video, what it is used for (the same terms as `CONSENT_TERMS`), how long it is kept, and how to have it deleted by its ID. Uploads must be visible to the project's maintainers only.
-2. **Put its https address in `SUBMISSION_PAGE`** (`Contributions.kt`). While that is empty, only debug builds show the screen. Someone who distributes their own build must use their own page or leave it empty.
+1. **Have a submission page.** This project's is https://submit.jtrak.app. Its code and setup are in a private repository, not here. A page must take files of a few hundred MB (a minute of video is about 120 MB) and say who receives the video, what it is used for (the same terms as `CONSENT_TERMS`), how long it is kept, and how to have it deleted by its ID. Uploads must be visible to the project's maintainers only. When `CONSENT_TERMS` changes, change the page too.
+2. **Put its https address in `SUBMISSION_PAGE`** (`Contributions.kt`). While that is empty, only debug builds show the screen. Someone who distributes their own build must use their own page or leave it empty: this project's page is for this project's app.
 3. **A store listing's privacy policy** must then cover the videos people send.
 
 How to take in what arrives: [docs/recording-fixtures.md](../docs/recording-fixtures.md#8-clips-sent-in-by-players).

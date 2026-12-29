@@ -487,20 +487,20 @@ The new application ID makes this another app than the J-Trak from before 2026-1
 
 ---
 
-## N10b: Help improve tracking (branch `feature/android-contribute`, built, not yet tested)
+## N10b: Help improve tracking (branch `feature/android-contribute`, passed 2026-12-29)
 
-A debug build shows it without a submission page. Allow 10 minutes; one juggled round of about a minute.
+A debug build shows it without a submission page. Use one with an application ID of its own (`-PjtrakIdSuffix=.contribute`, [docs/android.md](../docs/android.md)), or it replaces your J-Trak and its history. Allow 10 minutes; one juggled round of about a minute.
 
-1. **Record.** Settings, **Help improve tracking**. Switch on **Record the camera in rounds**, press Done and play a round of a minute. [ ] The camera restarts, and the round plays as usual.
-2. **List.** Open the screen again. [ ] The round is there with the right time and about 120 MB.
-3. **Watch.** **Choose**, then **Watch what you will send**. [ ] The video plays upright and smoothly, and music from another app keeps playing. [ ] The live camera still works after you close the screen.
-4. **Agree.** [ ] **Save the file** is gray until both terms are ticked. [ ] The keyboard does not cover the note field.
-5. **Save.** Save to Downloads. [ ] It says that the file is saved but not sent, and shows an ID that is also in the file's name. [ ] The zip opens on a computer, and holds the video, its `.video.json`, the round's `.log.json` and `submission.json`.
-6. **Delete.** Back to the list, **Delete**, and confirm. [ ] The round is gone from the list but still in Round history.
-7. **Fold and flip.** Once while the video plays and once with the form half filled in: fold, unfold, and turn the phone end over end. [ ] The screen stays open on the same clip, and your answers, note and ticks are kept. [ ] The video still shows upright (it may start again).
-8. **Reset stops recording.** With **Record the camera in rounds** on, Settings, **Reset app**, then play a short round. [ ] The switch is off, and the round is not in the list. (Until 2026-12-27 it was still recorded.)
+1. **Record.** Settings, **Help improve tracking**. Switch on **Record the camera in rounds**, press Done and play a round of a minute. [x] The camera restarts, and the round plays as usual.
+2. **List.** Open the screen again. [x] The round is there with the right time and about 120 MB.
+3. **Watch.** **Choose**, then **Watch what you will send**. [x] The video plays upright and smoothly, and music from another app keeps playing. [x] The live camera still works after you close the screen.
+4. **Agree.** [x] **Save the file** is gray until both terms are ticked. [x] The keyboard does not cover the note field.
+5. **Save.** Save to Downloads. [x] It says that the file is saved but not sent, and shows an ID that is also in the file's name. [x] The zip opens on a computer, and holds the video, its `.video.json`, the round's `.log.json` and `submission.json`.
+6. **Delete.** Back to the list, **Delete**, and confirm. [x] The round is gone from the list but still in Round history.
+7. **Fold and flip.** Once while the video plays and once with the form half filled in: fold, unfold, and turn the phone end over end. [x] The screen stays open on the same clip, and your answers, note and ticks are kept. [x] The video still shows upright (it may start again).
+8. **Reset stops recording.** With **Record the camera in rounds** on, Settings, **Reset app**, then play a short round. [x] The switch is off, and the round is not in the list. (Until 2026-12-27 it was still recorded.)
 
-**Result:**
+**Result:** passed on the Fold (2026-12-29, user: "everything checked out").
 
 ---
 
