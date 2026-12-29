@@ -25,7 +25,11 @@ class DashboardMathTest {
 
     @Test
     fun cropShowsAtLeast35PercentOfTheWidthWithTheFrameShape() {
-        assertEquals(CropRect(416.0, 174.0, 448.0, 252.0), cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0))
+        val r = cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0)
+        assertEquals(416.0, r.xPx, 1e-9)
+        assertEquals(174.0, r.yPx, 1e-9)
+        assertEquals(448.0, r.widthPx, 1e-9)
+        assertEquals(252.0, r.heightPx, 1e-9)
     }
 
     @Test
@@ -37,6 +41,24 @@ class DashboardMathTest {
         assertTrue(r.xPx + r.widthPx >= 950)
         assertTrue(r.widthPx <= 1280)
         assertEquals(1280.0 / 720.0, r.widthPx / r.heightPx, 1e-9)
+    }
+
+    @Test
+    fun cropTakesTheShapeOfAWideSpaceAndHoldsTheDotsAndTargets() {
+        val targets = TargetPair(Circle(560.0, 200.0, 80.0), Circle(720.0, 200.0, 80.0))
+        val r = cropRect(listOf(Pt(600.0, 90.0), Pt(700.0, 310.0)), targets, 1280.0, 720.0, aspect = 3.0)
+        assertEquals(3.0, r.widthPx / r.heightPx, 1e-9)
+        assertEquals(220.0 * 1.3, r.heightPx, 1e-9)
+        assertTrue(r.yPx <= 90 && r.yPx + r.heightPx >= 310)
+        assertTrue(r.xPx <= 480 && r.xPx + r.widthPx >= 800)
+    }
+
+    @Test
+    fun cropIsNoWiderThanTheFrameAndNoNarrowerThanItsShape() {
+        val tall = cropRect(listOf(Pt(600.0, 50.0), Pt(700.0, 650.0)), null, 1280.0, 720.0, aspect = 3.0)
+        assertEquals(CropRect(0.0, 0.0, 1280.0, 720.0), tall)
+        val portrait = cropRect(listOf(Pt(640.0, 300.0)), null, 1280.0, 720.0, aspect = 0.5)
+        assertEquals(1280.0 / 720.0, portrait.widthPx / portrait.heightPx, 1e-9)
     }
 
     @Test
