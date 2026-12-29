@@ -3,6 +3,7 @@ package dev.jtrack.app.ui.dashboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jtrack.app.pipeline.ShownRound
@@ -64,6 +66,12 @@ import kotlinx.coroutines.launch
 private val TOUCH_MIN_DP = 48.dp
 private val PANEL = Color(0xF0101014)
 private val MUTED = Color(0xFFB8B8C4)
+
+/** From this width (times the text size) the details of a dot fit beside the Peaks and Trails switch. */
+private val WIDE_CARD_DP = 700.dp
+
+/** The least height of the picture. */
+private val MIN_PICTURE_DP = 120.dp
 private const val PAGES = 3
 private const val LEGEND_STOPS = 5
 private const val MIN_TEXT = 0.9f
@@ -204,48 +212,74 @@ private fun PeaksCard(
 ) {
     var view by remember { mutableStateOf(ScatterView.PEAKS) }
     var picked by remember { mutableStateOf<Picked?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            for ((v, label) in listOf(ScatterView.PEAKS to "Peaks", ScatterView.TRAILS to "Trails")) {
-                FilterChip(
-                    selected = view == v,
-                    onClick = {
-                        view = v
-                        picked = null
-                    },
-                    enabled = v == ScatterView.PEAKS || detail.arcs.isNotEmpty(),
-                    label = { Text(label, fontSize = 15.sp * textScale) },
-                    modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
-                )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The details go beside the switch where there is room, to leave the height to the picture.
+        val wide = maxWidth >= WIDE_CARD_DP * textScale
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                for ((v, label) in listOf(ScatterView.PEAKS to "Peaks", ScatterView.TRAILS to "Trails")) {
+                    FilterChip(
+                        selected = view == v,
+                        onClick = {
+                            view = v
+                            picked = null
+                        },
+                        enabled = v == ScatterView.PEAKS || detail.arcs.isNotEmpty(),
+                        label = { Text(label, fontSize = 15.sp * textScale) },
+                        modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
+                    )
+                }
+                Legend(detail, view, textScale)
+                if (wide) PickedLine(picked, view, detail.mirrored, textScale, Modifier.weight(1f), TextAlign.End)
             }
-            Legend(detail, view, textScale)
+            val empty = if (view == ScatterView.PEAKS) detail.throws.isEmpty() else detail.arcs.isEmpty()
+            if (empty) {
+                Text(if (view == ScatterView.PEAKS) "No scored throws this round." else "No trails this round.", color = MUTED)
+            }
+            BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                // It scrolls only in a window too low for a picture worth looking at.
+                val space = DpSize(maxWidth, maxOf(maxHeight, MIN_PICTURE_DP))
+                Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                    PeaksPlot(
+                        detail,
+                        view,
+                        picked,
+                        { picked = it },
+                        space,
+                        Modifier.semantics {
+                            contentDescription =
+                                if (view == ScatterView.PEAKS) {
+                                    "Throw peaks on the picture, lighter early in the round and darker later"
+                                } else {
+                                    "The path of every counted throw on the picture, one color for each direction it travels"
+                                }
+                        },
+                        onDotsMs,
+                    )
+                }
+            }
+            if (!wide) PickedLine(picked, view, detail.mirrored, textScale)
         }
-        val empty = if (view == ScatterView.PEAKS) detail.throws.isEmpty() else detail.arcs.isEmpty()
-        if (empty) {
-            Text(if (view == ScatterView.PEAKS) "No scored throws this round." else "No trails this round.", color = MUTED)
-        }
-        PeaksPlot(
-            detail,
-            view,
-            picked,
-            { picked = it },
-            Modifier.semantics {
-                contentDescription =
-                    if (view == ScatterView.PEAKS) {
-                        "Throw peaks on the picture, lighter early in the round and darker later"
-                    } else {
-                        "The path of every counted throw on the picture, one color for each direction it travels"
-                    }
-            },
-            onDotsMs,
-        )
-        Text(
-            picked?.let { pickedText(it, detail.mirrored) } ?: "Tap a ${if (view == ScatterView.PEAKS) "dot" else "path"} for its details",
-            color = if (picked == null) MUTED else Color.White,
-            fontSize = 14.sp * textScale,
-            modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
-        )
     }
+}
+
+/** The details of the [picked] dot or path, or how to get them. */
+@Composable
+private fun PickedLine(
+    picked: Picked?,
+    view: ScatterView,
+    mirrored: Boolean,
+    textScale: Float,
+    modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.Start,
+) {
+    Text(
+        picked?.let { pickedText(it, mirrored) } ?: "Tap a ${if (view == ScatterView.PEAKS) "dot" else "path"} for its details",
+        color = if (picked == null) MUTED else Color.White,
+        fontSize = 14.sp * textScale,
+        textAlign = align,
+        modifier = modifier,
+    )
 }
 
 /** The time ramp for the peaks, the two direction colors for the trails. */

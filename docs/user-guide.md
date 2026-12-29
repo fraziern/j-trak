@@ -83,7 +83,7 @@ Holding still on the picture for about a second between rounds puts the targets 
 
 The points count up as the dots appear, beside your longest streak without a stop and the multiplier it reached. The dashboard has three tabs:
 
-- **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). Tap a dot or path for its details.
+- **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). It is cropped to your throws and the targets, and all of it fits on the screen. Tap a dot or path for its details.
 - **Numbers:** score, accuracy, left and right, spread and tempo, and how the round compares with earlier ones.
 - **Charts:** height, sideways offset and tempo over the round. Pinch to zoom the time, drag to move, double tap to reset.
 

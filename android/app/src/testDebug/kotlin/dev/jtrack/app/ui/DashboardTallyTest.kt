@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -29,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** On the dashboard, the points count up from 0 as the dots come in, once. */
+/** On the dashboard, the points count up from 0 as the dots come in, once, and the whole picture is in sight. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w960dp-h411dp-420dpi")
@@ -108,6 +109,40 @@ class DashboardTallyTest {
 
     @Test
     fun theyFitWithTheLargestText() = fits(TextSize.HUGE)
+
+    /** The whole picture is in sight without scrolling, for the peaks and for the trails. */
+    private fun pictureFits(
+        name: String,
+        textScale: Float = 1f,
+    ) {
+        open(textScale)
+        for ((tab, words) in listOf("Peaks" to "Throw peaks on", "Trails" to "The path of every")) {
+            compose.onNodeWithText(tab).performClick()
+            compose.mainClock.advanceTimeBy(11_000)
+            draw("picture-$name-${tab.lowercase()}")
+            val plot = compose.onNode(hasContentDescription(words, substring = true))
+            val whole = plot.getUnclippedBoundsInRoot()
+            val seen = plot.fetchSemanticsNode().boundsInRoot
+            with(compose.density) {
+                assertEquals("$name $tab height", (whole.bottom - whole.top).toPx(), seen.height, 1.5f)
+                assertEquals("$name $tab width", (whole.right - whole.left).toPx(), seen.width, 1.5f)
+            }
+        }
+    }
+
+    @Test
+    fun theWholePictureShowsOnTheCoverScreen() = pictureFits("cover")
+
+    @Test
+    fun theWholePictureShowsWithTheLargestText() = pictureFits("cover-huge", TextSize.HUGE.scale)
+
+    @Test
+    @Config(qualifiers = "w411dp-h960dp-420dpi")
+    fun theWholePictureShowsUpright() = pictureFits("upright")
+
+    @Test
+    @Config(qualifiers = "w840dp-h750dp-420dpi")
+    fun theWholePictureShowsOnTheInnerScreen() = pictureFits("inner")
 
     @Test
     fun leavingTheDotsShowsAllThePointsAndTheyStay() {
