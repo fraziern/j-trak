@@ -95,6 +95,14 @@ None. There is no server, no HTTPS requirement and no special headers: the web a
 
 ONNX Runtime's library asks for network access and carries a usage-reporting component; the app's manifest removes both and the build fails if they come back. The app declares no `INTERNET` permission, so Android itself prevents any network use: no video, frames, logs or history leave the device. It asks for the camera and uses the vibrator. Settings and round logs (and, from N7, the round history) stay in the app's own storage, and Export (N7) will write a file only where the user chooses.
 
+**Help improve tracking** (SPEC A-D11) saves a recorded round as a zip where the player chooses. The app does not send it: the player uploads it in their browser. Before a release offers it:
+
+1. **Have a submission page.** This project's is https://submit.jtrak.app. Its code and setup are in a private repository, not here. A page must take files of a few hundred MB (a minute of video is about 120 MB) and say who receives the video, what it is used for (the same terms as `CONSENT_TERMS`), how long it is kept, and how to have it deleted by its ID. Uploads must be visible to the project's maintainers only. When `CONSENT_TERMS` changes, change the page too.
+2. **Put its https address in `SUBMISSION_PAGE`** (`Contributions.kt`). While that is empty, only debug builds show the screen. Someone who distributes their own build must use their own page or leave it empty: this project's page is for this project's app.
+3. **A store listing's privacy policy** must then cover the videos people send.
+
+How to take in what arrives: [docs/recording-fixtures.md](../docs/recording-fixtures.md#8-clips-sent-in-by-players).
+
 ## 8. AGPL-3.0 obligations for a distributed APK
 
 The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.0 too. Whoever distributes the APK must let its users get the corresponding source:
