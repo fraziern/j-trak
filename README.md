@@ -1,12 +1,12 @@
 # J-Trak
 
-J-Trak is an Android app for juggling practice. It watches you through your phone's front camera, finds the peak of every throw, and shows how consistent your throws are, in each round and over weeks of practice.
+J-Trak is an Android app for precision juggling practice. It watches you through your phone's camera, finds the peak of every throw, and shows how consistent your throws are, in each round and over weeks of practice.
 
 ![A four-ball round: each throw flashes one of two circles above the juggler while the points add up](docs/images/roundstart.gif)
 
 I'm working on four and five balls, and my throws kept wandering. So I made this app to help me see it and fix it. Maybe it'll help you too. It's free and open source.
 
-## Why consistency
+## Why target practice
 
 More balls leave less room for a stray throw. J-Trak puts two circles, the targets, at the top of your pattern, and you try to peak every throw inside them. One way to use it: raise the targets to four-ball height and practice with three until your throws group tightly, then add a ball.
 
@@ -16,9 +16,9 @@ More balls leave less room for a stray throw. J-Trak puts two circles, the targe
 
 - **Targets that fit your pattern.** Throw a few, tap **Suggest**, and the targets go where your throws peak. Drag to move or resize them.
 - **Feedback on every throw:** a flash, a sound and a buzz tell you whether it hit.
-- **Points for accuracy and for keeping going.** A throw earns more the closer it peaks to the center of the target. Juggle 10 seconds without stopping and points double; after 20 seconds they count four times.
+- **A fun point system.** A throw earns more the closer it peaks to the center of the target. Juggle 10 seconds without stopping and points double; after 20 seconds they count four times. [See if you can improve each time](https://www.imdb.com/title/tt0701060/quotes/?item=qt3100075&ref_=ext_shr_lnk).
 - **Three modes:** **Basic**; **Beat**, with a metronome for an even tempo; and **Sniper**, where the targets shrink over the last 20 seconds.
-- **3, 4 or 5 balls,** ordinary or LED. No special equipment. Five-ball tracking is not fully trained and tested yet.
+- **3, 4 or 5 balls,** ordinary or LED. No special equipment. Five-ball (and more) tracking is not fully trained and tested yet ([CONTRIBUTORS WANTED](#can-you-juggle-five-or-more)).
 
 **After each round**
 
