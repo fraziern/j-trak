@@ -14,7 +14,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
-> | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. Open: the code review, a new Baseline Profile, and the first release. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
+> | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. The code review is done and the Baseline Profile recorded again (2026-12-31). Open: the first release, after N11. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Not started. |
 > | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
 >
@@ -350,7 +350,7 @@ The application ID and name decided; an adaptive icon from `tools/makeIcons.ts` 
 From the best-practices review (2026-12-19):
 
 - **Developer verification** (section 10, [DEPLOYMENT.md](DEPLOYMENT.md) section 4) is decided before the application ID and signing key are final, because both are registered with Google.
-- **`android:appCategory="game"`** (A-D10), checked on the inner screen with `targetSdk` 37.
+- **`android:appCategory="game"`** (A-D10; set 2026-12-31), still to be checked on the inner screen with `targetSdk` 37.
 - **Security:** the dev extras of `MainActivity` (`clip`, `cs`) work in debug builds only, since any app on the phone can send them *(built 2026-12-25, `ClipLaunch.kt`)*.
 - **16 KB memory pages:** every native library must be aligned for them ([required for Google Play updates](https://developer.android.com/guide/practices/page-sizes) from February 1, 2027). Checked 2026-12-19: all four in the APK are (`zipalign -c -P 16 4`); check again when ONNX Runtime is updated.
 
