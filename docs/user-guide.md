@@ -43,9 +43,21 @@ Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate o
 
 ## Detector
 
-The detector (settings drawer) runs a YOLO model in your browser on WebGPU, falling back to WASM. The default, `ball-416`, is fine-tuned for red, green and blue LED balls (it runs as `ball-320` on WASM, which is faster there). **`ball-outdoor-416`** (running `ball-outdoor-320` on WASM) is the same with an overcast outdoor wall added to its training: choose it in dull outdoor light, where the default often misses the washed-out balls or names the wrong color; it is a little worse on some indoor clips, so it is not the default. The other models in the menu are pretrained on general objects, don’t detect LED balls well, and have to be [exported first](development.md#models).
+The detector (settings drawer) runs a YOLO model in your browser on WebGPU, falling back to WASM. The default, `ball-416`, is fine-tuned for ordinary and LED balls in red, green, blue, purple, white and light blue (it runs as `ball-320` on WASM, which is faster there). **`ball-outdoor-416`** (running `ball-outdoor-320` on WASM) is the same with an overcast outdoor wall added to its training: choose it in dull outdoor light, where the default often misses the washed-out balls or names the wrong color; it is a little worse on some indoor clips, so it is not the default. The other models in the menu are pretrained on general objects, don’t detect juggling balls well, and have to be [exported first](development.md#models).
 
 **Laptops with two GPUs:** Chrome on Windows ignores the app’s request for the high-performance GPU. When the HUD’s GPU looks integrated (Intel other than Arc, or AMD `gcn-5`), the `detector` line adds a hint. Fix it once by setting the browser to _High performance_ in Windows Settings → System → Display → Graphics (or enabling `chrome://flags/#force-high-performance-gpu`) and restarting it.
+
+### Known limitations
+
+Measured with the web app on our own clips, filmed on a phone and a webcam in a few places. The default `ball-416` has been retrained since, so its numbers may differ now (details in [training/README.md](../training/README.md)).
+
+- **Dull, overcast light outdoors.** In flat light LED balls wash out to white with only a colored rim. On an overcast outdoor clip `ball-416` found 80% of the balls and named the right color for 57% of those; `ball-320` found 88% and named 76% right. On a held-out clip from the wall it was trained on, `ball-outdoor-416` found 99% and named 99% right, and `ball-outdoor-320` 98% and 98%. Other outdoor scenes are untested; expect weaker results there.
+- **Things that look like a ball.** On the outdoor clip `ball-416` boxed a bald head in a third of the sampled frames (`ball-320`: nearly all), and pale hands and a light patch of clothing have fooled earlier models. `ball-outdoor-416` does not on our clips, but boxes the end of a white downspout in every frame that shows it (the tracker did not start a track on it in our live run).
+- **Low, quick throws.** On a clip where the balls looked small (about 40 px wide in a 1080p frame) and the throws rose only about 300 px, the app found about half the peaks (26 of 50) with the default models and 94% with `ball-outdoor-416`, against 100% on three of our indoor clips. The tracker is slow to settle on the speed of a ball just thrown, so a short flight can end before there is enough of it to fit.
+- **Small balls.** The smallest balls we tested (about 35 px wide in 1080p) were found 91% of the time, the lowest of the indoor clips; we have too few clips to say whether the size is the cause.
+- **Not tested:** real five-ball juggling, flashing LEDs, and most makes of ball.
+
+The color search has its own entry under [Troubleshooting](#troubleshooting).
 
 ## Troubleshooting
 
@@ -56,7 +68,7 @@ The detector (settings drawer) runs a YOLO model in your browser on WebGPU, fall
 
 ## Android app
 
-The native app does what the web app does, with controls made for touch. It has been tested on one phone, a Galaxy Z Fold 7, mostly on its cover screen. To install it, see the [README](../README.md#android-app).
+The native app does what the web app does, with controls made for touch. It has been tested on one phone, a Galaxy Z Fold 7, mostly on its cover screen. To install it, see the [README](../README.md#installing).
 
 ### Setting up
 
@@ -128,7 +140,7 @@ Under **Advanced**:
 
 - **"The camera is off for J-Trak":** tap **Allow the camera**, or **Open settings**, then Permissions, then Camera.
 - **"another app is using the camera"** or **"the phone has the camera switched off":** close the other app, or turn camera access back on in the phone's quick settings.
-- **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows LED balls that are lit; unlit ones are not found reliably.
+- **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows ordinary and LED balls in red, green, blue, purple, white and light blue. LED balls need to be switched on; unlit ones are not found reliably.
 
 ### Privacy
 
