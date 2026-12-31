@@ -27,6 +27,7 @@ import dev.jtrack.app.capture.cameraAccessText
 import dev.jtrack.app.capture.firstFrameLogSec
 import dev.jtrack.app.capture.shutterNs
 import dev.jtrack.app.capture.shutterText
+import dev.jtrack.app.contribute.Contributions
 import dev.jtrack.app.data.ImportResult
 import dev.jtrack.app.data.RoundDatabase
 import dev.jtrack.app.data.RoundRepository
@@ -192,6 +193,15 @@ class LivePipeline(
     private val saver = Executors.newSingleThreadExecutor()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val historyNoteFlow = MutableStateFlow<String?>(null)
+
+    /** The recorded rounds a player can pack and send in (SPEC A-D11). */
+    val contributions =
+        Contributions(appContext, ioScope) {
+            // The last round's video and log may still be being written: wait for them.
+            recorderJobs.submit(Runnable {}).get()
+            saver.submit(Runnable {}).get()
+            roundsDir()
+        }
 
     /** What the last history export or import did, for the settings sheet. */
     val historyNote: StateFlow<String?> get() = historyNoteFlow
@@ -360,7 +370,9 @@ class LivePipeline(
         val camera = run?.camera
         val recorder = run?.recorder
         val info = camera?.info
-        if (run == null || recorder == null || info == null || !camera.canRecord) {
+        // The setting is asked again: Reset app switches it off without a restart, so this run still has its recorder.
+        val on = game.options().prefs.recordCamera
+        if (!on || run == null || recorder == null || info == null || !camera.canRecord) {
             game.roundClip = null
             return
         }
@@ -407,8 +419,13 @@ class LivePipeline(
             val recorder = run.recorder
             if (rec != null && recorder != null) {
                 run.camera?.setRecording(false)
-                runCatching { recorder.stop() }.onFailure { Log.w(TAG, "recording not finished", it) }
-                writeVideoSidecar(rec, recorder.firstFrameSensorNs?.let { it + rec.clockOffsetNs }, recorder.measuredFps())
+                // A stop that throws failed on readying the next file, so this one may be fine: keep it.
+                val finished = runCatching { recorder.stop() }.onFailure { Log.w(TAG, "recorder not ready again", it) }.getOrDefault(true)
+                if (finished) {
+                    writeVideoSidecar(rec, recorder.firstFrameSensorNs?.let { it + rec.clockOffsetNs }, recorder.measuredFps())
+                } else {
+                    File(roundsDir(), rec.name).delete() // unplayable, and it would only fill the phone
+                }
             }
             if (release) {
                 runCatching { recorder?.release() }
@@ -454,6 +471,12 @@ class LivePipeline(
             } ?: return
         shutdown(run)
         startIfWanted()
+    }
+
+    /** Switches "Record the camera in rounds". */
+    fun recordCamera(on: Boolean) {
+        game.changeOptions { c -> c.copy(prefs = c.prefs.copy(recordCamera = on)) }
+        restartCamera()
     }
 
     private val lifecycle = Any()

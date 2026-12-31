@@ -130,9 +130,20 @@ Under **Advanced**:
 - **"another app is using the camera"** or **"the phone has the camera switched off":** close the other app, or turn camera access back on in the phone's quick settings.
 - **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows LED balls that are lit; unlit ones are not found reliably.
 
+### Sending in a video
+
+If the app misses throws or mixes up balls, a video of it helps to improve the detection. The app sends nothing by itself: it saves a file, and you send it.
+
+1. In Settings, **Help improve tracking**, switch on **Record the camera in rounds** and play a round of about a minute (about 120 MB, without sound). The page takes files up to 500 MB, about four minutes.
+2. Open **Help improve tracking** again, press **Choose** beside the round, watch what you are about to send, and fill in the balls and the light.
+3. Read and tick both terms, then **Save the file** and **Open the page**, and add the file there.
+4. Keep the ID in the file's name: with it you can delete the video on the same page, https://submit.jtrak.app.
+
+Recordings stay on your phone until you press **Delete** beside them, so switch recording off when you are done.
+
 ### Privacy
 
-The app has no network permission, so no video, picture or round can leave the phone through it. A file leaves the app only when you export the history.
+The app has no network permission, so no video, picture or round can leave the phone through it. A file leaves the app only when you export the history or save a recorded round to send in.
 
 ## Android app: heat in long rounds
 

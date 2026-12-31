@@ -20,6 +20,8 @@ Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../a
 ./gradlew :app:connectedDebugAndroidTest -PjtrakEmulatorAbi=x86_64 # instrumented tests on an emulator (below)
 ```
 
+**A test build beside the installed app:** `./gradlew :app:assembleDebug -PjtrakIdSuffix=.contribute` gives the debug build an application ID of its own, so it installs next to a signed J-Trak, which keeps its history. Both have the same name and icon; uninstall the test build when you are done.
+
 `assembleDebug` first copies `public/models/ball-320|416.*` and `public/sounds/*.wav` into the build (task `copyWebAssets`); they are never duplicated in git.
 
 ## Install on the phone
