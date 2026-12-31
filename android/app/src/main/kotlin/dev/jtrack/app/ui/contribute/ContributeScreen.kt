@@ -232,14 +232,17 @@ private fun ColumnScope.ClipForm(
 ) {
     val state by contributions.state.collectAsStateWithLifecycle()
     var watching by remember { mutableStateOf(false) }
-    var details by rememberSaveable {
-        mutableStateOf(ClipDetails(startBalls.coerceIn(BALL_COUNTS), BallKind.LED_ON, Lighting.BRIGHT, ""))
-    }
+    var ballCount by rememberSaveable { mutableStateOf(startBalls.coerceIn(BALL_COUNTS)) }
+    // Not chosen at first: an answer already filled in would be sent unread, and mislabel the clip.
+    var balls by rememberSaveable { mutableStateOf<BallKind?>(null) }
+    var lighting by rememberSaveable { mutableStateOf<Lighting?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
+    val details = balls?.let { b -> lighting?.let { l -> ClipDetails(ballCount, b, l, note) } }
     var agreed by rememberSaveable { mutableStateOf(List(CONSENT_TERMS.size) { false }) }
     val id = rememberSaveable { submissionId(SecureRandom()) }
     val save =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-            uri?.let { contributions.pack(it, id, round, details) }
+            if (uri != null && details != null) contributions.pack(uri, id, round, details)
         }
 
     (state as? PackState.Saved)?.let {
@@ -260,12 +263,12 @@ private fun ColumnScope.ClipForm(
         return
     }
 
-    Chips("Balls", BALL_COUNTS.toList(), details.ballCount, textScale, { "$it" }) { details = details.copy(ballCount = it) }
-    Chips("Kind", BallKind.entries, details.balls, textScale, { it.label }) { details = details.copy(balls = it) }
-    Chips("Light", Lighting.entries, details.lighting, textScale, { it.label }) { details = details.copy(lighting = it) }
+    Chips("Balls", BALL_COUNTS.toList(), ballCount, textScale, { "$it" }) { ballCount = it }
+    Chips("Kind", BallKind.entries, balls, textScale, { it.label }) { balls = it }
+    Chips("Light", Lighting.entries, lighting, textScale, { it.label }) { lighting = it }
     OutlinedTextField(
-        value = details.note,
-        onValueChange = { details = details.copy(note = it.take(MAX_NOTE_LENGTH)) },
+        value = note,
+        onValueChange = { note = it.take(MAX_NOTE_LENGTH) },
         label = { Text("What went wrong, ball colors (optional)") },
         modifier = Modifier.fillMaxWidth(),
     )
@@ -291,9 +294,10 @@ private fun ColumnScope.ClipForm(
         textScale,
         color = MUTED,
     )
+    if (details == null) Line("Choose the kind of balls and the light to save the file.", textScale, color = Color.Yellow)
     Button(
         onClick = { save.launch(submissionFileName(id)) },
-        enabled = agreed.all { it } && state != PackState.Packing,
+        enabled = details != null && agreed.all { it } && state != PackState.Packing,
         modifier = Modifier.heightIn(min = TOUCH_MIN),
     ) { Text(if (state == PackState.Packing) "Saving..." else "Save the file") }
     (state as? PackState.Failed)?.let {
@@ -331,7 +335,7 @@ private fun SavedCard(
 private fun <T> Chips(
     label: String,
     choices: List<T>,
-    now: T,
+    now: T?,
     textScale: Float,
     text: (T) -> String,
     pick: (T) -> Unit,

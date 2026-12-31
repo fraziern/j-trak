@@ -38,7 +38,7 @@ data class ClipDetails(
     val balls: BallKind,
     val lighting: Lighting,
     val note: String,
-) : java.io.Serializable // so the form survives the activity being made again behind the file picker
+)
 
 sealed interface PackState {
     data object Idle : PackState
