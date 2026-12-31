@@ -108,6 +108,9 @@ class RoundScorer(
     /** The scale the whole round is scored with, from when it was first measured; null while it is a guess. */
     private var scalePxPerCm: Double? = null
 
+    /** Whether the scale is measured: when this turns true, the throws so far have been judged again. */
+    val scaleHeld: Boolean get() = scalePxPerCm != null
+
     /** The colors the tracker follows during a round: the round's ball count (SPEC 8.3). */
     private val colors = BallColorCounter()
     private val arcade = ArcadeTracker()
