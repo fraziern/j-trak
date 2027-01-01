@@ -75,7 +75,7 @@ The native app does what the web app does, with controls made for touch. It has 
 The app starts with a short tutorial, spoken as well as shown (**Skip** ends it). A thin white line marks the button to tap next:
 
 1. **Prop up the phone** in landscape, with the front camera aimed at where you will juggle, and allow the camera. Tap **Ready**.
-2. **Throw a few times.** Between rounds nothing is scored; each throw leaves a dot at its peak, which fades.
+2. **Start with 3 balls and throw a few times.** Between rounds nothing is scored; each throw leaves a dot at its peak, which fades.
 3. **Tap Suggest** once there are at least 4 dots. The two targets go where your throws peaked; dashed circles show where beforehand.
 4. **Adjust them** if you like: tap **Edit targets**, then drag a circle to move both, drag its edge or pinch to resize them, or drag elsewhere on the picture to shift them together. Tap **Done**.
 5. **Tap Start** and step back while it counts down.

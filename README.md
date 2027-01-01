@@ -84,7 +84,7 @@ The [user guide](docs/user-guide.md) covers how to use it.
 A short tutorial in the app walks you through this:
 
 1. **Prop up the phone** sideways with the front camera facing you, and tap **Ready**.
-2. **Throw a few times.** Each throw leaves a dot at its peak.
+2. **Start with three balls and throw a few times.** Each throw leaves a dot at its peak.
 3. **Tap Suggest** to put the targets around your peaks. **Edit targets** moves and resizes them.
 4. **Tap Start,** step back during the countdown, and aim for the circles.
 5. **Look at the dots.** If they're scattered, that's what to work on next.
