@@ -89,6 +89,8 @@ A short tutorial in the app walks you through this:
 4. **Tap Start,** step back during the countdown, and aim for the circles.
 5. **Look at the dots.** If they're scattered, that's what to work on next.
 
+**For the best tracking,** turn the lights on, stand in front of a plain wall with no window behind you, and wear a plain shirt that doesn't match your balls. Place the phone so it can see your hands and your highest throw ([more tips](docs/user-guide.md#best-setup-for-tracking)).
+
 ## Good to know
 
 - J-Trak has been tested on one phone (a Galaxy Z Fold 7), mostly indoors, with one juggler and a few sets of balls. Other phones, rooms and balls may track less well.

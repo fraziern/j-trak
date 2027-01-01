@@ -4,6 +4,20 @@ How each part of J-Trak behaves. To get started, see the [README](../README.md).
 
 Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate on 1080p60 clips.
 
+## Best setup for tracking
+
+For the phone app and the web app. This comes from our own test clips: one juggler, a few rooms and a few sets of balls. Treat it as a good place to start, not as rules.
+
+- **Light:** turn the normal room lights on. Very dim rooms are harder, and so is dull, overcast light outdoors, where LED balls look washed out.
+- **Windows:** don't stand with a bright window behind you. Face it, or keep it to one side.
+- **Background:** a plain wall is best. Keep lamps, screens and small bright or colored objects out of the picture, because they can be mistaken for balls.
+- **Clothes:** wear a plain shirt in a color unlike your balls. Checks, patterns and light patches make balls easier to miss. Dark or light matters less than the contrast with the balls.
+- **Balls:** use a different color for each: red, green, blue, purple, white or light blue. Don't use blue and light blue together, because they get mixed up. Switch LED balls on and set them to a steady color; flashing ones are untested.
+- **Camera:** prop it up so that it cannot move, sideways, facing you, at about chest height. Stand as close as you can with your hands and your highest throw still in the picture, usually 6.5 to 13 feet (2 to 4 m) away. Balls that look tiny are harder to find.
+- **Throws:** very low, quick throws are the hardest to follow.
+- **Phone:** start cool and unplugged, and rest between rounds ([more](#android-app-heat-in-long-rounds)). On a foldable, use the cover screen: on the one we tested, it found more of the balls than the inner screen.
+- **Laptop:** plug it in and turn off power saving ([more](#troubleshooting)).
+
 ## Video sources
 
 - **Open a clip** (file picker or drag-and-drop) and play, pause, scrub, or change speed (0.1×–2×). Space toggles play.
@@ -140,7 +154,7 @@ Under **Advanced**:
 
 - **"The camera is off for J-Trak":** tap **Allow the camera**, or **Open settings**, then Permissions, then Camera.
 - **"another app is using the camera"** or **"the phone has the camera switched off":** close the other app, or turn camera access back on in the phone's quick settings.
-- **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows ordinary and LED balls in red, green, blue, purple, white and light blue. LED balls need to be switched on; unlit ones are not found reliably.
+- **Balls are missed:** go through [Best setup for tracking](#best-setup-for-tracking), and check for the yellow gauge (next section), and that **Balls** is right. The detector knows ordinary and LED balls in red, green, blue, purple, white and light blue. LED balls need to be switched on; unlit ones are not found reliably.
 
 ### Sending in a video
 
