@@ -14,7 +14,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | N7 | All five slices built and reviewed; no live test run yet. |
 > | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
-> | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. Open: the code review, a new Baseline Profile, and the first release. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
+> | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. The code review is done and the Baseline Profile recorded again (2026-12-31). Open: the first release, after N11. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Not started. |
 > | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
 >
@@ -350,14 +350,14 @@ The application ID and name decided; an adaptive icon from `tools/makeIcons.ts` 
 From the best-practices review (2026-12-19):
 
 - **Developer verification** (section 10, [DEPLOYMENT.md](DEPLOYMENT.md) section 4) is decided before the application ID and signing key are final, because both are registered with Google.
-- **`android:appCategory="game"`** (A-D10), checked on the inner screen with `targetSdk` 37.
+- **`android:appCategory="game"`** (A-D10; set 2026-12-31), still to be checked on the inner screen with `targetSdk` 37.
 - **Security:** the dev extras of `MainActivity` (`clip`, `cs`) work in debug builds only, since any app on the phone can send them *(built 2026-12-25, `ClipLaunch.kt`)*.
 - **16 KB memory pages:** every native library must be aligned for them ([required for Google Play updates](https://developer.android.com/guide/practices/page-sizes) from February 1, 2027). Checked 2026-12-19: all four in the APK are (`zipalign -c -P 16 4`); check again when ONNX Runtime is updated.
 
 *Done when:* a signed release APK installs on the Fold from a clean state and passes N11.
 
 ### N10b Help improve tracking (S)
-*(user, 2026-12-26; A-D11)* Settings, **Help improve tracking**: the recorded rounds (the recorder from N6, with its switch here too), each with **Choose** and **Delete**. A chosen round can be watched, gets a ball count, kind of ball, light and a note, and needs a tick for each of the two terms (`CONSENT_TERMS`: everyone visible is an adult who agrees; what the video is used for). **Save the file** writes `j-trak-clip-<id>.zip` where the player chooses ([format](../docs/data-formats.md#clip-submission-j-trak-clip-idzip)); then **Open the page** opens the submission page in the browser. The random ID is how a sender asks for deletion without giving a name.
+*(user, 2026-12-26; A-D11)* Settings, **Help improve tracking**: the recorded rounds (the recorder from N6, with its switch here too), each with **Choose** and **Delete**. A chosen round can be watched, gets a ball count (3 to 7, more than the app plays with), kind of ball, light and a note, and needs a tick for each of the two terms and a choice of kind and light (nothing is chosen at first, so a clip is not sent with a wrong answer nobody read; 2026-12-31) (`CONSENT_TERMS`: everyone visible is an adult who agrees; what the video is used for). **Save the file** writes `j-trak-clip-<id>.zip` where the player chooses ([format](../docs/data-formats.md#clip-submission-j-trak-clip-idzip)); then **Open the page** opens the submission page in the browser. The random ID is how a sender asks for deletion without giving a name.
 
 *Built (2026-12-26); the live test passed on the Fold (2026-12-29).* **The submission page** is https://submit.jtrak.app (2026-12-29; `SUBMISSION_PAGE` in `Contributions.kt`): senders need no account, and can delete a video by its ID. It runs on Cloudflare, and its code is in a private repository (user, 2026-12-29). *Done (2026-12-31):* the user sent a real zip from the phone through the page; the video and log from that zip (the phone's copy) work in the labeler, the peak labeler and `tools/scoreLiveRound.py`. *Not built:* sending a video that the app did not record, trimming, and the web app's version.
 *Done when:* a zip saved on the phone arrives through the page and its video and log work in the labeler and in `tools/scoreLiveRound.py`.

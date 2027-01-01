@@ -249,6 +249,25 @@ class LiveGameTest {
     }
 
     @Test
+    fun whenTheScaleIsMeasuredTheRoundsMarksAreJudgedAgainToo() {
+        juggle(0, 8)
+        // The peaks are 95 px below the targets: too low to count, until the scale turns out to be twice the first guess.
+        game.applySettings(savedSetup.copy(target = Place(1.0, 0.1125), radiusFrac = 0.05, autoCorrect = false))
+        game.changeOptions { it.copy(prefs = it.prefs.copy(countdownSec = 0)) }
+        game.startRound()
+        var most = 0
+        var scored = 0
+        for (frame in 8 * FPS until 24 * FPS) {
+            juggleFrame(frame, apexYPx = 300.0, gravityPxPerS2 = 4800.0)
+            val view = game.snapshot()
+            assertEquals("a mark for each scored throw, at frame $frame", view.summary.scored, view.roundMarks.size)
+            most = maxOf(most, view.summary.scored - scored)
+            scored = view.summary.scored
+        }
+        assertTrue("throws began to count together, not one by one", most > 1)
+    }
+
+    @Test
     fun editingTheTargetsInARoundCancelsItAndItsDots() {
         juggle(0, 8)
         game.suggestTargets()

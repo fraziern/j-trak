@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -134,6 +135,7 @@ class ContributeScreenTest {
         draw("list")
         compose.onNodeWithText("Choose").performScrollTo().performClick()
         draw("form")
+        chooseBallsAndLight()
         val save = compose.onNodeWithText("Save the file").performScrollTo()
         for (term in CONSENT_TERMS) {
             save.assertIsNotEnabled()
@@ -143,6 +145,27 @@ class ContributeScreenTest {
         draw("agreed")
         compose.onNodeWithText(CONSENT_TERMS[0]).performScrollTo().performClick()
         save.assertIsNotEnabled()
+    }
+
+    private fun chooseBallsAndLight() {
+        compose.onNodeWithText("Plain").performScrollTo().performClick()
+        compose.onNodeWithText("Dim room").performScrollTo().performClick()
+    }
+
+    @Test
+    fun savingNeedsTheKindOfBallsAndTheLight() {
+        show()
+        compose.onNodeWithText("Choose").performScrollTo().performClick()
+        for (kind in BallKind.entries) compose.onNodeWithText(kind.label).assertIsNotSelected()
+        for (light in Lighting.entries) compose.onNodeWithText(light.label).assertIsNotSelected()
+        for (term in CONSENT_TERMS) compose.onNodeWithText(term).performScrollTo().performClick()
+        val save = compose.onNodeWithText("Save the file").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Plain").performScrollTo().performClick()
+        save.assertIsNotEnabled()
+        waitFor("Choose the kind of balls and the light")
+        compose.onNodeWithText("Dim room").performScrollTo().performClick()
+        save.assertIsEnabled()
+        compose.onNodeWithText("Choose the kind of balls and the light", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -159,7 +182,9 @@ class ContributeScreenTest {
         val restoration = StateRestorationTester(compose)
         show { restoration.setContent(it) }
         compose.onNodeWithText("Choose").performScrollTo().performClick()
-        compose.onNodeWithText("Plain").performScrollTo().performClick()
+        chooseBallsAndLight()
+        compose.onNodeWithText("7").performScrollTo().performClick()
+        draw("seven-balls")
         for (term in CONSENT_TERMS) compose.onNodeWithText(term).performScrollTo().performClick()
         compose.onNodeWithText("Save the file").performScrollTo().performClick()
         val id = picker.fileName.removePrefix("j-trak-clip-").removeSuffix(".zip")
@@ -169,7 +194,8 @@ class ContributeScreenTest {
         compose.runOnUiThread { picker.activityResultRegistry.dispatchResult(picker.code, Uri.fromFile(zip)) }
         waitFor("Keep the ID $id")
         val json = ZipFile(zip).use { z -> z.getInputStream(z.getEntry("submission.json")).reader().readText() }
-        assertTrue(json, "\"$id\"" in json && "\"plain\"" in json && "round-20261226-140500.mp4" in json)
+        val answers = listOf("\"$id\"", "\"ballCount\": 7", "\"plain\"", "\"dim\"", "round-20261226-140500.mp4")
+        for (answer in answers) assertTrue("$answer in $json", answer in json)
     }
 
     @Test

@@ -56,7 +56,7 @@ Written by **Help improve tracking** in the Android app (Android SPEC A-D11) for
 `android/core/.../contribute/Submission.kt`. The zip holds:
 
 - `submission.json`: `format` (`"j-trak-clip-submission"`), `version` (1), `id` (10 random letters and digits),
-  `consentVersion`, `video` (the MP4's name), `ballCount`, `balls` (`"led-on"`, `"led-off"` or `"plain"`), `lighting`
+  `consentVersion`, `video` (the MP4's name), `ballCount` (3 to 7), `balls` (`"led-on"`, `"led-off"` or `"plain"`), `lighting`
   (`"bright"`, `"dim"` or `"outdoors"`), `note`, `appVersion`, `commit` and `phone` (maker and model).
 - `round-<start>.mp4` and `round-<start>.video.json`: the recording and what ties its clock to the log
   ([android.md](android.md)).
