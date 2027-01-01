@@ -81,7 +81,9 @@ private val TOUCH_MIN = 48.dp
 private val PANEL = Color(0xFF101014)
 private val CARD = Color(0xFF1C1C24)
 private val MUTED = Color(0xFFB8B8C4)
-private val BALL_COUNTS = 3..5
+
+/** More than the app plays with: a clip of a larger pattern helps too. */
+private val CLIP_BALL_COUNTS = 3..7
 private const val BYTES_PER_MB = 1_000_000.0
 private const val VIDEO_ASPECT = 16f / 9f
 private val STAMP = Regex("round-(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})\\d{2}\\.mp4")
@@ -232,7 +234,7 @@ private fun ColumnScope.ClipForm(
 ) {
     val state by contributions.state.collectAsStateWithLifecycle()
     var watching by remember { mutableStateOf(false) }
-    var ballCount by rememberSaveable { mutableStateOf(startBalls.coerceIn(BALL_COUNTS)) }
+    var ballCount by rememberSaveable { mutableStateOf(startBalls.coerceIn(CLIP_BALL_COUNTS)) }
     // Not chosen at first: an answer already filled in would be sent unread, and mislabel the clip.
     var balls by rememberSaveable { mutableStateOf<BallKind?>(null) }
     var lighting by rememberSaveable { mutableStateOf<Lighting?>(null) }
@@ -263,7 +265,7 @@ private fun ColumnScope.ClipForm(
         return
     }
 
-    Chips("Balls", BALL_COUNTS.toList(), ballCount, textScale, { "$it" }) { ballCount = it }
+    Chips("Balls", CLIP_BALL_COUNTS.toList(), ballCount, textScale, { "$it" }) { ballCount = it }
     Chips("Kind", BallKind.entries, balls, textScale, { it.label }) { balls = it }
     Chips("Light", Lighting.entries, lighting, textScale, { it.label }) { lighting = it }
     OutlinedTextField(

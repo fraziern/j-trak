@@ -183,6 +183,8 @@ class ContributeScreenTest {
         show { restoration.setContent(it) }
         compose.onNodeWithText("Choose").performScrollTo().performClick()
         chooseBallsAndLight()
+        compose.onNodeWithText("7").performScrollTo().performClick()
+        draw("seven-balls")
         for (term in CONSENT_TERMS) compose.onNodeWithText(term).performScrollTo().performClick()
         compose.onNodeWithText("Save the file").performScrollTo().performClick()
         val id = picker.fileName.removePrefix("j-trak-clip-").removeSuffix(".zip")
@@ -192,7 +194,8 @@ class ContributeScreenTest {
         compose.runOnUiThread { picker.activityResultRegistry.dispatchResult(picker.code, Uri.fromFile(zip)) }
         waitFor("Keep the ID $id")
         val json = ZipFile(zip).use { z -> z.getInputStream(z.getEntry("submission.json")).reader().readText() }
-        assertTrue(json, "\"$id\"" in json && "\"plain\"" in json && "\"dim\"" in json && "round-20261226-140500.mp4" in json)
+        val answers = listOf("\"$id\"", "\"ballCount\": 7", "\"plain\"", "\"dim\"", "round-20261226-140500.mp4")
+        for (answer in answers) assertTrue("$answer in $json", answer in json)
     }
 
     @Test
