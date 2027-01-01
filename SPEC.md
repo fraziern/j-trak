@@ -330,6 +330,8 @@ Goal: the whole app works on a phone, held or propped in **landscape**, with the
 - **9.13 iOS Safari (after the above).** WebGPU, camera, audio and wake lock in Safari and the home-screen app. Scope to be decided once Android works.
 
 ### Later
+
+- **Catch up with the Android app** (user, 2027-01-01): bring the web app up to the features of the native app, which leads now ([android/SPEC.md](android/SPEC.md) A-D12, N11). Starts with a written list of what it has and the web app does not.
 - **Sending in videos from the web app** (*2026-12-26, user; Android first*): pack a clip and its track log into the same zip as the Android app (`android/SPEC.md` A-D11, N10b), with the same terms; the app still sends nothing.
 - **Long-term logging and dashboarding of rounds** (*2026-12-09, user*; storage, export and import are done in 8.3): record the model and app version, trends by day, week or ball count, personal bests and goals, CSV export. To settle: which charts earn their place.
 - **Dashboard axis switch** (*2026-12-05*, deferred by the user): split the time-series graphs from a shared axis into separate ones, with a smooth transition. To settle: what it splits.
