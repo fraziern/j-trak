@@ -146,6 +146,7 @@ class TutorialTest {
     fun theThrowsAreCounted() {
         show(WizardStep.THROW)
         compose.onNodeWithContentDescription("2 of 4 throws", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Start with 3 balls", substring = true).assertExists()
         draw("2-throw")
     }
 
