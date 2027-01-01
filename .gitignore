@@ -37,3 +37,6 @@ tools/android-fps/build/
 tools/android-detect/build/
 
 .vscode/
+
+# VS Code workspace file (personal)
+jtrak.code-workspace
