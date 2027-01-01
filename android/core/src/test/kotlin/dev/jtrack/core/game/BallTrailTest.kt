@@ -159,7 +159,7 @@ class BallTrailTest {
 
     @Test
     fun everyLookIsTheWebs() {
-        val file = Json.parseToJsonElement(File("../golden/trails.json").readText()) as JsonObject
+        val file = Json.parseToJsonElement(File("../../shared/golden/trails.json").readText()) as JsonObject
         var compared = 0
         for (case in (file["cases"] as JsonArray).map { it as JsonObject }) {
             val trail =

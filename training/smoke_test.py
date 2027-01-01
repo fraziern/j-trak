@@ -18,7 +18,7 @@ import numpy as np
 import onnxruntime as ort
 from ultralytics.utils import ASSETS
 
-MODELS_DIR = Path(__file__).resolve().parent.parent / "public" / "models"
+MODELS_DIR = Path(__file__).resolve().parent.parent / "shared" / "models"
 CONF_THRESHOLD = 0.25
 PERSON = 0
 EXPECTED = [f"{m}-{s}.onnx" for m in ("yolo11n", "yolo26n") for s in (320, 416)]

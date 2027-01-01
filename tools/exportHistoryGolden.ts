@@ -1,5 +1,5 @@
 /**
- * Writes `android/golden/history-export.json`: a history export file made by the web app's own code (`serializeExport`),
+ * Writes `shared/golden/history-export.json`: a history export file made by the web app's own code (`serializeExport`),
  * which the Kotlin tests read to check that the Android app imports it, and writes it back unchanged
  * (Android SPEC N7). Run: `npx vite-node tools/exportHistoryGolden.ts`.
  */
@@ -38,4 +38,4 @@ const text = serializeExport([
     detail: sampleDetail(),
   },
 ]);
-writeFileSync(new URL('../android/golden/history-export.json', import.meta.url), text + '\n');
+writeFileSync(new URL('../shared/golden/history-export.json', import.meta.url), text + '\n');

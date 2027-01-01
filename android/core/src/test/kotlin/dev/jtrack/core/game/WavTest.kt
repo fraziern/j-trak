@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 class WavTest {
-    private fun pack(name: String): ByteArray = File("../../public/sounds/$name.wav").readBytes()
+    private fun pack(name: String): ByteArray = File("../../shared/sounds/$name.wav").readBytes()
 
     @Test
     fun theSoundPackFilesAreRead() {

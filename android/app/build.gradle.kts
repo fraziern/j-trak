@@ -114,7 +114,7 @@ android {
 
     sourceSets {
         // The web app's own export file, for the history import test
-        getByName("androidTest").assets.srcDir("../golden")
+        getByName("androidTest").assets.srcDir("../../shared/golden")
     }
 
     testOptions {
@@ -131,11 +131,11 @@ kotlin {
     }
 }
 
-// The models and sounds are the web app's single copy under ../public; they are copied into the
-// build, never duplicated in git (SPEC A-D6, section 4).
-abstract class CopyWebAssets : DefaultTask() {
+// The models and sounds are the single copy in ../shared, which the web app uses too; they are copied
+// into the build, never duplicated in git (SPEC A-D6, section 4).
+abstract class CopySharedAssets : DefaultTask() {
     @get:InputDirectory
-    abstract val publicDir: DirectoryProperty
+    abstract val sharedDir: DirectoryProperty
 
     @get:InputFile
     abstract val license: RegularFileProperty
@@ -145,9 +145,9 @@ abstract class CopyWebAssets : DefaultTask() {
 
     @TaskAction
     fun copy() {
-        val src = publicDir.get().asFile
+        val src = sharedDir.get().asFile
         val model = src.resolve("models/ball-416.onnx")
-        check(model.exists()) { "Missing $model: the web app's models are the single copy (SPEC A-D6)" }
+        check(model.exists()) { "Missing $model: shared/models is the single copy (SPEC A-D6)" }
         val out = outputDir.get().asFile
         out.deleteRecursively()
         for (name in listOf("ball-320", "ball-416")) {
@@ -181,15 +181,15 @@ abstract class CheckNoNetwork : DefaultTask() {
     }
 }
 
-val copyWebAssets by tasks.registering(CopyWebAssets::class) {
-    publicDir.set(rootProject.layout.projectDirectory.dir("../public"))
+val copySharedAssets by tasks.registering(CopySharedAssets::class) {
+    sharedDir.set(rootProject.layout.projectDirectory.dir("../shared"))
     license.set(rootProject.layout.projectDirectory.file("../LICENSE"))
 }
 
 // Registered through the variant API so every task that reads the assets (merge, lint) depends on the copy.
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(copyWebAssets, CopyWebAssets::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copySharedAssets, CopySharedAssets::outputDir)
 
         // The app has no network access (SPEC A-D7), whatever the manifests of its libraries ask for.
         val name = variant.name.replaceFirstChar { it.uppercase() }

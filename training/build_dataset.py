@@ -5,7 +5,7 @@ Reads fixtures-private/labels/<clip>.json plus the accepted frame images saved n
 
     images/{train,val}/<clip>_<frameKey>.jpg
     labels/{train,val}/<clip>_<frameKey>.txt   one "<class> cx cy w h" line per ball (normalized)
-    data.yaml                                  classes: src/detect/ballClasses.json (or just ball)
+    data.yaml                                  classes: shared/ballClasses.json (or just ball)
     preview/                                   with --preview: images with the boxes drawn
 
 The split is by clip, never by frame (neighboring frames are near-duplicates): clips whose
@@ -35,10 +35,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fixtures import FIXTURES, test_clip_names  # noqa: E402
 
 REPO = FIXTURES.parent
-# The labeler's ball list (src/detect/ballClasses.json), in the same order, so class ids match
+# The labeler's ball list (shared/ballClasses.json), in the same order, so class ids match
 # the labeler's keys; train.py records the names with the model. Only append to it.
 COLOR_CLASSES: list[str] = json.loads(
-    (REPO / "src" / "detect" / "ballClasses.json").read_text(encoding="utf-8")
+    (REPO / "shared" / "ballClasses.json").read_text(encoding="utf-8")
 )
 BALL_COLORS_BGR = {
     "red": (77, 77, 255),

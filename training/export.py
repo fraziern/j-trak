@@ -1,6 +1,6 @@
 """Export COCO-pretrained YOLO detectors to ONNX for the browser (SPEC step 1.1).
 
-Writes public/models/<model>-<imgsz>.onnx (e.g. yolo11n-320.onnx). The .pt weights are
+Writes shared/models/<model>-<imgsz>.onnx (e.g. yolo11n-320.onnx). The .pt weights are
 downloaded by Ultralytics on first use into training/weights/ (gitignored).
 
     python training/export.py                 # all models x sizes
@@ -17,7 +17,7 @@ from pathlib import Path
 TRAINING_DIR = Path(__file__).resolve().parent
 REPO_DIR = TRAINING_DIR.parent
 WEIGHTS_DIR = TRAINING_DIR / "weights"
-MODELS_DIR = REPO_DIR / "public" / "models"
+MODELS_DIR = REPO_DIR / "shared" / "models"
 
 DEFAULT_MODELS = ["yolo11n", "yolo26n"]
 DEFAULT_SIZES = [320, 416]

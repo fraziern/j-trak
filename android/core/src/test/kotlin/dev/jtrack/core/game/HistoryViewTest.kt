@@ -13,9 +13,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The history screen's logic against the web app's own rendering (`android/golden/history-view.json`). */
+/** The history screen's logic against the web app's own rendering (`shared/golden/history-view.json`). */
 class HistoryViewTest {
-    private val file = Json.parseToJsonElement(File("../golden/history-view.json").readText()) as JsonObject
+    private val file = Json.parseToJsonElement(File("../../shared/golden/history-view.json").readText()) as JsonObject
     private val records = parseHistory((file["history"] as JsonPrimitive).content)
     private val views = file["views"] as JsonArray
 

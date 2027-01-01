@@ -1,5 +1,5 @@
 /**
- * Writes `android/golden/history-view.json` (and the rounds alone, `history-records.json`): the history screen as the web app's own code renders it
+ * Writes `shared/golden/history-view.json` (and the rounds alone, `history-records.json`): the history screen as the web app's own code renders it
  * (`renderHistory`, read back from the DOM) for made-up rounds: the filter choices, the KPI tiles, each chart's
  * legend, range and points, and the table's cells (without the locale-dependent date). The Kotlin tests build the
  * same from the same records and compare (Android SPEC N7 slice 5). Run: `npx vite-node tools/exportHistoryViewGolden.ts`.
@@ -141,11 +141,11 @@ const views = [
 ];
 
 writeFileSync(
-  new URL('../android/golden/history-view.json', import.meta.url),
+  new URL('../shared/golden/history-view.json', import.meta.url),
   JSON.stringify({ history: serializeHistory(records), views }) + '\n',
 );
 // The same rounds as a plain history file, for tests that only need the records.
 writeFileSync(
-  new URL('../android/golden/history-records.json', import.meta.url),
+  new URL('../shared/golden/history-records.json', import.meta.url),
   serializeHistory(records) + '\n',
 );

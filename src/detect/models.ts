@@ -18,12 +18,12 @@ export interface DetectorModel {
    * On WebGPU the input size barely changes the time, on WASM 320 is ~1.7x faster (SPEC 1.4).
    */
   wasmModelId?: string;
-  /** Folder of the .onnx file under the base URL; 'models' (public/models/) if unset. */
+  /** Folder of the .onnx file under the base URL; 'models' (shared/models/) if unset. */
   dir?: string;
 }
 
 /**
- * The models the app offers, all served from public/models/: the fine-tuned ball-color models
+ * The models the app offers, all served from shared/models/: the fine-tuned ball-color models
  * (training/train.py, SPEC 4.3; the weights are published, the footage is not, SPEC D12, 4.4) and
  * the pretrained ones exported by training/export.py (training/README.md).
  */

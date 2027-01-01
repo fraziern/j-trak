@@ -151,7 +151,7 @@ const audio = new AudioFeedback();
 const metronome = new Metronome(audio);
 const soundPack = new SoundPack(
   audio,
-  import.meta.env.DEV ? new URLSearchParams(location.search).get('sounds') : null, // dev: ?sounds=alt tries public/sounds/alt/ first
+  import.meta.env.DEV ? new URLSearchParams(location.search).get('sounds') : null, // dev: ?sounds=alt tries shared/sounds/alt/ first
 );
 const arcadePopups = new ArcadePopups(byId('arcade', HTMLElement), (popup) => {
   soundPack.play(popup.kind);

@@ -1,5 +1,5 @@
 /**
- * Writes `android/golden/trails.json`: every fill the web app's own `drawFeedbackTrails` makes for a few made-up
+ * Writes `shared/golden/trails.json`: every fill the web app's own `drawFeedbackTrails` makes for a few made-up
  * tracks, in each look the Android app has (all but Comet, 1, and Psychedelic, 5), recorded by a stand-in for the canvas. The Kotlin test draws the same tracks and compares
  * (Android SPEC N8 slice 4). Run: `npx vite-node tools/exportTrailGolden.ts`.
  */
@@ -97,6 +97,6 @@ const rounded = (_key: string, v: unknown): unknown =>
   typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
 
 writeFileSync(
-  new URL('../android/golden/trails.json', import.meta.url),
+  new URL('../shared/golden/trails.json', import.meta.url),
   JSON.stringify({ cases: out }, rounded) + '\n',
 );

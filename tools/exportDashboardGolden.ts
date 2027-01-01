@@ -1,5 +1,5 @@
 /**
- * Writes `android/golden/dashboard-metrics.json`: the dashboard's numbers as the web app's own code renders them
+ * Writes `shared/golden/dashboard-metrics.json`: the dashboard's numbers as the web app's own code renders them
  * (`renderMetrics`, read back from the DOM) and its time-series charts (`offsetCharts`, `tempoChart`) for three
  * made-up rounds. The Kotlin tests build the same blocks from the
  * same input and compare every cell (Android SPEC N7 slice 3). Run: `npx vite-node tools/exportDashboardGolden.ts`.
@@ -221,6 +221,6 @@ const out = cases.map((c) => {
 });
 
 writeFileSync(
-  new URL('../android/golden/dashboard-metrics.json', import.meta.url),
+  new URL('../shared/golden/dashboard-metrics.json', import.meta.url),
   JSON.stringify({ cases: out }) + '\n',
 );

@@ -2,7 +2,7 @@ dist/
 coverage/
 node_modules/
 fixtures-private/
-public/models/
+shared/models/
 package-lock.json
 LICENSE
 SPEC.md
@@ -10,9 +10,9 @@ CLAUDE.md
 .claude/
 android/**/build/
 android/.gradle/
-android/golden/history-export.json
+shared/golden/history-export.json
 android/app/schemas/
-android/golden/dashboard-metrics.json
-android/golden/history-view.json
-android/golden/history-records.json
-android/golden/trails.json
+shared/golden/dashboard-metrics.json
+shared/golden/history-view.json
+shared/golden/history-records.json
+shared/golden/trails.json

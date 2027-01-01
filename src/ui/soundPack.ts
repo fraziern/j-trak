@@ -8,8 +8,8 @@ type SoundKind = ArcadeKind | 'misses';
 const extensions = ['mp3', 'ogg', 'wav'];
 
 /**
- * `public/sounds/<kind>.<ext>`, tried in order; a missing file means that popup is silent. With a
- * `variant` (the dev-only `?sounds=<name>` URL option) `public/sounds/<name>/` is tried first, so a
+ * `shared/sounds/<kind>.<ext>`, tried in order; a missing file means that popup is silent. With a
+ * `variant` (the dev-only `?sounds=<name>` URL option) `shared/sounds/<name>/` is tried first, so a
  * folder can hold just the sounds being tried and the rest come from the default ones.
  */
 function candidates(kind: SoundKind, variant: string | null): string[] {
