@@ -56,7 +56,13 @@ The app has no network permission. Your video is analyzed on the phone, and noth
 
 ### Android
 
-There is no download yet, so for now you build the app yourself. You need git, JDK 21 and the Android SDK ([setup](docs/android.md)). With USB debugging on and the phone plugged in:
+1. On your phone, download the APK from the [latest release](https://github.com/fraziern/j-trak/releases/latest) and open it.
+2. If Android asks, allow your browser to install unknown apps.
+3. Open J-Trak. A short tutorial walks you through the setup.
+
+J-Trak does not update itself, so look at the release page for new versions. Installing one over the old one keeps your history.
+
+**To build it yourself,** you need git, JDK 21 and the Android SDK ([setup](docs/android.md)). With USB debugging on and the phone plugged in:
 
 ```bash
 git clone https://github.com/fraziern/j-trak.git
