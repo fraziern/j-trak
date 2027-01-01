@@ -77,7 +77,7 @@ A browser version for desktop Chrome or Edge has the same basic idea, with a web
 
 ```bash
 git clone https://github.com/fraziern/j-trak.git
-cd j-trak
+cd j-trak/web
 npm install
 npm run build
 npm run preview    # open http://localhost:4173
@@ -113,9 +113,9 @@ I'm looking for videos of **five or more balls** to finish training and testing 
 - [User guide](docs/user-guide.md#android-app): every feature and setting, and troubleshooting
 - [Development notes](docs/development.md) and [Android setup](docs/android.md): for contributors
 - [Training](training/README.md): the ball detector and how to train your own
-- [Deployment](DEPLOYMENT.md): hosting the web app
-- Specifications: [Android](android/SPEC.md), [web](SPEC.md)
+- [Deployment](web/DEPLOYMENT.md): hosting the web app
+- Specifications: [Android](android/SPEC.md), [web](web/SPEC.md)
 
 ## License
 
-[AGPL-3.0](LICENSE). The ball detector is based on Ultralytics YOLO (AGPL-3.0). If you distribute the app or host a modified version, you must offer its source to its users: see the notes for [Android](android/DEPLOYMENT.md#8-agpl-30-obligations-for-a-distributed-apk) and the [web app](DEPLOYMENT.md#4-agpl-30-obligations).
+[AGPL-3.0](LICENSE). The ball detector is based on Ultralytics YOLO (AGPL-3.0). If you distribute the app or host a modified version, you must offer its source to its users: see the notes for [Android](android/DEPLOYMENT.md#8-agpl-30-obligations-for-a-distributed-apk) and the [web app](web/DEPLOYMENT.md#4-agpl-30-obligations).

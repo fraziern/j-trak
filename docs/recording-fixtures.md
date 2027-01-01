@@ -89,7 +89,7 @@ Create `fixtures-private/README.md` with one row per clip:
 
 ## 7. Check each clip
 
-1. `npm run dev`, then open the clip with the clip button in the drawer's Source group (or drop it on the page), or use `http://localhost:5173/?clip=/fixtures-private/<file>.mp4`.
+1. `npm run dev` (from `web/`), then open the clip with the clip button in the drawer's Source group (or drop it on the page), or use `http://localhost:5173/?clip=/fixtures-private/<file>.mp4`.
 2. It should play, pause and scrub. If it says the format isn't supported, re-record with H.264 (see section 1).
 3. Scrub to the top of a throw: the ball should be visible and its color recognizable, not a white blob. If balls look white/blown out, lower exposure and re-lock it.
 4. From step 0.3 onward, the HUD shows the clip's fps; confirm it's ~60.

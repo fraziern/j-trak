@@ -1,6 +1,6 @@
 # Peak detection improvement plan (from the L2 tests)
 
-Status: **planned, nothing started** (written 2026-12-07, revised the same day after review). Move the outcome into SPEC.md (§3.9 notes) when the work is done, and delete or archive this file.
+Status: **archived 2027-01-01; the work is done** (written 2026-12-07). The outcome is in [web/SPEC.md](../../web/SPEC.md) step 3.9.
 
 ## Why
 

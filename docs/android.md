@@ -1,6 +1,6 @@
 # Android app: development setup
 
-Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../android/SPEC.md)). The web app does not depend on any of it.
+Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../android/SPEC.md)). The web app does not depend on any of it. The npm and `vite-node` commands here run from `web/`.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../a
 
 **A test build beside the installed app:** `./gradlew :app:assembleDebug -PjtrakIdSuffix=.contribute` gives the debug build an application ID of its own, so it installs next to a signed J-Trak, which keeps its history. Its name starts with the suffix ("Contribute J-Trak"), to tell the two apart; the icon is the same. Uninstall the test build when you are done.
 
-`assembleDebug` first copies `public/models/ball-320|416.*` and `public/sounds/*.wav` into the build (task `copyWebAssets`); they are never duplicated in git.
+`assembleDebug` first copies `shared/models/ball-320|416.*` and `shared/sounds/*.wav` into the build (task `copySharedAssets`); they are never duplicated in git.
 
 ## Install on the phone
 
@@ -53,7 +53,7 @@ ANDROID_SERIAL=<phone> ./gradlew :benchmark:connectedBenchmarkAndroidTest -Pandr
 - `./gradlew :app:lintDebug` runs Android lint; it must report 0 errors (it catches calls newer than `minSdk`). Run it with the tests before each commit to `android/`; `./gradlew check` includes it.
 - `./gradlew check` also runs detekt with type resolution (`detektMain`, `detektTest`), which is what enforces no `!!` in `core`. The plain `detekt` task skips those rules.
 - `assembleDebug` runs `checkNoNetworkDebug`, which fails the build if a library adds a network permission or ONNX Runtime's telemetry provider (ONNX Runtime 1.32 adds both; our manifest removes them). To see for yourself (SPEC A-D7): `aapt2 dump permissions app/build/outputs/apk/debug/app-debug.apk` (from the SDK's build-tools) lists `CAMERA` and `VIBRATE` and no `INTERNET` (and a `DYNAMIC_RECEIVER_NOT_EXPORTED` permission that AndroidX adds).
-- The build fails with a message if `public/models/ball-416.onnx` is missing.
+- The build fails with a message if `shared/models/ball-416.onnx` is missing.
 
 ## Instrumented tests
 
@@ -83,7 +83,7 @@ The tracker and peak detector in `android/core` give the web app's results bit f
 ```bash
 # Kotlin (use absolute paths: the test runs in android/core): JTRACK_REPLAY_LOG takes one log, or several separated by |; JTRACK_REPLAY_OUT is a file, or a folder (one file per log)
 cd android && JTRACK_REPLAY_LOG=<abs path>/fixtures-private/logs/<log>.json JTRACK_REPLAY_OUT=<abs path>/peaks-kt.json ./gradlew :core:test --tests '*ReplayLogTest*'; cd ..
-# TypeScript: the same log through tools/replayPeaks.ts, writing its peaks
+# TypeScript (from web/): the same log through tools/replayPeaks.ts, writing its peaks
 DUMP_PEAKS=<peaks-ts.json> npx vite-node tools/replayPeaks.ts -- fixtures-private/logs/<log>.json
 # Compare (also scores against the clip's marks in fixtures-private/peaks/ if there are any)
 npx vite-node tools/scorePeakList.ts -- fixtures-private/logs/<log>.json <peaks-kt.json> <peaks-ts.json>
@@ -152,7 +152,7 @@ A live round has no clip, so its peak recall needs ground truth from elsewhere: 
 1. Plug in the phone. In the settings sheet: **Record the camera in rounds** on (under Advanced; only between rounds), Balls set to what you juggle, a 1-minute round, and Tracker details on. During the round, note the HUD's capture fps and detections per second (recording cost none on the first 4-ball round, 2026-12-21).
 2. Play the round, then pull it: `adb pull /sdcard/Android/data/net.nickfrazier.jtrak/files/rounds/ fixtures-private/logs/phone-rounds/` (set `ANDROID_SERIAL` if more than one device is connected). The round gives `round-<start>.mp4`, `round-<start>.video.json` and `round-<end>.log.json`.
 3. Move the video **and its `.video.json`** to `fixtures-private/` under one standard name, for example `20261221_android-room1_phonecam_4b_01.mp4` and `20261221_android-room1_phonecam_4b_01.video.json` (the labeler lists only `fixtures-private/`, `train/` and `test/`). Run `npm run dev`, open `/peaks.html`, choose the video and mark every apex (click each ball's center at its highest frame). Marks go to `fixtures-private/peaks/<name>.json`. The round's first 0.33 s or so is not in the video (the encoder starting).
-4. `<python> tools/scoreLiveRound.py fixtures-private/logs/phone-rounds/round-<end>.log.json fixtures-private/<name>.mp4`. It needs `<name>.video.json` next to the video (or `--sidecar`), takes the offset from its `firstFrameLogSec`, and matches marks to the app's peaks within 0.15 s and 2.5 ball diameters, as `eval:peaks` does. It prints recall, extra peaks, timing (the app's own lag, since nothing is fitted to the marks), position error in pixels and ball diameters, and each missed mark attributed to the detector, tracker or peak detector; when the log has `peakRejected` records, also under the reason the peak detector logged near it.
+4. `<python> web/tools/scoreLiveRound.py fixtures-private/logs/phone-rounds/round-<end>.log.json fixtures-private/<name>.mp4`. It needs `<name>.video.json` next to the video (or `--sidecar`), takes the offset from its `firstFrameLogSec`, and matches marks to the app's peaks within 0.15 s and 2.5 ball diameters, as `eval:peaks` does. It prints recall, extra peaks, timing (the app's own lag, since nothing is fitted to the marks), position error in pixels and ball diameters, and each missed mark attributed to the detector, tracker or peak detector; when the log has `peakRejected` records, also under the reason the peak detector logged near it.
 
 For detections, label boxes on the same video in `/labeler.html` and push it to the phone for a clip run (above, `--es cs BT601_FULL`, which gives the live boxes): `npm run eval:detections` then scores every labeled frame. Check a few misses on the video before trusting the numbers.
 
@@ -164,11 +164,11 @@ Auto exposure lets the front camera expose each frame for up to 1/60 s in a dim 
 
 To score live rounds (above) and to label phone footage (for scoring box by box and for training the detector), **Record the camera in rounds** under Advanced in the settings sheet (off by default; it can be changed only between rounds, and the camera restarts) saves each round's camera frames as an MP4 next to its track log. The video is the frames the detector sees (1280x720, up to 60 fps, H.264 at 16 Mbit/s, about 120 MB a minute), written by the phone's hardware encoder from a second camera output (`FrameRecorder.kt`), turned upright by the file's rotation tag, and never sent anywhere. The HUD's camera line says "records rounds", or "cannot record" if the camera refuses the second output (the app then runs as usual without it).
 
-For each recorded round, `rounds/` gets `round-<start>.mp4`, `round-<start>.video.json` and the round's `round-<end>.log.json`, whose `clip` names the video. The sidecar's `firstFrameLogSec` is the track log's time of the video's first frame: log time = video time + `firstFrameLogSec` (so `tools/scoreLiveRound.py --offset` takes minus that). The camera stamps the encoder's frames on the monotonic clock while its own (and the log's) are on the boot clock, which counts time asleep, so the app adds the difference between the two clocks, read as the recording starts (`encoderClockOffsetNs` in the sidecar). The video starts about 0.33 s after the round's first frame (the encoder starting), so the round's first throw or so may be missing from it. Pull them with `adb pull /sdcard/Android/data/net.nickfrazier.jtrak/files/rounds/ fixtures-private/logs/phone-rounds/`, and move the video and its `.video.json` to `fixtures-private/` for the labeler, both under one standard name (`tools/scoreLiveRound.py` finds the sidecar by the video's name). Whether recording costs capture fps or detector rate is still to be checked on the phone (HUD).
+For each recorded round, `rounds/` gets `round-<start>.mp4`, `round-<start>.video.json` and the round's `round-<end>.log.json`, whose `clip` names the video. The sidecar's `firstFrameLogSec` is the track log's time of the video's first frame: log time = video time + `firstFrameLogSec` (so `web/tools/scoreLiveRound.py --offset` takes minus that). The camera stamps the encoder's frames on the monotonic clock while its own (and the log's) are on the boot clock, which counts time asleep, so the app adds the difference between the two clocks, read as the recording starts (`encoderClockOffsetNs` in the sidecar). The video starts about 0.33 s after the round's first frame (the encoder starting), so the round's first throw or so may be missing from it. Pull them with `adb pull /sdcard/Android/data/net.nickfrazier.jtrak/files/rounds/ fixtures-private/logs/phone-rounds/`, and move the video and its `.video.json` to `fixtures-private/` for the labeler, both under one standard name (`web/tools/scoreLiveRound.py` finds the sidecar by the video's name). Whether recording costs capture fps or detector rate is still to be checked on the phone (HUD).
 
 ## Notes
 
-- The launcher icon is the web app's with a thin green ring, like the targets in this app. `node tools/makeIcons.ts` writes both; change it there, not in `res/`.
+- The launcher icon is the web app's with a thin green ring, like the targets in this app. `node web/tools/makeIcons.ts` writes both; change it there, not in `res/`.
 - The application ID is `net.nickfrazier.jtrak` and the app's display name is J-Trak. The Kotlin package and namespace are still `dev.jtrack.app`, so class names in commands use that. Builds from before the change have the ID `dev.jtrack.app`: Android treats them as another app, so the new one installs beside the old one and starts with empty settings and history. Export the history from the old app before uninstalling it, and pull any recorded rounds from its folder.
 - The app declares no `INTERNET` permission, by design.
 - ESLint and Prettier do not touch the Kotlin sources; Prettier still checks this folder's Markdown.

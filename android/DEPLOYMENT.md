@@ -1,6 +1,6 @@
 # Deploying J-Trak for Android
 
-How to build and distribute the native Android app. The web app is deployed separately: see [../DEPLOYMENT.md](../DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
+How to build and distribute the native Android app. The web app is deployed separately: see [../web/DEPLOYMENT.md](../web/DEPLOYMENT.md), which is **unaffected** by anything here. The app's design and milestones are in [SPEC.md](SPEC.md).
 
 > **Status (2027-01-01): version 0.9.0 is released** as a signed APK on [GitHub](https://github.com/fraziern/j-trak/releases/tag/v0.9.0), built from the commit tagged `v0.9.0`. Parts marked **Planned** are decisions, not working instructions. This file is updated whenever a step changes how the app is built, signed or distributed.
 
@@ -10,8 +10,8 @@ How to build and distribute the native Android app. The web app is deployed sepa
 
 - the app code (Kotlin, Compose) and its dependencies;
 - the ONNX Runtime for Android native libraries for `arm64-v8a` (the library is about 36 MB; other ABIs are left out);
-- the detector models `ball-416.onnx` (the default) and `ball-320.onnx` (the fast fallback), about 10 MB each, copied from `public/models/` at build time, so the web app and the Android app share one copy;
-- the arcade sound effects, copied from `public/sounds/` at build time.
+- the detector models `ball-416.onnx` (the default) and `ball-320.onnx` (the fast fallback), about 10 MB each, copied from `shared/models/` at build time, so the web app and the Android app share one copy;
+- the arcade sound effects, copied from `shared/sounds/` at build time.
 
 Nothing is downloaded at run time. An Android App Bundle would only be needed for Google Play.
 
@@ -22,11 +22,11 @@ Nothing is downloaded at run time. An Android App Bundle would only be needed fo
 Prerequisites: the Android SDK (Android Studio installs it; build-tools and one platform), JDK 21, `adb` on the PATH, a phone with USB debugging on.
 
 ```bash
-tools/android-fps/build.sh --install      # Camera2 frame-rate measurement
-tools/android-detect/build.sh --install   # Camera2 into the ball-416 model with ONNX Runtime
+android/spikes/android-fps/build.sh --install      # Camera2 frame-rate measurement
+android/spikes/android-detect/build.sh --install   # Camera2 into the ball-416 model with ONNX Runtime
 ```
 
-Both write their APK and a debug signing key under `tools/<name>/build/` (git-ignored; never commit the key). `tools/android-detect/build.sh` downloads the ONNX Runtime AAR (MIT license) from Maven Central once, into `tools/android-detect/build/deps/`, and bundles `public/models/ball-416.onnx`. These apps are for measuring (web SPEC 9.2); they are not the product and are never distributed.
+Both write their APK and a debug signing key under `android/spikes/<name>/build/` (git-ignored; never commit the key). `android/spikes/android-detect/build.sh` downloads the ONNX Runtime AAR (MIT license) from Maven Central once, into `android/spikes/android-detect/build/deps/`, and bundles `shared/models/ball-416.onnx`. These apps are for measuring (web SPEC 9.2); they are not the product and are never distributed.
 
 ### The app
 
@@ -89,7 +89,7 @@ None. There is no server, no HTTPS requirement and no special headers: the web a
 
 ## 6. Models and sounds
 
-**Built (N1).** The `copyWebAssets` Gradle task copies `public/models/ball-320|416.*` (and their `.json` class names) and `public/sounds/` into the app's assets at build time. To ship a retrained model, replace the files in `public/models/` as described in [../DEPLOYMENT.md](../DEPLOYMENT.md) and rebuild both apps; there is no second copy to update. The model's color check on the phone's camera path (N2) is recorded in SPEC.md.
+**Built (N1).** The `copySharedAssets` Gradle task copies `shared/models/ball-320|416.*` (and their `.json` class names) and `shared/sounds/` into the app's assets at build time. To ship a retrained model, replace the files in `shared/models/` as described in [../web/DEPLOYMENT.md](../web/DEPLOYMENT.md) and rebuild both apps; there is no second copy to update. The model's color check on the phone's camera path (N2) is recorded in SPEC.md.
 
 ## 7. Privacy
 
@@ -119,4 +119,4 @@ The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.
 - `fixtures-private/`, recorded clips, labels or logs (git-ignored; the Android build must not include them).
 - `training/weights/` (`.pt` files) and the pretrained `yolo*` models.
 - Any keystore, `signing.properties`, `CLAUDE.local.md` or `.env*` files.
-- The debug-only spike apps (`tools/android-fps`, `tools/android-detect`).
+- The debug-only spike apps (`android/spikes/android-fps`, `android/spikes/android-detect`).

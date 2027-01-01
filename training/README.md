@@ -57,7 +57,7 @@ Smoke-test results on Ultralytics' `bus.jpg` (score ≥ 0.25): every model finds
 
 ## Dataset (SPEC step 4.1)
 
-Ball labels come from the dev-only labeler: run `npm run dev` and open `/labeler.html`. Accepted frames are saved in `fixtures-private/labels/` (one JSON per clip plus the frame JPEGs). Build the YOLO dataset from them:
+Ball labels come from the dev-only labeler: run `npm run dev` (from `web/`) and open `/labeler.html`. Accepted frames are saved in `fixtures-private/labels/` (one JSON per clip plus the frame JPEGs). Build the YOLO dataset from them:
 
 ```bash
 <python> training/build_dataset.py --val A2 --preview 12
