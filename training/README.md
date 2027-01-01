@@ -246,9 +246,34 @@ Peaks (headless `live:round --eval peaks`, 3-6 runs per clip on the same day, ma
 
 Losses: 52 of the 55 false boxes on `M1_05` are a static yellow object at the bottom-left edge called green (0.32-0.43), and G3 has 2 more extra peaks per run (at 12.06 and 14.82 s); labeling frames from those rooms' training clips should fix both. Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new) and the second-camera clip (2 frames with 4 boxes, at 11.83 and 15.83 s).
 
-### Default `ball-416`: white on a dark shirt, and light blue (2026-12-23)
+### Default `ball-416`: backlit by a window, dark jacket (2027-01-01)
 
-The shipped `ball-416` is now `white3-s0` (`runs/white3-s0`, exported raw). The `white2-s1` recipe plus four rounds recorded by the Android app: `20261222_android-room1-darkshirt_phonecam_white_3b_02.mp4` (three white balls, dark shirt, room 1), `20261222_android-breakfast_phonecam_4b_01.mp4` (4 balls at the breakfast table, blue and light blue together), and two empty rooms (`20261222_android-room1_phonecam_empty_01.mp4`, `20261222_android-breakfast_phonecam_empty_01.mp4`, 40 frames each). The light-blue ball had been labeled `blue` in four earlier rounds (the room-1 4-ball, low-light and checked-shirt rounds and the second-camera clip `2026-12-20 18-30-27`); those boxes are now `lightblue` (the webcam clips' blue LED ball stays `blue`). 1528 training frames, A2 as val, `--exclude "18-30-27"`, `--base yolo26n-m1draft`; three seeds trained, `-s0` chosen: the fewest false boxes and the most even on the older clips. `-s1` stopped early, naming light blue right only 36% of the time on the 4-ball breakfast round; `-s2` had the most false boxes. The previous model is `fixtures-private/models/backup/pre-white3-ball-416.onnx`. Same 7 classes.
+The shipped `ball-416` is now `backlit1-s0` (`runs/backlit1-s0`, exported raw). The `white3-s0` recipe plus 68 labeled frames of `20261229_sent-wr77j9vwym_phonecam_3b_01.mp4` (plain red, blue and purple balls, black jacket, a bright window behind the player). 1596 training frames, A2 as val, `--exclude "18-30-27"`, `--base yolo26n-m1draft`; three seeds trained. `-s1` had many more false boxes (51 on H1, 29 on the night clip), and `-s2` found almost nothing in the dark (9.5% and 2.1% recall on two clips). The previous model is `fixtures-private/models/backup/pre-backlit1-ball-416.onnx`. Same 7 classes. `ball-320` was not retrained.
+
+Recall % / false boxes, exported ONNX as the apps decode it (`runs/eval-backlit1-p*.json`), and on the Fold (clip mode, every frame detected):
+
+| Clip                                        | `white3-s0` | `backlit1-s0` | Fold, `white3-s0` | Fold, `backlit1-s0` |
+| ------------------------------------------- | ----------- | ------------- | ----------------- | ------------------- |
+| Same spot at night, white shirt (test only) | 71.5 / 9    | 84.1 / 10     | 66.9 / 8          | 82.1 / 10           |
+| Window, black jacket (trained on), recall   | 63.7        | 94.3          |                   |                     |
+| J1 `_01`                                    | 98.0 / 1    | 98.7 / 41     | 98.0 / 1          | 98.7 / 27           |
+| `N1_plain_3b_02`                            | 97.8 / 2    | 95.6 / 3      | 97.0 / 2          | 95.6 / 17           |
+| `M1_552_06`                                 | 85.6 / 9    | 86.7 / 13     | 86.2 / 9          | 86.2 / 13           |
+| `M1_552_02`                                 | 88.2 / 5    | 89.8 / 6      |                   |                     |
+| `M1_05`                                     | 96.4 / 4    | 96.9 / 3      |                   |                     |
+| G1 `_02`                                    | 94.4 / 4    | 95.8 / 8      |                   |                     |
+| Dark shirt, room 1, white (test only)       |             |               | 100 / 0           | 100 / 0             |
+| H1 (empty, dim), false boxes                | 26          | 33            | 39                | 41                  |
+
+Recall on the other clips is within about a point. Colors named right on the night clip: 72 → 87% (Fold 72 → 86%); blue in the black-jacket round 0 of 48 → 66 of 67 (trained on).
+
+Peaks on the Fold (matched / extra): night clip 59 / 1 → 60 / 3, J1 50 / 0 with both, `M1_552_06` 33 / 5 → 33 / 4, dark shirt 51 / 0 with both. Web app, `live:round --eval peaks`, 1-3 good runs per clip: night clip 55 and 56 → 60 and 59 of 60 (extra 4 and 2 → 5 and 5); L2, K1, J1, G3 and A1 together 477 → 474 matched of 503, 17 → 19 extra. Some runs of both models failed at "Suggest targets", so most clips have fewer than 3.
+
+Losses: new static false boxes called green, on the end of a white downspout (J1) and on a green cloth beside the player (N1). On the Fold, J1 had no extra peaks and N1 gave the same 93 peaks with both models. Labeling empty frames with such objects may fix them. Not measured: a new daytime round in the black jacket. Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new).
+
+### Earlier default `ball-416`: white on a dark shirt, and light blue (2026-12-23)
+
+The shipped `ball-416` was then `white3-s0` (`runs/white3-s0`, exported raw). The `white2-s1` recipe plus four rounds recorded by the Android app: `20261222_android-room1-darkshirt_phonecam_white_3b_02.mp4` (three white balls, dark shirt, room 1), `20261222_android-breakfast_phonecam_4b_01.mp4` (4 balls at the breakfast table, blue and light blue together), and two empty rooms (`20261222_android-room1_phonecam_empty_01.mp4`, `20261222_android-breakfast_phonecam_empty_01.mp4`, 40 frames each). The light-blue ball had been labeled `blue` in four earlier rounds (the room-1 4-ball, low-light and checked-shirt rounds and the second-camera clip `2026-12-20 18-30-27`); those boxes are now `lightblue` (the webcam clips' blue LED ball stays `blue`). 1528 training frames, A2 as val, `--exclude "18-30-27"`, `--base yolo26n-m1draft`; three seeds trained, `-s0` chosen: the fewest false boxes and the most even on the older clips. `-s1` stopped early, naming light blue right only 36% of the time on the 4-ball breakfast round; `-s2` had the most false boxes. The previous model is `fixtures-private/models/backup/pre-white3-ball-416.onnx`. Same 7 classes.
 
 Recall / precision, exported ONNX as the apps decode it (`runs/eval-white3.json`):
 
