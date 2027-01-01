@@ -382,10 +382,12 @@ private fun StickerText(
                 overflow = TextOverflow.Visible, // the line goes past the letters' own width
             )
         }
-        Text(text, color = START_COLOR, style = style, maxLines = 1, softWrap = false)
+        Text(text, color = STICKER_MINT, style = style, maxLines = 1, softWrap = false)
     }
 }
 
+/** [START_COLOR], darker, to stand out from the white border. */
+private val STICKER_MINT = Color(0xFF009E72)
 private val STICKER_RIM = Color(0xFF101418)
 
 /**

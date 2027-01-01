@@ -62,7 +62,7 @@ class MilestoneTest {
                 all++
                 val color = pixels[x, y]
                 if (color.luminance() < 0.05f) dark++
-                if (color.red < 0.2f && color.green > 0.75f) mint++
+                if (color.red < 0.2f && color.green > 0.5f) mint++
             }
         }
         assertTrue("$dark dark of $all", dark > all / 25) // a thin rim
