@@ -120,3 +120,4 @@ The project is AGPL-3.0, and the detector weights (Ultralytics YOLO) are AGPL-3.
 - `training/weights/` (`.pt` files) and the pretrained `yolo*` models.
 - Any keystore, `signing.properties`, `CLAUDE.local.md` or `.env*` files.
 - The debug-only spike apps (`tools/android-fps`, `tools/android-detect`).
+- The demo build (`:app:assembleDemo`, J-Trak Demo), which plays a clip in place of the camera: a dev tool, see [docs/android.md](../docs/android.md).
