@@ -189,6 +189,39 @@ class ControlsTest {
         assertTrue(historyOpened)
     }
 
+    private fun setPattern(text: String) {
+        game.setPattern(text)
+        controls = game.snapshot().controls()
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun thePatternShowsUnderTheBallCount() {
+        showBars()
+        val plain = compose.onNodeWithContentDescription("Balls: 3. Tap to change.").getUnclippedBoundsInRoot()
+        setPattern("552")
+        val name = "Balls: 4. Tap to change. Pattern: 552."
+        val taller = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
+        assertTrue("room for a second line: $plain, $taller", taller.bottom - taller.top >= plain.bottom - plain.top + 12.dp)
+        assertLaidOut(ALL + name)
+        draw("cover-pattern")
+        press("Balls: 4")
+        compose.onNodeWithContentDescription("Balls: 5. Tap to change.").assertExists() // 552 is for 4 balls
+        setPattern("Mills Mess with a long name")
+        assertLaidOut(ALL + "Balls: 5. Tap to change. Pattern: ${game.options().pattern}.")
+        draw("cover-pattern-long")
+    }
+
+    @Test
+    @Config(qualifiers = NARROWEST_WIDE_PANEL)
+    fun thePatternFitsUnderThePicture() {
+        showPanel()
+        setPattern("552")
+        assertLaidOut(ALL + "Balls: 4. Tap to change. Pattern: 552.")
+        draw("inner-pattern")
+    }
+
     @Test
     @Config(qualifiers = COVER)
     fun theTutorialKnowsWhereItsButtonsAre() {

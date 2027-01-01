@@ -499,7 +499,9 @@ private fun SetupControls(
     val balls = g.options.ballCount
     IconControl(ControlIcons.Settings, "Settings", "Settings", onClick = openMenu)
     IconControl(ControlIcons.History, "History", "Round history", onClick = openHistory)
-    IconControl(ControlIcons.balls(balls), "$balls balls", "Balls: $balls. Tap to change.") {
+    val pattern = g.options.pattern
+    val spoken = "Balls: $balls. Tap to change." + if (pattern.isEmpty()) "" else " Pattern: $pattern."
+    IconControl(ControlIcons.balls(balls), "$balls balls", spoken, detail = pattern) {
         game.changeOptions { it.copy(ballCount = nextBallCount(it.ballCount)) }
     }
     val sec = g.round.drillSec
@@ -542,7 +544,10 @@ private fun SuggestControl(
     ) { game.suggestTargets() }
 }
 
-/** A line icon over a short label. TalkBack reads [description] instead; [selected], when not null, makes it a toggle. */
+/**
+ * A line icon over a short label. TalkBack reads [description] instead; [selected], when not null, makes it a toggle.
+ * [detail], when not empty, is a second line that makes the control taller; one too long for it ends in "...".
+ */
 @Composable
 private fun IconControl(
     icon: ImageVector,
@@ -551,6 +556,7 @@ private fun IconControl(
     modifier: Modifier = Modifier,
     size: DpSize = ICON_CONTROL,
     selected: Boolean? = null,
+    detail: String = "",
     onClick: () -> Unit,
 ) {
     val press =
@@ -561,10 +567,11 @@ private fun IconControl(
         }
     Column(
         modifier
-            .size(size)
+            .then(if (detail.isEmpty()) Modifier.size(size) else Modifier.width(size.width).heightIn(min = size.height))
             .clip(RoundedCornerShape(CONTROL_CORNER))
             .then(press)
-            .semantics { contentDescription = description },
+            .semantics { contentDescription = description }
+            .then(if (detail.isEmpty()) Modifier else Modifier.padding(DETAIL_PADDING)), // clear of the round corners
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -582,8 +589,21 @@ private fun IconControl(
             softWrap = false,
             modifier = Modifier.clearAndSetSemantics {}, // the description says it
         )
+        if (detail.isNotEmpty()) {
+            Text(
+                detail,
+                color = SOFT,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
     }
 }
+
+private val DETAIL_PADDING = 4.dp
 
 /** Basic, Beat and Sniper, as a camera app lists Photo and Video. */
 @Composable
