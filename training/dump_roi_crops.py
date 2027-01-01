@@ -5,7 +5,7 @@
 Reads fixtures-private/runs/dets-<clip-name>.json (training/dump_detections.py) and writes
 fixtures-private/runs/crops-<clip-name>.json (one entry per crop: frame, the box center, the
 crop's top-left corner, its size, the box's classId and hueDeg) and crops-<clip-name>.bin (the
-RGBA bytes of all crops, one after the other). Used by tools/checkBlob.ts. Not shipped.
+RGBA bytes of all crops, one after the other). Used by web/tools/checkBlob.ts. Not shipped.
 """
 
 from __future__ import annotations
