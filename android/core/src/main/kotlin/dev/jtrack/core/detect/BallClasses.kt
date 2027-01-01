@@ -1,7 +1,7 @@
 package dev.jtrack.core.detect
 
 /**
- * The class ids of the fine-tuned ball models: the labeler's class list (`src/detect/ballClasses.json`, append-only),
+ * The class ids of the fine-tuned ball models: the labeler's class list (`shared/ballClasses.json`, append-only),
  * in training order. A model with fewer classes never outputs the higher ids, so one list serves every model.
  * `BallClassesTest` compares this list with that JSON file, so the two cannot drift apart.
  */

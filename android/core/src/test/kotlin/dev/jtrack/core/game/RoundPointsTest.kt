@@ -177,7 +177,7 @@ class RoundPointsTest {
     @Test
     fun `a throw's multiplier is stored, and is 1 where there is none`() {
         val plain = play(listOf(peak(0.0, 390.0, 290.0))).throws.single()
-        val detail = parseExport(java.io.File("../golden/history-export.json").readText()).first().detail!!
+        val detail = parseExport(java.io.File("../../shared/golden/history-export.json").readText()).first().detail!!
         val throws = listOf(plain, plain.copy(tSec = 12.0, multiplier = 2))
         val text = detailText(detail.copy(throws = throws))
         assertEquals(throws, parseDetailText(text)!!.throws)

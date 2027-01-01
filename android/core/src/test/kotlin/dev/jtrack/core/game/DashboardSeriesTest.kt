@@ -13,10 +13,11 @@ import java.io.File
 
 /**
  * The time-series charts against the web app's own (`offsetCharts` and `tempoChart`, in
- * `android/golden/dashboard-metrics.json`), and the line-breaking rules translated from `views.test.ts`.
+ * `shared/golden/dashboard-metrics.json`), and the line-breaking rules translated from `views.test.ts`.
  */
 class DashboardSeriesTest {
-    private val file = Json.parseToJsonElement(File("../golden/dashboard-metrics.json").readText()) as JsonObject
+    private val file =
+        Json.parseToJsonElement(File("../../shared/golden/dashboard-metrics.json").readText()) as JsonObject
     private val cases = file["cases"] as JsonArray
 
     private fun str(v: Any?) = (v as JsonPrimitive).content

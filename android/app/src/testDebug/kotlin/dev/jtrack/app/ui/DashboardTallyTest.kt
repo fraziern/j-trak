@@ -42,7 +42,7 @@ class DashboardTallyTest {
     private lateinit var root: View
 
     private var round =
-        parseExport(File("../golden/history-export.json").readText())
+        parseExport(File("../../shared/golden/history-export.json").readText())
             .first { it.detail != null }
             .let { it.copy(record = it.record.copy(points = 12_345, steadiness = RoundSteadiness(4.5, 0, 26.2, 4))) }
 

@@ -51,7 +51,7 @@ class DarkScreensTest {
 
     private lateinit var root: View
 
-    private fun golden(name: String) = File("../golden/$name").readText()
+    private fun golden(name: String) = File("../../shared/golden/$name").readText()
 
     private fun show(content: @Composable () -> Unit) =
         compose.setContent {

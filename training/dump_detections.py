@@ -4,7 +4,7 @@
 
 Writes fixtures-private/runs/dets-<clip-name>.json: {fps, widthPx, heightPx, frames: [[[x1, y1, x2, y2, score, classId, hueDeg, saturation, value, pixels], ...], ...]}
 (boxes in video pixels, one list per frame; the last four are the box's LED color as in
-src/track/color.ts, or absent when too few pixels qualify). Used by tools/replayTracks.ts.
+web/src/track/color.ts, or absent when too few pixels qualify). Used by web/tools/replayTracks.ts.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from fixtures import FIXTURES, find_clip  # noqa: E402
 
 
 def box_color(frame, box, min_s=0.35, min_v=0.45, min_pixels=6):
-    """Same rule as sampleBoxColor in src/track/color.ts, on the full-resolution frame."""
+    """Same rule as sampleBoxColor in web/src/track/color.ts, on the full-resolution frame."""
     import cv2
     import numpy as np
 

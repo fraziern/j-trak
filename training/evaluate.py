@@ -18,7 +18,7 @@ apps do. Each model's line in the output names its head.
     python training/evaluate.py --clip A2=_A2_ --clip G3=_G3_ \\
         --model pretrained=training/weights/yolo26n.pt \\
         --model ball=fixtures-private/runs/ball-color-h1-g4/weights/best.pt \\
-        --model shipped=public/models/ball-416.onnx
+        --model shipped=shared/models/ball-416.onnx
 """
 
 from __future__ import annotations

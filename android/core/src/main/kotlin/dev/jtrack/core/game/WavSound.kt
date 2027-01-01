@@ -1,6 +1,6 @@
 package dev.jtrack.core.game
 
-// A WAV file of the sound pack (public/sounds), read to 16-bit mono samples. Pure, so the files can be checked in
+// A WAV file of the sound pack (shared/sounds), read to 16-bit mono samples. Pure, so the files can be checked in
 // JVM tests. Reads PCM, 8 or 16 bit, one or two channels (two are averaged); anything else is not a sound.
 
 class WavSound(

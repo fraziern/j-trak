@@ -9,7 +9,7 @@ import java.io.Reader
 import java.io.StringReader
 
 class ExportStreamTest {
-    private val golden = File("../golden/history-export.json").readText()
+    private val golden = File("../../shared/golden/history-export.json").readText()
     private val rounds = exportRounds(StringReader(golden)).toList()
 
     /** Hands out [text] a few characters at a time, to cut every value across reads. */

@@ -38,7 +38,7 @@ class Tones(
     private val startTone = sine(START_LOW_HZ, START_NOTE_SEC, BEEP_VOLUME) + sine(START_HIGH_HZ, START_NOTE_SEC * 2, BEEP_VOLUME)
     private val endTone = ping(END_HIGH_HZ, END_NOTE_SEC, BEEP_VOLUME) + ping(END_LOW_HZ, END_NOTE_SEC * 2, BEEP_VOLUME)
 
-    // The sound pack (the web's public/sounds), decoded once; a missing or unreadable file is a silent popup.
+    // The sound pack (shared/sounds), decoded once; a missing or unreadable file is a silent popup.
     private val pack: Map<String, WavSound> =
         listOf("tosses", "2x", "4x", "groove", "misses")
             .mapNotNull { name ->

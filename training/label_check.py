@@ -1,4 +1,4 @@
-"""Check a clip's labels before scoring with them (same check as src/labeler/labelCheck.ts).
+"""Check a clip's labels before scoring with them (same check as web/src/labeler/labelCheck.ts).
 
 Reports `unknown` boxes (an unlit LED ball, or a box never given its color) and frames with more
 boxes than the clip has balls (a stray or double box). The ball count is the clip name's `4b` in

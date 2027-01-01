@@ -5,7 +5,7 @@ apps send nothing anywhere.
 
 ## History export (`j-trak-history-<date>.json`)
 
-Written by **Export** in Round history and read by **Import**, in both apps. Code: `src/game/roundDetail.ts` (web) and
+Written by **Export** in Round history and read by **Import**, in both apps. Code: `web/src/game/roundDetail.ts` (web) and
 `android/core/.../game/RoundDetail.kt` (Android). A history exported from one app imports into the other, with the same
 rounds and totals.
 
@@ -17,7 +17,7 @@ rounds and totals.
 - A file with another `version`, or that is not JSON, gives no rounds. A bad `record` skips that round; a bad `detail`
   is dropped and the round keeps its record (it has no dashboard to open).
 
-### `record` (`src/game/history.ts`, `History.kt`)
+### `record` (`web/src/game/history.ts`, `History.kt`)
 
 `endedAtMs`, `durationSec`, `plannedSec` (0 for an untimed run), `points`, `hits`, `throws`, `bestStreak`, and the
 optional `metronome` (`bpm`, `onTempo`, `fast`, `slow`), `balls` (1 to 9), `pattern` (text, up to 24 characters),
@@ -44,7 +44,7 @@ All coordinates are unmirrored video pixels; `mirrored` says how the round was s
 
 ### Checking the two apps against each other
 
-`npx vite-node tools/exportHistoryGolden.ts` writes `android/golden/history-export.json` with the web app's own
+`npx vite-node tools/exportHistoryGolden.ts` (from `web/`) writes `shared/golden/history-export.json` with the web app's own
 `serializeExport`. `RoundDetailTest` (Kotlin) reads it and checks that it imports with every field and writes back as the
 same JSON. A file the Android app writes can be imported on the web by choosing it in **Import…**.
 

@@ -7,7 +7,8 @@ import java.io.File
 
 /** Translated from `src/game/finishedRound.test.ts`. */
 class FinishedRoundTest {
-    private val sample = parseExport(File("../golden/history-export.json").readText())[0].detail ?: error("no detail")
+    private val sample =
+        parseExport(File("../../shared/golden/history-export.json").readText())[0].detail ?: error("no detail")
 
     private fun finished(
         throws: List<RoundThrow> = sample.throws,

@@ -21,9 +21,9 @@ Thumbs.db
 # Downloaded .pt weights (re-fetched by training/export.py)
 training/weights/
 # Exported models: reproducible via training/export.py, ~10 MB each (SPEC 1.1)
-public/models/*.onnx
+shared/models/*.onnx
 # ...except the published fine-tuned ball models (SPEC 4.4, D12), which are committed
-!public/models/ball-*.onnx
+!shared/models/ball-*.onnx
 
 # Machine-specific Claude notes (local paths)
 CLAUDE.local.md
@@ -32,9 +32,9 @@ CLAUDE.local.md
 # Screenshots of the app (they show the camera feed): never commit
 Screenshot*.png
 
-# Android fps test app build output and debug key (tools/android-fps)
-tools/android-fps/build/
-tools/android-detect/build/
+# Android fps test app build output and debug key (android/spikes)
+android/spikes/android-fps/build/
+android/spikes/android-detect/build/
 
 .vscode/
 

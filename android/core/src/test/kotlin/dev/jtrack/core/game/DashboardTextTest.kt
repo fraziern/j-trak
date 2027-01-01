@@ -12,11 +12,12 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The dashboard's numbers against the web app's own: `android/golden/dashboard-metrics.json` was made by the web's
+ * The dashboard's numbers against the web app's own: `shared/golden/dashboard-metrics.json` was made by the web's
  * `renderMetrics` (`tools/exportDashboardGolden.ts`) for three rounds; every block, line and cell must match.
  */
 class DashboardTextTest {
-    private val file = Json.parseToJsonElement(File("../golden/dashboard-metrics.json").readText()) as JsonObject
+    private val file =
+        Json.parseToJsonElement(File("../../shared/golden/dashboard-metrics.json").readText()) as JsonObject
     private val cases = file["cases"] as JsonArray
 
     private fun str(v: Any?) = (v as JsonPrimitive).content

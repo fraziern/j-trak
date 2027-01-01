@@ -13,11 +13,11 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Translated from `src/game/roundDetail.test.ts`, plus the web's own export file (`android/golden/history-export.json`,
+ * Translated from `src/game/roundDetail.test.ts`, plus the web's own export file (`shared/golden/history-export.json`,
  * made by `tools/exportHistoryGolden.ts`): it imports, and writes back as the same JSON.
  */
 class RoundDetailTest {
-    private val golden = File("../golden/history-export.json").readText()
+    private val golden = File("../../shared/golden/history-export.json").readText()
 
     private fun detailOf(): RoundDetail = parseExport(golden)[0].detail ?: error("no detail")
 

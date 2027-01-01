@@ -8,8 +8,8 @@ on:
     paths: &paths
       - 'android/**'
       - '!android/**/*.md'
-      - 'public/models/ball-*'
-      - 'public/sounds/**'
+      - 'shared/**'
+      - '!shared/**/*.md'
       - '.github/workflows/android-instrumented.yml'
   pull_request:
     paths: *paths

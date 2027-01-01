@@ -68,7 +68,7 @@ VARIANTS = {
 
 
 def frame_key(t_sec: float) -> str:
-    """Same as frameKey() in src/labeler/labels.ts."""
+    """Same as frameKey() in web/src/labeler/labels.ts."""
     return str(math.floor(t_sec * 1e6 + 0.5)).zfill(10)
 
 
