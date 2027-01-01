@@ -74,7 +74,7 @@ Launching it opens the front camera (1280x720 YUV at 60 fps where the device lis
 
 The scoring and setup code of `src/game/` (pattern box, targets, hits, stats, practice, settings, history records, round metrics and analysis) is in `core` too (N4), tested by `./gradlew :core:test`; the web tests are translated one to one, and `PipelineTest` runs the tracker, peak detector, hit evaluation and stats together on the synthetic cascade. The round scorer, round flow, throw arcs, finished-round record and the history screen's logic (`HistoryView.kt`, N7 slice 5: filters, totals tiles, chart scales and table cells, checked against the web's own rendering), the app's own history charts (`HistoryTrends.kt`: the average over the last 5 rounds, the practice calendar and which charts show), its round cards (`RoundCards.kt`: the texts, the peak thumbnail and the best round of its kind) and the history export file (`RoundDetail.kt`, N7 slice 1; the format is in [data-formats.md](data-formats.md)) are in `core` too; the arcade popups follow with N8.
 
-The two target circles never overlap in the app (a deliberate difference from the web): making the radius larger, or dragging a circle toward the center line, pushes the circles apart until they just touch. The rule is `xFrac >= 2 * radiusFrac` in `TargetEditor`.
+The two target circles never overlap in the app (a deliberate difference from the web): dragging a circle toward the center line stops when they touch. Changing the radius keeps the gap between their edges, as on the web; where the frame leaves no room for it, the gap closes until they touch. The rule is `xFrac >= 2 * radiusFrac` in `TargetEditor`.
 
 ### Replay a track log through the Kotlin tracker (dev)
 

@@ -440,6 +440,7 @@ Goal: while juggling the screen shows only the video, the targets and their feed
   *Built (2026-12-04):* pointer handlers in `main.ts`, `startScoring()`. Checked by hand (2026-12-04).
 - **6.6 Drag the radius (*requested 2026-12-04*).** Dragging a target circle’s edge (cursor `ew-resize`) resizes both circles about the grabbed center; the body still moves them. The new radius is the selected difficulty preset’s, as with the slider, which follows. Like a move, it turns practice on. A small circle keeps a body to grab (the edge band is at most the outer half).
   *Built (2026-12-04):* `TargetEditor` drag modes and `onEdge`, `targetInput` cursor, sync in `main.ts`. Checked by hand (2026-12-04).
+  *Changed (user, 2027-01-01):* a resize (edge or slider) keeps the **gap between the two circles’ inner edges**, not their centers, so smaller targets do not end up farther apart (`xFracForRadius`). The gap is the one from when the targets were last placed, so resizing back and forth does not drift; growing gives it up only where the centers reach the frame edge.
 
 ### UI tweaks for later
 Small changes to the clean UI (M6), collected here until someone picks them up.
