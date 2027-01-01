@@ -98,9 +98,7 @@ A short tutorial in the app walks you through this:
 
 ## Can you juggle five or more?
 
-I'm looking for videos of **five or more balls** to finish training and testing J-Trak for five, and to go beyond it. If you can help, [open an issue](https://github.com/fraziern/j-trak/issues) saying how many balls you juggle, and we'll work out how to get the video to me. Please don't attach the video itself: issues are public.
-
-Bug reports and stories of how it went are welcome there too.
+I'm looking for videos of **five or more balls** to finish training and testing J-Trak for five, and to go beyond it. If you can help, the mobile app has a video submission feature in the settings menu. TIA!
 
 ## More information
 
@@ -112,4 +110,4 @@ Bug reports and stories of how it went are welcome there too.
 
 ## License
 
-[AGPL-3.0](LICENSE). The ball detector uses Ultralytics YOLO (AGPL-3.0). If you distribute the app or host a modified version, you must offer its source to its users: see the notes for [Android](android/DEPLOYMENT.md#8-agpl-30-obligations-for-a-distributed-apk) and the [web app](DEPLOYMENT.md#4-agpl-30-obligations).
+[AGPL-3.0](LICENSE). The ball detector is based on Ultralytics YOLO (AGPL-3.0). If you distribute the app or host a modified version, you must offer its source to its users: see the notes for [Android](android/DEPLOYMENT.md#8-agpl-30-obligations-for-a-distributed-apk) and the [web app](DEPLOYMENT.md#4-agpl-30-obligations).
