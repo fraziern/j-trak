@@ -1,6 +1,6 @@
 # Android app: development setup
 
-Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../android/SPEC.md)). The web app does not depend on any of it. The npm and `vite-node` commands here run from `web/`.
+Contributor notes for the native app in `android/` (plan: [android/SPEC.md](../android/SPEC.md)). The web app does not depend on any of it. The npm and `vite-node` commands here run from `web/`; `adb` and Python commands that name `fixtures-private/` run from the repo root.
 
 ## Requirements
 
@@ -83,7 +83,8 @@ The tracker and peak detector in `android/core` give the web app's results bit f
 ```bash
 # Kotlin (use absolute paths: the test runs in android/core): JTRACK_REPLAY_LOG takes one log, or several separated by |; JTRACK_REPLAY_OUT is a file, or a folder (one file per log)
 cd android && JTRACK_REPLAY_LOG=<abs path>/fixtures-private/logs/<log>.json JTRACK_REPLAY_OUT=<abs path>/peaks-kt.json ./gradlew :core:test --tests '*ReplayLogTest*'; cd ..
-# TypeScript (from web/): the same log through tools/replayPeaks.ts, writing its peaks
+cd web
+# TypeScript: the same log through tools/replayPeaks.ts, writing its peaks
 DUMP_PEAKS=<peaks-ts.json> npx vite-node tools/replayPeaks.ts -- fixtures-private/logs/<log>.json
 # Compare (also scores against the clip's marks in fixtures-private/peaks/ if there are any)
 npx vite-node tools/scorePeakList.ts -- fixtures-private/logs/<log>.json <peaks-kt.json> <peaks-ts.json>
@@ -93,7 +94,7 @@ The replay also writes `<peaks file>.rejections.json`: why throws were not repor
 
 ### Run a clip through the detector (dev)
 
-Plays a recorded clip frame by frame through the same detector and writes the web app's track log, so the web eval tools score it:
+Plays a recorded clip frame by frame through the same detector and writes the web app's track log, so the web eval tools score it. From the repo root:
 
 ```bash
 adb shell mkdir -p /sdcard/Android/data/net.nickfrazier.jtrak/files          # Git Bash: set MSYS_NO_PATHCONV=1 first
@@ -101,7 +102,7 @@ adb push fixtures-private/test/<clip>.mp4 /sdcard/Android/data/net.nickfrazier.j
 adb shell am start -n net.nickfrazier.jtrak/dev.jtrack.app.MainActivity --es clip <clip>.mp4 [--es cs BT709_LIMITED]
 # wait for "CLIP DONE" in: adb logcat -s jtrak
 adb pull /sdcard/Android/data/net.nickfrazier.jtrak/files/<clip>.log.json fixtures-private/logs/android-<clip>.json
-npm run eval:detections -- fixtures-private/logs/android-<clip>.json
+cd web && npm run eval:detections -- fixtures-private/logs/android-<clip>.json
 ```
 
 Only a debug build takes these options; a release build, `-PjtrakLocalRelease` too, ignores them and opens the camera. The phone must be awake and unlocked (a sleeping phone stops the activity). `--es cs` picks the YUV-to-RGB matrix (`BT601_FULL` is the default; HD clips score better with `BT709_LIMITED`). The G3 numbers are in [android/SPEC.md](../android/SPEC.md).

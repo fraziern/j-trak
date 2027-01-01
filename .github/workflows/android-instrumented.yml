@@ -9,6 +9,7 @@ on:
       - 'android/**'
       - '!android/**/*.md'
       - 'shared/**'
+      - '!shared/**/*.md'
       - '.github/workflows/android-instrumented.yml'
   pull_request:
     paths: *paths
