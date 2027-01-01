@@ -128,20 +128,20 @@ Tap **History** on the main screen. The newest 1000 rounds are kept on the phone
 
 The settings button opens a panel; tap outside it to close it. Besides the round settings above:
 
-| Setting                       | What it does                                                                               | At first   |
-| ----------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
-| Tempo, Match my throws        | Beat mode only: the metronome's BPM (40 to 420), or set from your last throws              |            |
-| Pattern                       | A name or siteswap saved with your rounds. A siteswap for 3 to 5 balls also sets **Balls** | empty      |
-| Text size                     | The clock, score and countdown: Normal, Large or Huge                                      | Normal     |
-| Countdown                     | 3, 5 or 10 seconds before a round                                                          | 5 s        |
-| Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                        | on         |
-| Double tap starts a round     | Double tap the picture instead of **Start**                                                | off        |
-| Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                      | on         |
-| Milestone messages and sounds | "10 throws", "2x points" and on-tempo runs                                                 | on         |
-| Sound on a miss               | A sound for each scored miss                                                               | off        |
-| Trails behind the balls       | Off, Ball color, Beads or Neon                                                             | Ball color |
-| Mirror the picture            | Shows the picture as a mirror does                                                         | on         |
-| Buzz on hit and miss          | A short vibration for each                                                                 | on         |
+| Setting                       | What it does                                                                                                                              | At first   |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Tempo, Match my throws        | Beat mode only: the metronome's BPM (40 to 420), or set from your last throws                                                             |            |
+| Pattern                       | A name or siteswap saved with your rounds. A siteswap for 3 to 5 balls also sets **Balls**. Shown under the ball count on the main screen | empty      |
+| Text size                     | The clock, score and countdown: Normal, Large or Huge                                                                                     | Normal     |
+| Countdown                     | 3, 5 or 10 seconds before a round                                                                                                         | 5 s        |
+| Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                                                                       | on         |
+| Double tap starts a round     | Double tap the picture instead of **Start**                                                                                               | off        |
+| Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                                                                     | on         |
+| Milestone messages and sounds | "10 throws", "2x points" and on-tempo runs                                                                                                | on         |
+| Sound on a miss               | A sound for each scored miss                                                                                                              | off        |
+| Trails behind the balls       | Off, Ball color, Beads or Neon                                                                                                            | Ball color |
+| Mirror the picture            | Shows the picture as a mirror does                                                                                                        | on         |
+| Buzz on hit and miss          | A short vibration for each                                                                                                                | on         |
 
 Under **Advanced**:
 
