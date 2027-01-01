@@ -457,7 +457,7 @@ Claude can check 2-4 from the pulled files: tell it when the two rounds are save
 7. **Fold and unfold during a round.** [ ] The round goes on, and its clock and score stay.
 8. **Tutorial.** Replaced by "Tutorial as hints" below.
 9. **Placeholder (cover screen).** [ ] Between rounds a faded "0:00" and "0000 pts" are at the top right, where the clock and score come in the round. [ ] A target under them can still be dragged.
-10. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the rainbow (or not). [ ] The clock, score and milestones, now without a background, still read against a bright wall.
+10. **Milestones.** Play a round of 10 throws or more, on the cover screen and unfolded. [ ] "10 throws" slides out from under the score and back up, with its usual sound. [ ] You can read it from where you juggle. [ ] It does not hide a ball or target you were watching. [ ] You like the mint sticker look (or not), and its letters are not pale against their white border from where you juggle. [ ] The clock, score and milestones, now without a background, still read against a bright wall.
 
 **Result:**
 

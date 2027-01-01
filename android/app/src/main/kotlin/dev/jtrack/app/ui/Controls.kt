@@ -2,10 +2,6 @@ package dev.jtrack.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -53,17 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -265,7 +254,7 @@ private fun RoundPanel(
             val clockSp = minOf(PANEL_TEXT_SP * textScale, most)
             RoundStats(g, clockSp)
             // The room a milestone hangs in.
-            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * MILESTONE_SHARE * LINE_HEIGHT).sp.toDp() }))
+            Spacer(Modifier.height(with(LocalDensity.current) { (clockSp * MILESTONE_SHARE * (LINE_HEIGHT + STICKER_BELOW_EM)).sp.toDp() }))
         }
     }
 }
@@ -280,8 +269,12 @@ private const val MILESTONE_SHARE = 1f
 private const val MULTIPLIER_SHARE = 0.6f
 private const val LINE_HEIGHT = 1.15f
 
+/** Room under a milestone's line of text for the rim of letters like "p", in text sizes. */
+private const val STICKER_BELOW_EM = 0.13f
+
 /** The height of the clock, the score, the multiplier and a milestone together, in clock text sizes; the clock's arrow makes its line taller. */
-private const val STACK_LINES = (1f + SCORE_SHARE + MULTIPLIER_SHARE + MILESTONE_SHARE) * LINE_HEIGHT + 0.1f
+private const val STACK_LINES =
+    (1f + SCORE_SHARE + MULTIPLIER_SHARE + MILESTONE_SHARE) * LINE_HEIGHT + MILESTONE_SHARE * STICKER_BELOW_EM + 0.1f
 
 /**
  * A round's numbers, all in one place: the clock (with an up arrow when it counts up), the score under it, then the
@@ -362,39 +355,47 @@ private fun Milestone(
         val shown = last[0] ?: return@AnimatedVisibility
         val text = milestoneText(shown)
         BoxWithConstraints(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-            val size = measuredFit(text, maxWidth - OUTLINE_ROOM * 2, clockSp * MILESTONE_SHARE)
-            Box(Modifier.padding(horizontal = OUTLINE_ROOM)) {
-                OutlinedText(text, size, Modifier.rainbowShimmer(), MILESTONE_OUTLINE_EM)
-            }
+            val size = measuredFit(text, maxWidth, clockSp * MILESTONE_SHARE, STICKER_RIM_EM)
+            val (side, below) = with(LocalDensity.current) { (size * (STICKER_RIM_EM / 2)).toDp() to (size * STICKER_BELOW_EM).toDp() }
+            Box(Modifier.padding(start = side, end = side, bottom = below)) { StickerText(text, size) }
         }
     }
 }
 
-/** Light tints, all easy to read in their dark outline; the last is the first again, so the colors run on without a seam. */
-private val RAINBOW =
-    listOf(0xFFFF9A9A, 0xFFFFCB7D, 0xFFFFF38A, 0xFF8DF5A6, 0xFF7FDDFF, 0xFFC4AEFF, 0xFFFF9FDD, 0xFFFF9A9A).map { Color(it) }
-
-/** Colors what it is on with a rainbow that runs through it. The time is read only while drawing, so nothing composes again. */
+/** Mint text like a sticker: a thick white border around the letters, and a thin dark rim around that. */
 @Composable
-private fun Modifier.rainbowShimmer(): Modifier {
-    val phase =
-        rememberInfiniteTransition(label = "rainbow").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(SHIMMER_MS, easing = LinearEasing)),
-            label = "phase",
-        )
-    return graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-        drawContent()
-        val x = phase.value * size.width
-        // Slanted a little, so the colors sweep across the letters.
-        val rainbow = Brush.linearGradient(RAINBOW, Offset(x, 0f), Offset(x + size.width, size.height), TileMode.Repeated)
-        drawRect(rainbow, blendMode = BlendMode.SrcIn)
+private fun StickerText(
+    text: String,
+    size: TextUnit,
+) {
+    val style = LocalTextStyle.current.copy(fontSize = size, lineHeight = size * LINE_HEIGHT, fontWeight = FontWeight.Bold)
+    val sizePx = with(LocalDensity.current) { size.toPx() }
+    Box {
+        for ((color, em) in listOf(STICKER_RIM to STICKER_RIM_EM, Color.White to STICKER_BORDER_EM)) {
+            Text(
+                text,
+                Modifier.clearAndSetSemantics {},
+                color = color,
+                style = style.copy(drawStyle = Stroke(width = sizePx * em, join = StrokeJoin.Round)),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Visible, // the line goes past the letters' own width
+            )
+        }
+        Text(text, color = STICKER_MINT, style = style, maxLines = 1, softWrap = false)
     }
 }
 
-/** How long the rainbow takes to run through the text once. */
-private const val SHIMMER_MS = 1600
+/** [START_COLOR], darker, to stand out from the white border. */
+private val STICKER_MINT = Color(0xFF009E72)
+private val STICKER_RIM = Color(0xFF101418)
+
+/**
+ * The widths of the lines drawn under the letters, in text sizes; half of each shows outside them, the rim past the border.
+ * The border is just wide enough to fill an "o", so the rim does not show inside it.
+ */
+private const val STICKER_RIM_EM = 0.32f
+private const val STICKER_BORDER_EM = 0.23f
 
 private const val SLIDE_MS = 280
 
@@ -405,17 +406,15 @@ internal fun milestoneText(p: ArcadePopup): String =
         ArcadeKind.GROOVE -> "${p.count} on tempo"
     }
 
-/** White text with a thin dark outline, so it floats on the picture and still reads on a white wall. [fill]: for the white only. */
+/** White text with a thin dark outline, so it floats on the picture and still reads on a white wall. */
 @Composable
 private fun OutlinedText(
     text: String,
     size: TextUnit,
-    fill: Modifier = Modifier,
-    outlineEm: Float = OUTLINE_EM,
 ) {
     val style = LocalTextStyle.current.copy(fontSize = size, lineHeight = size * LINE_HEIGHT, fontWeight = FontWeight.Bold)
     // Half of the line is under the letters.
-    val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * outlineEm) }
+    val linePx = with(LocalDensity.current) { maxOf(OUTLINE_MIN.toPx(), size.toPx() * OUTLINE_EM) }
     val outline = style.copy(drawStyle = Stroke(width = linePx, join = StrokeJoin.Round))
     Box {
         Text(
@@ -427,29 +426,25 @@ private fun OutlinedText(
             softWrap = false,
             overflow = TextOverflow.Visible, // the line goes past the letters' own width
         )
-        Text(text, fill, color = Color.White, style = style, maxLines = 1, softWrap = false)
+        Text(text, color = Color.White, style = style, maxLines = 1, softWrap = false)
     }
 }
 
 private val OUTLINE_MIN = 1.5.dp
 private const val OUTLINE_EM = 0.045f
 
-/** Thicker, because the rainbow's light colors are lost on a light picture. */
-private const val MILESTONE_OUTLINE_EM = 0.15f
-
-/** Beside a milestone, for its outline, which would be cut off at the edges. */
-private val OUTLINE_ROOM = 4.dp
-
-/** Like [fitted], but by the text's real width, so it gets as large as it can. */
+/** Like [fitted], but by the text's real width, so it gets as large as it can. [extraEm]: more width it needs, in text sizes. */
 @Composable
 private fun measuredFit(
     text: String,
     width: Dp,
     maxSp: Float,
+    extraEm: Float,
 ): TextUnit {
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current.copy(fontSize = maxSp.sp, fontWeight = FontWeight.Bold)
-    val fullPx = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+    val extraPx = with(LocalDensity.current) { maxSp.sp.toPx() } * extraEm
+    val fullPx = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width + extraPx
     val roomPx = with(LocalDensity.current) { width.toPx() }
     // A little less than fits, because letter widths do not shrink exactly with the size.
     return if (fullPx <= roomPx) maxSp.sp else (maxSp * roomPx / fullPx * 0.98f).sp
