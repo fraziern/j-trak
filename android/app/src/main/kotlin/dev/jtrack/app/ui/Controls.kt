@@ -356,7 +356,8 @@ private fun Milestone(
         val text = milestoneText(shown)
         BoxWithConstraints(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             val size = measuredFit(text, maxWidth, clockSp * MILESTONE_SHARE, STICKER_RIM_EM)
-            val (side, below) = with(LocalDensity.current) { (size * (STICKER_RIM_EM / 2)).toDp() to (size * STICKER_BELOW_EM).toDp() }
+            val (side, below) =
+                with(LocalDensity.current) { (size.toPx() * STICKER_RIM_EM / 2).toDp() to (size.toPx() * STICKER_BELOW_EM).toDp() }
             Box(Modifier.padding(start = side, end = side, bottom = below)) { StickerText(text, size) }
         }
     }
@@ -433,7 +434,10 @@ private fun OutlinedText(
 private val OUTLINE_MIN = 1.5.dp
 private const val OUTLINE_EM = 0.045f
 
-/** Like [fitted], but by the text's real width, so it gets as large as it can. [extraEm]: more width it needs, in text sizes. */
+/**
+ * Like [fitted], but by the text's real width, so it gets as large as it can. [extraEm]: more width it needs, in text sizes.
+ * It reckons in pixels: with a large system font, half the sp is more than half the size.
+ */
 @Composable
 private fun measuredFit(
     text: String,
@@ -443,11 +447,11 @@ private fun measuredFit(
 ): TextUnit {
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current.copy(fontSize = maxSp.sp, fontWeight = FontWeight.Bold)
-    val extraPx = with(LocalDensity.current) { maxSp.sp.toPx() } * extraEm
-    val fullPx = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width + extraPx
+    val maxPx = with(LocalDensity.current) { maxSp.sp.toPx() }
+    val fullPx = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width + maxPx * extraEm
     val roomPx = with(LocalDensity.current) { width.toPx() }
     // A little less than fits, because letter widths do not shrink exactly with the size.
-    return if (fullPx <= roomPx) maxSp.sp else (maxSp * roomPx / fullPx * 0.98f).sp
+    return if (fullPx <= roomPx) maxSp.sp else with(LocalDensity.current) { (maxPx * roomPx / fullPx * 0.98f).toSp() }
 }
 
 /** [maxSp], or less when [text] in bold would not fit in [width]. */
