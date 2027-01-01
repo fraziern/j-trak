@@ -32,11 +32,11 @@ class MilestoneTest {
     val compose = createComposeRule()
 
     @Test
-    fun aMilestoneHasADarkOutlineOnALightPicture() {
+    fun aMilestoneIsMintWithADarkRimOnALightPicture() {
         val idle = LiveGame().also { it.onFrame(1, 1280, 720) }.snapshot().controls()
         val popup = ArcadePopup(ArcadeKind.GROOVE, "", 60)
         val g = idle.copy(round = idle.round.copy(phase = RoundPhase.RUNNING, clockSec = 42), popup = popup)
-        compose.mainClock.autoAdvance = false // the rainbow never rests
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(
                 Modifier
@@ -55,13 +55,17 @@ class MilestoneTest {
         }
         val pixels = image.toPixelMap()
         var dark = 0
+        var mint = 0
         var all = 0
         for (y in at.top.toInt() until at.bottom.toInt()) {
             for (x in at.left.toInt() until at.right.toInt()) {
                 all++
-                if (pixels[x, y].luminance() < 0.05f) dark++
+                val color = pixels[x, y]
+                if (color.luminance() < 0.05f) dark++
+                if (color.red < 0.2f && color.green > 0.75f) mint++
             }
         }
-        assertTrue("$dark dark of $all", dark > all / 10)
+        assertTrue("$dark dark of $all", dark > all / 25) // a thin rim
+        assertTrue("$mint mint of $all", mint > all / 10)
     }
 }
