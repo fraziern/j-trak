@@ -10,12 +10,12 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 > | --- | --- |
 > | N1 to N4 | Done, except the golden traces (section 4). |
 > | N5 | Done; the live test passed, except a fold during a round (deferred, see N6). |
-> | N6 | Built for the cover screen. The live tests up to No Practice mode passed; the last part (camera permission, Back, split screen) still needs its live test. Everything for the inner screen and folding is deferred *(user, 2026-12-23)*, see N6. |
-> | N7 | All five slices built and reviewed; no live test run yet. |
-> | N8 | All four slices built and reviewed, no live test run yet: modes, Beat, popups and sounds; slice 4 (trail looks) built, its frame time within budget in a release build. |
+> | N6 | Built for the cover screen. The live tests passed, the last part (camera permission, Back, split screen) included (user, 2027-01-01). Everything for the inner screen and folding is deferred *(user, 2026-12-23)*, see N6. |
+> | N7 | Done and reviewed; the live tests of all slices passed (user, 2027-01-01). |
+> | N8 | Done and reviewed: modes, Beat, popups and sounds passed their live tests (user, 2027-01-01); the trail looks passed earlier, their frame time within budget in a release build. |
 > | N9 | Done and reviewed (2026-12-24): the release build, lighter screen work, the detector's rest between rounds, interruptions and the slow icon passed their live tests, and the heat limit is in the user guide. Put off: a cadence that follows the heat, the GPU or NPU path, and tracking on the inner screen. Before N10: record the Baseline Profile again. |
-> | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. The code review is done and the Baseline Profile recorded again (2026-12-31). Open: the first release, after N11. Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
-> | N11 | Not started. |
+> | N10 | Started (2026-12-25): the application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. The code review is done and the Baseline Profile recorded again (2026-12-31). Open: the first release, 0.9.0, as a GitHub download (user, 2027-01-01); it no longer waits for N11 (A-D12). Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
+> | N11 | Deferred to later web app work (user, 2027-01-01; A-D12). Not needed for the first release. |
 > | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`backlit1-s0` now).
@@ -47,7 +47,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 |---|---|---|
 | A-D1 | **A full native Kotlin app** with Jetpack Compose. Not a web-view hybrid, not the TypeScript logic in an embedded JS engine. *(user, 2026-12-18)* | Chrome gives this phone 30 fps (front) and 24 fps (back) although the camera does 60; a native app gets 60.0 fps with an 8.3 ms exposure and finds the balls far more often (web SPEC 9.2). A native UI is also the cleanest way to a good touch experience. |
 | A-D2 | **Core loop first, the rest in later milestones.** *(user, 2026-12-18)* | The app becomes usable after N5; history, modes and effects follow. |
-| A-D3 | **The PWA stays and does not change** because of this app. The code lives in `android/`; `src/`, `index.html`, `package.json`, `vite.config.ts` are untouched except for bug fixes. *(user, 2026-12-18)* | Desktop and iOS users keep the web app; the web app remains the reference implementation until parity. |
+| A-D3 | **The PWA stays and does not change** because of this app. The code lives in `android/`; `src/`, `index.html`, `package.json`, `vite.config.ts` are untouched except for bug fixes. *(user, 2026-12-18)* | Desktop and iOS users keep the web app. It was the reference for the port; since 2027-01-01 this app leads (A-D12). |
 | A-D4 | **Touch-first UI**, designed for a propped phone and a foldable, not a copy of the web layout (section 5). *(user, 2026-12-18)* | A phone propped two meters away has no keyboard or mouse. |
 | A-D5 | **Separate documents**: this `android/SPEC.md` and `android/DEPLOYMENT.md`; the root `SPEC.md`, `DEPLOYMENT.md` and `CLAUDE.md` only point here. *(user, 2026-12-18)* | Keeps two products from tangling in one spec. |
 | A-D6 | **The same detector model and the same tracking logic as the web app.** `public/models/ball-*.onnx` is the single copy; the tracker, peak detector and scoring are ported test-first, with golden traces proving the port matches (section 4). | The same throw gives the same peak on both apps, and a history can move between them. Scores are **not comparable** between the apps (section 2). |
@@ -56,6 +56,7 @@ The web app's [SPEC.md](../SPEC.md) stays the source of truth for the behavior b
 | A-D10 | **The app is a game** (`android:appCategory="game"`, set in N10). *(user, 2026-12-19: "I am thinking this will be classified as a game")* | It scores rounds against targets. Android exempts games from the rule that ignores an orientation lock on large screens, so the app can stay landscape-only when it targets API 37 ([Android 17](https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17)). |
 | A-D9 | **v1 targets the Galaxy Z Fold 7** (front camera, landscape, cover and inner screens). Other phones work if Camera2 allows, but are not verified. | The device the 9.2 measurements were made on. |
 | A-D11 | **Players can send in recorded rounds; the app only packs them.** *(user, 2026-12-26)* **Help improve tracking** saves one recorded round as a zip after the player agrees to the terms, and the player uploads it in their browser. The videos stay private and are used for training and testing; weights trained on them are published (web SPEC D12). Android first, the web app later. | More rooms, lights and balls than our own clips have, without a server and without giving up A-D7. |
+| A-D12 | **This app leads, and the web app catches up later.** *(user, 2027-01-01)* The Android app has been the main focus, so later web app work brings the web app up to this app's features, not the other way around. N11 is deferred to that work and does not hold up the first release. | Replaces the earlier rule that the web app is the reference until parity. |
 
 ## 2. Defaults chosen
 
@@ -104,7 +105,7 @@ The app can play a fixture clip through the same pipeline (a **video-file source
 
 1. **Port the tests first.** The web tests (`src/track` 3.5k lines, `src/game` 3.4k, `src/detect` 1.0k, `src/capture` 0.9k) are the specification: each Kotlin module is written against its translated test file.
 2. **Golden traces (not built yet; until then a web change that is not mirrored in Kotlin fails no test).** A new `tools/exportGolden.ts` runs the TypeScript pipeline on `test/synth/` trajectories (public) and on recorded detection logs from `fixtures-private/logs/`, and writes JSON: detections in; tracks, peaks, hit results and stats out. Public synthetic traces are committed in `android/golden/`; private-clip traces stay in `fixtures-private/`. Kotlin tests replay the same input and compare with a tolerance (1e-6 for positions, exact for counts, IDs and classes).
-3. **The web app is the reference** until parity. A tracker, peak or scoring change made in TypeScript after the port starts is mirrored in Kotlin; regenerating the goldens makes a missed mirror fail a test.
+3. **The web app was the reference for the port; this app leads now** (A-D12). A tracker, peak or scoring change is made here first, and the web app takes it over in its later catch-up work.
 4. **Traps to test explicitly:** JavaScript `Math.round` rounds halves up while Kotlin's `roundToInt` and `rint` do not (the letterbox uses half-even on purpose, `roundHalfEven`); array sort stability; `NaN` handling; `Float` against `Double` (the web code is all `Double`, so `core` uses `Double`).
 
 ### Data formats shared with the web app
@@ -356,7 +357,7 @@ From the best-practices review (2026-12-19):
 - **Security:** the dev extras of `MainActivity` (`clip`, `cs`) work in debug builds only, since any app on the phone can send them *(built 2026-12-25, `ClipLaunch.kt`)*.
 - **16 KB memory pages:** every native library must be aligned for them ([required for Google Play updates](https://developer.android.com/guide/practices/page-sizes) from February 1, 2027). Checked 2026-12-19: all four in the APK are (`zipalign -c -P 16 4`); check again when ONNX Runtime is updated.
 
-*Done when:* a signed release APK installs on the Fold from a clean state and passes N11.
+*Done when:* a signed release APK installs on the Fold from a clean state and plays a round (N11 was part of this until 2027-01-01, A-D12).
 
 ### N10b Help improve tracking (S)
 *(user, 2026-12-26; A-D11)* Settings, **Help improve tracking**: the recorded rounds (the recorder from N6, with its switch here too), each with **Choose** and **Delete**. A chosen round can be watched, gets a ball count (3 to 7, more than the app plays with), kind of ball, light and a note, and needs a tick for each of the two terms and a choice of kind and light (nothing is chosen at first, so a clip is not sent with a wrong answer nobody read; 2026-12-31) (`CONSENT_TERMS`: everyone visible is an adult who agrees; what the video is used for). **Save the file** writes `j-trak-clip-<id>.zip` where the player chooses ([format](../docs/data-formats.md#clip-submission-j-trak-clip-idzip)); then **Open the page** opens the submission page in the browser. The random ID is how a sender asks for deletion without giving a name.
@@ -364,12 +365,12 @@ From the best-practices review (2026-12-19):
 *Built (2026-12-26); the live test passed on the Fold (2026-12-29).* **The submission page** is https://submit.jtrak.app (2026-12-29; `SUBMISSION_PAGE` in `Contributions.kt`): senders need no account, and can delete a video by its ID. It runs on Cloudflare, and its code is in a private repository (user, 2026-12-29). *Done (2026-12-31):* the user sent a real zip from the phone through the page; the video and log from that zip (the phone's copy) work in the labeler, the peak labeler and `tools/scoreLiveRound.py`. *Not built:* sending a video that the app did not record, trimming, and the web app's version.
 *Done when:* a zip saved on the phone arrives through the page and its video and log work in the labeler and in `tools/scoreLiveRound.py`.
 
-### N11 Parity acceptance (M)
-The web app's acceptance, on the phone: peak error on the fixture-clip replays (clips A1, G3, J1, K1, L2) within the web numbers; ID stability on a live 3-ball round; the 5-minute heat run; feedback lag measured; a written list of the web features not yet in the app.
-*Done when:* the numbers are in this file and the user signs off.
+### N11 Parity with the web app (M, deferred)
+*Deferred to later web app development (user, 2027-01-01; A-D12), with its direction turned around:* the web app is updated to match this app's features. That work starts with a written list of what this app has and the web app does not, such as the N12 points.
+*Done when:* to be set when the web app work is planned.
 
 ### N12 Points that do not depend on target size, with a nonstop multiplier (M)
-*Requested 2026-12-27 (user): reward consistency, not large targets; rounds with targets of different sizes must compare; reward not dropping or stopping. **Adopted** (user, 2026-12-28) after live rounds.* It is in this app only (`RoundPoints.kt`), an exception to A-D6; whether the web app follows is open.
+*Requested 2026-12-27 (user): reward consistency, not large targets; rounds with targets of different sizes must compare; reward not dropping or stopping. **Adopted** (user, 2026-12-28) after live rounds.* It is in this app only (`RoundPoints.kt`), an exception to A-D6; the web app follows in its later catch-up work (A-D12).
 
 **The problem.** Points were `100 × (1 − distance / radius)`, so the same throws scored more with larger targets (in 41 saved phone rounds, a mean of about 56 became about 27 at half the radius and 76 at twice). The low-pass line was 2 radii below the target's center, so small targets also left out bad low throws.
 
@@ -414,15 +415,14 @@ The web app's acceptance, on the phone: peak error on the fixture-clip replays (
 
 ## 9. Acceptance criteria
 
-The first release (N5) and the full port (N11):
+The core loop (N5); N11's criteria will be set with the web app's catch-up work (A-D12):
 
 - **N5:** a 1-minute round of 3 balls on the Fold scores correctly, at 60 fps capture and at least 20 detections per second, and its log scores with `eval:peaks`.
-- **N11:** on the fixture-clip replays, peak error and recall are within the web numbers; stable IDs on a live round; a 5-minute heat run holds the N9 budgets or the limit is documented; feedback appears within 100 ms of the peak (as on the web); every setup action and round works by touch alone on both Fold screens and in tabletop posture.
 
 ## 10. Open questions
 
-1. **Distribution:** sideload APKs only, or a store? It affects signing, a privacy policy and N10. *The user's idea (2026-12-19): start with a limited distribution account, get a verified one later.* Google supports that move in this direction only; whether the registered application ID and key carry over is not stated, so ask before registering (DEPLOYMENT.md section 4).
-2. **Application ID and app name.** *Decided (2026-12-24): the application ID is `net.nickfrazier.jtrak`; the Kotlin package and namespace stay `dev.jtrack.app`.* The name shown is J-Trak, still to be confirmed for the release.
+1. **Distribution:** *decided for now (user, 2027-01-01): the APK as a GitHub download only.* Open: a store or a Google developer account later. *The user's idea (2026-12-19): start with a limited distribution account, get a verified one later.* Google supports that move in this direction only; whether the registered application ID and key carry over is not stated, so ask before registering (DEPLOYMENT.md section 4).
+2. **Application ID and app name.** *Decided (2026-12-24): the application ID is `net.nickfrazier.jtrak`; the Kotlin package and namespace stay `dev.jtrack.app`.* The name shown is J-Trak *(final: user, 2027-01-01)*.
 3. **Minimum Android version** (assumed 26), and whether phones other than the Fold are verified in v1.
 4. **Camera choice** (back camera, wide lens): v1 is the front camera, as decided in web M9; revisit in v2.
 5. **GPU or NPU path** (N9): worth the conversion work, or is the CPU enough with thermal-aware cadence?

@@ -139,7 +139,7 @@ The pin (Practice) button is gone. This replaces every Practice step in the sect
 
 ---
 
-## N6 last part: camera permission, Back, split screen (built, not yet tested)
+## N6 last part: camera permission, Back, split screen (passed)
 
 Cover screen only. Step 1 needs the app without its camera permission: in Android's Settings, Apps, J-Trak, Permissions, Camera, choose "Ask every time" or "Don't allow", then open J-Trak.
 
@@ -150,7 +150,7 @@ Cover screen only. Step 1 needs the app without its camera permission: in Androi
 5. **Split screen.** Put J-Trak beside a music or clock app. [ ] No button is under the system bars or cut off. Play a short round: [ ] it scores, and the summary and its tabs are readable.
 6. **Split screen with the Camera app.** Tap the Camera app and wait 20 seconds. [ ] It keeps the camera, and J-Trak says to touch it. Tap J-Trak: [ ] the picture comes back within a few seconds.
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
 ---
 
@@ -170,7 +170,7 @@ On the PC, not the phone: laptop plugged in, non-Silent power plan, `npm run dev
 
 ---
 
-## N7 slice 2: saved rounds, Export and Import (built, not yet tested)
+## N7 slice 2: saved rounds, Export and Import (passed)
 
 On the Fold. Needs a file manager that can show the Downloads folder (the system "Files" app is enough). This checks what Export and Import say, and the files; the history screen itself is slice 5, below.
 
@@ -182,11 +182,11 @@ On the Fold. Needs a file manager that can show the Downloads folder (the system
 6. **A wrong file.** Import a photo or a text file. [ ] "No rounds found in that file", and nothing breaks.
 7. **Reset app** in the settings menu. [ ] Export history still exports the earlier rounds: the history is not part of the setup.
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
 ---
 
-## N7 slice 3: the round dashboard (built, not yet tested)
+## N7 slice 3: the round dashboard (passed)
 
 On the Fold, cover screen first, then the inner screen. Play three rounds of 30 s or longer so the comparison has something to compare with.
 
@@ -200,11 +200,11 @@ On the Fold, cover screen first, then the inner screen. Play three rounds of 30 
 8. **Inner screen and text size.** Unfold, and set the text size to Huge in the settings. [ ] Nothing is cut off; every button is easy to hit.
 9. **Against the web.** Export the history, import it on the PC (web, Round history, Import…), open the round there. [ ] The web dashboard's numbers equal the phone's. (The picture differs: the web draws the phone's coordinates.)
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
 ---
 
-## N7 slice 4: the time-series charts (built, not yet tested)
+## N7 slice 4: the time-series charts (passed)
 
 On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall, wait 3 s, go on). Open the dashboard's **Charts** tab (swipe left twice, or tap it).
 
@@ -217,11 +217,11 @@ On the Fold, after a round of 60 s with a few deliberate drops (let a ball fall,
 7. **Mirror.** [ ] "right" in the sideways chart means to the right of the circle on the screen, as you saw it in the live picture.
 8. **Text size and inner screen.** Huge text on the inner screen. [ ] Labels do not overlap; the buttons are easy to hit.
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
 ---
 
-## N7 slice 5: the history screen (round cards tested 2026-12-23; the rest not yet tested)
+## N7 slice 5: the history screen (passed)
 
 On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s), and ideally a history exported from the web app on the PC (copy the file over, import it as in slice 2). Open it with **History** on the main screen.
 
@@ -240,11 +240,11 @@ On the Fold. Needs at least 5 rounds of different lengths (some 30 s, some 60 s)
 9. **Storage.** [ ] The line at the bottom gives the rounds and MB.
 10. **Inner screen, Huge text.** [ ] Nothing is cut off; every button is easy to hit.
 
-**Result:** 2026-12-23, on the Fold: the peak thumbnail cards and the switch passed; scrolling was smooth. The unticked items are still to do.
+**Result:** 2026-12-23, on the Fold: the peak thumbnail cards and the switch passed; scrolling was smooth. The rest passed too (reported 2027-01-01 by the user, not step by step).
 
 ---
 
-## N8 slice 1: modes and pattern (built, not yet tested)
+## N8 slice 1: modes and pattern (passed)
 
 On the Fold, in the settings menu (the menu button on the rail).
 
@@ -257,11 +257,11 @@ On the Fold, in the settings menu (the menu button on the rail).
 7. **Balls clears a siteswap.** With the pattern **531**, change Balls to 4. [ ] The pattern clears. With the pattern **my box**, change Balls. [ ] The name stays.
 8. **History.** Play a round with a pattern. Open **Round history**. [ ] The round's card shows the pattern and balls.
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
 ---
 
-## N8 slice 3: Arcade popups and sounds (built, not yet tested)
+## N8 slice 3: Arcade popups and sounds (passed)
 
 On the Fold, speaker. Menu button first: **Arcade popups and sounds** is on, **Sound on a miss** off.
 
@@ -273,9 +273,9 @@ On the Fold, speaker. Menu button first: **Arcade popups and sounds** is on, **S
 6. **Misses.** Turn **Sound on a miss** on. [ ] A thud on each missed throw (also between rounds), none on hits; off again, none.
 7. **Loudness.** [ ] The pack sounds are not much louder or quieter than the hit tones and ticks. Write down if they are.
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
-## N8 slice 2: Beat mode (built, not yet tested)
+## N8 slice 2: Beat mode (passed)
 
 On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, then **Mode**.
 
@@ -290,7 +290,7 @@ On the Fold, speaker first; then a Bluetooth earbud or speaker. Menu button, the
 9. **Music.** Play music in another app, then run a Beat round. [ ] The music keeps playing (it is not paused); the ticks sound over it.
 10. **Bluetooth (measure).** Connect Bluetooth audio, run a round at 120 BPM and watch the target circles pulse against the sound. [ ] The first tick has one pulse, not two. [ ] Write down whether the light comes **before**, with or **after** the tick, and by about how many tenths of a second. (The pulse uses the system's own timing; if Bluetooth delay is not in it, this is the limit to write down in SPEC.)
 
-**Result:** (write here)
+**Result:** passed (reported 2027-01-01, user: all of these areas are passing; not reported step by step)
 
 ## N8 slice 4: trail looks (built, not yet tested)
 
