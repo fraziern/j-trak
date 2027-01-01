@@ -269,7 +269,7 @@ Recall on the other clips is within about a point. Colors named right on the nig
 
 Peaks on the Fold (matched / extra): night clip 59 / 1 → 60 / 3, J1 50 / 0 with both, `M1_552_06` 33 / 5 → 33 / 4, dark shirt 51 / 0 with both. Web app, `live:round --eval peaks`, 1-3 good runs per clip: night clip 55 and 56 → 60 and 59 of 60 (extra 4 and 2 → 5 and 5); L2, K1, J1, G3 and A1 together 477 → 474 matched of 503, 17 → 19 extra. Some runs of both models failed at "Suggest targets", so most clips have fewer than 3.
 
-Losses: new static false boxes called green, on the end of a white downspout (J1) and on a green cloth beside the player (N1). On the Fold, J1 had no extra peaks and N1 gave the same 93 peaks with both models. Labeling empty frames with such objects may fix them. Not measured: a new daytime round in the black jacket. Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new).
+Losses: new static false boxes called green, on the end of a white downspout (J1) and on a green cloth beside the player (N1). On the Fold, J1 had no extra peaks and N1 gave the same 93 peaks with both models. Labeling empty frames with such objects may fix them. Live on the Fold, a new daytime round in a black jacket at the same spot (`20270101_android-backlit-window-blackjacket_phonecam_3b_01.mp4`, test only): 65 of 67 marked peaks (97%), no extras; the earlier round on `white3-s0` had 22 of 35 (63%) and 3 extras. Label check: clean on every clip but `M1_552_06` (1 `unknown` box at 36.71 s, not new).
 
 ### Earlier default `ball-416`: white on a dark shirt, and light blue (2026-12-23)
 
