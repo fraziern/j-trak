@@ -510,7 +510,17 @@ class LiveGame(
                 pxPerCm = pxPerCm(tracking.tracker.gravityPxPerS2),
                 scaleLearned = tracking.tracker.gravityFitsTotal - fitsBeforeRound >= ROUND_SCALE_FITS,
             )
-        return scorer.score(peak, setup)
+        val hadScale = scorer.scaleHeld
+        val scored = scorer.score(peak, setup)
+        // The scale was measured just now, and the throws before this one were judged again with it.
+        if (scorer.scaleHeld != hadScale) redrawRoundMarks(except = peak)
+        return scored
+    }
+
+    /** The marks of the round's throws as they are judged now: a cross may be a dot, and a throw may count or not. */
+    private fun redrawRoundMarks(except: Peak? = null) {
+        roundMarks.clear()
+        for (p in scorer.judgedPeaks) if (p.peak !== except) p.result?.let { addRoundMark(p.peak, it.hit) }
     }
 
     /** The detector's balls for the frame with this timestamp, which may be a few frames old (detector thread). */
@@ -897,9 +907,7 @@ class LiveGame(
     private fun autoCorrectTargets(tSec: Double) {
         if (flow.phase != RoundPhase.RUNNING || targetEditor.dragging) return
         if (scorer.autoCorrect(tSec, shiftable) != null) {
-            // The throws were judged again: a cross may be a dot now, and a throw may have begun or ceased to count.
-            roundMarks.clear()
-            for (p in scorer.judgedPeaks) p.result?.let { addRoundMark(p.peak, it.hit) }
+            redrawRoundMarks()
             say("Targets adjusted")
             onSetupChanged?.invoke()
         }

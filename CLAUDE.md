@@ -4,7 +4,7 @@ Guidance for Claude Code working in this repo. The product and technical source 
 
 ## Project
 
-Browser app that tracks LED juggling balls from a camera (lights on, ML-based, hybrid detector + tracker) and scores throw peaks against two symmetrical virtual targets.
+Browser app that tracks  juggling balls from a camera (ML-based, hybrid detector + tracker) and scores throw peaks against two symmetrical virtual targets.
 
 ## Commands
 
@@ -40,7 +40,7 @@ training/              # Python fine-tuning scripts (not shipped)
 android/               # native Android app (Kotlin): its own SPEC.md and DEPLOYMENT.md; does NOT replace the PWA
 ```
 
-- **Native Android app:** work in `android/` follows **`android/SPEC.md`** (source of truth: milestones N1 to N11, decisions, touch-first UX) and **`android/DEPLOYMENT.md`**, with the same workflow as below (one milestone at a time, update those docs after each step, run the `code-reviewer` agent once per step). The web app is not replaced or changed by it; the web app stays the reference for tracking and scoring behavior, and a change there is mirrored in Kotlin. The Kotlin code in `android/` is not part of `npm run build|test`; `npm run lint` only checks its Markdown.
+- **Native Android app:** work in `android/` follows **`android/SPEC.md`** (source of truth: milestones N1 to N11, decisions, touch-first UX) and **`android/DEPLOYMENT.md`**, with the same workflow as below (one milestone at a time, update those docs after each step, run the `code-reviewer` agent once per step). The web app is not replaced by it. The Android app leads (user, 2027-01-01): later web app work brings the web app up to its features, so a tracking or scoring change in Kotlin does not wait for the web app, and N11 (parity) is deferred to that work. The Kotlin code in `android/` is not part of `npm run build|test`; `npm run lint` only checks its Markdown.
 
 ## Architecture rules
 
@@ -58,6 +58,7 @@ android/               # native Android app (Kotlin): its own SPEC.md and DEPLOY
 - **Do not ask the user for a live play and Save track log to measure a tracker, peak-detector or detection change.** `npm run live:round -- <clip.mp4> --eval peaks --runs 3` (needs `npm run dev` running; options in the header of `tools/liveRound.ts`, details in `docs/development.md`) plays a fixture clip in headless Chrome, saves the track log to `fixtures-private/logs/` and runs `eval:peaks`; `--eval detections` or `both` scores detections (`--rate 0.25`), `--color-search` turns the color search on, `--trial` uses the trial models. Runs vary by 1-4 peaks, so use at least 3 runs and compare means across all clips with peak marks (L2, K1, J1, G3, A1). `tools/replayPeaks.ts` is faster but reuses the live blobs, so it cannot judge blob or color-search changes. Ask for a live camera run only as the final confirmation (laptop plugged in, non-Silent power plan).
 - **When you test or evaluate on labeled clips** (`training/evaluate.py`, `eval:detections`, `live:round --eval detections|both`, a retrain's check), **always tell the user if any labeled frame has `unknown` boxes or more than N boxes**, where N is the clip's ball count (the `4b` in `..._M1_plain_4b_01.mp4`; 3 for older clips). Both eval tools print a `label check` line (`src/labeler/labelCheck.ts`, `training/label_check.py`); report it every time, and say so when it is clean. Unlit LED balls (E1) are legitimately `unknown`, but still mention them.
 - **Android emulator tests run only on GitHub CI** (user, 2026-12-25). Do not start an emulator or run the instrumented tests (`android/app/src/androidTest`) on this PC, and never run them on a real phone: they wipe the app's data. `.github/workflows/android-instrumented.yml` runs them for pull requests, for pushes to `main` that touch `android/`, and by hand on a pushed branch (`gh workflow run android-instrumented.yml --ref <branch>`). Pushing still needs the user's OK. Locally, run `./gradlew check` and compile the tests with `:app:assembleDebugAndroidTest`; say in the report that the emulator tests are left to CI, and check the CI run after a push.
+- **Give each Android test build for the phone its own ID and name:** `./gradlew :app:assembleDebug -PjtrakIdSuffix=.<word>`, with a short word for what is being tested (`.sticker` installs as "Sticker J-Trak"). It installs beside the other builds and replaces none of them or their history. Tell the user which name to open, and do not uninstall a build without asking.
 - For tracking/hit changes, run the fixture regression and compare peak/hit logs before and after.
 - Show perf numbers in the HUD (capture fps, tracker ms, detector ms, detector cadence); don't regress the ≥ 50 fps budget.
 - Work milestone by milestone (SPEC.md §6). Finish and verify one before starting the next.

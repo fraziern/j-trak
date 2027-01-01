@@ -4,6 +4,20 @@ How each part of J-Trak behaves. To get started, see the [README](../README.md).
 
 Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate on 1080p60 clips.
 
+## Best setup for tracking
+
+For the phone app and the web app. This comes from our own test clips: one juggler, a few rooms and a few sets of balls. Treat it as a good place to start, not as rules.
+
+- **Light:** turn the normal room lights on. Very dim rooms are harder, and so is dull, overcast light outdoors, where LED balls look washed out.
+- **Windows:** don't stand with a bright window behind you. Face it, or keep it to one side.
+- **Background:** a plain wall is best. Keep lamps, screens and small bright or colored objects out of the picture, because they can be mistaken for balls.
+- **Clothes:** wear a plain shirt in a color unlike your balls. Checks, patterns and light patches make balls easier to miss. Dark or light matters less than the contrast with the balls.
+- **Balls:** use a different color for each: red, green, blue, purple, white or light blue. Don't use blue and light blue together, because they get mixed up. Switch LED balls on and set them to a steady color; flashing ones are untested.
+- **Camera:** prop it up so that it cannot move, sideways, facing you, at about chest height. Stand as close as you can with your hands and your highest throw still in the picture, usually 6.5 to 13 feet (2 to 4 m) away. Balls that look tiny are harder to find.
+- **Throws:** very low, quick throws are the hardest to follow.
+- **Phone:** start cool and unplugged, and rest between rounds ([more](#android-app-heat-in-long-rounds)). On a foldable, use the cover screen: on the one we tested, it found more of the balls than the inner screen.
+- **Laptop:** plug it in and turn off power saving ([more](#troubleshooting)).
+
 ## Video sources
 
 - **Open a clip** (file picker or drag-and-drop) and play, pause, scrub, or change speed (0.1×–2×). Space toggles play.
@@ -19,7 +33,7 @@ Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate o
 ## Setting up targets
 
 - **Setting up** (no pattern box to draw): throw a few; whenever no round is running, each apex leaves a dot that fades over 30 s (the **Throw dots fade** slider under Advanced). Click **Suggest targets** (4 or more dots): the targets appear at the middle of those dots, mirrored about the middle of your pattern. Then move them if needed: drag a circle to move both (mirrored), drag its edge to resize, **Shift-drag anywhere to shift both targets together** across the screen. (You can also drag them during a round: it carries on, without auto-correct.) Once there are targets, throws between rounds also flash hit or miss and sound their tone, so you can warm up against them, but they earn no points and the score is hidden. To set the targets again, throw a few more and click **Suggest targets** again. **Start** counts down 5 s so you can get back in position, then clears the dots and starts scoring. Under the hood the targets hang on a pattern box that Suggest makes from your throws and keeps hidden (1.5 times as wide as their spread, which is what the radius is a fraction of); the **Pattern box** switch is optional, to draw or adjust one yourself.
-- **Target size**: drag a circle's edge to resize both circles; the **Target radius** slider under **Advanced** does the same (10% of the pattern box width to start). It is saved with the setup. The **Targets** switch is in Display, with a reset icon (↺) that puts the targets back to their default place and size.
+- **Target size**: drag a circle's edge to resize both circles; the **Target radius** slider under **Advanced** does the same (10% of the pattern box width to start). The gap between the two circles stays the same, so their centers move as the size changes. It is saved with the setup. The **Targets** switch is in Display, with a reset icon (↺) that puts the targets back to their default place and size.
 - **Auto-correct targets** (the **A** button next to Reset targets in the Display group; lit when on, on by default): once in each round or untimed run, 5 s after the first scored throw (later if there are fewer than 4; if they are all on one side of the middle between the circles, it takes at least 8 and centers the targets on your pattern, but does nothing if you really throw to one side only; a drop, 2 s without a throw, before then starts the wait over), both targets glide together to fit where your throws are peaking, with a “Targets adjusted” message. It does not run again after later drops. The throws it measured are scored again against the new position, which is saved. Spacing and size do not change, and only hits and misses are used: a throw more than a radius below a circle does not count, so targets set far above your throws stay put.
 - **Tracking zone:** once there is a pattern box (drawn, or made by **Suggest targets**), the tracker ignores, from **Start** to the end of the round, balls and color blobs far from it: more than 0.6 box widths to a side, 0.75 box heights above or 1.5 below. The tracker HUD (H) draws the zone as a dashed amber rectangle (faded between rounds, when it ignores nothing) and counts what it dropped (`zone`); detector boxes outside it are drawn faintly. It also stretches to take in targets dragged away from the box. The box is saved across reloads and carries over to another clip or camera, so if you or the camera moved or the framing differs, balls outside the old zone are ignored in a round: click **Clear box**, throw a few and Suggest again.
 
@@ -43,9 +57,21 @@ Use **desktop Chrome or Edge**. Firefox runs, but at about half the frame rate o
 
 ## Detector
 
-The detector (settings drawer) runs a YOLO model in your browser on WebGPU, falling back to WASM. The default, `ball-416`, is fine-tuned for red, green and blue LED balls (it runs as `ball-320` on WASM, which is faster there). **`ball-outdoor-416`** (running `ball-outdoor-320` on WASM) is the same with an overcast outdoor wall added to its training: choose it in dull outdoor light, where the default often misses the washed-out balls or names the wrong color; it is a little worse on some indoor clips, so it is not the default. The other models in the menu are pretrained on general objects, don’t detect LED balls well, and have to be [exported first](development.md#models).
+The detector (settings drawer) runs a YOLO model in your browser on WebGPU, falling back to WASM. The default, `ball-416`, is fine-tuned for ordinary and LED balls in red, green, blue, purple, white and light blue (it runs as `ball-320` on WASM, which is faster there). **`ball-outdoor-416`** (running `ball-outdoor-320` on WASM) is the same with an overcast outdoor wall added to its training: choose it in dull outdoor light, where the default often misses the washed-out balls or names the wrong color; it is a little worse on some indoor clips, so it is not the default. The other models in the menu are pretrained on general objects, don’t detect juggling balls well, and have to be [exported first](development.md#models).
 
 **Laptops with two GPUs:** Chrome on Windows ignores the app’s request for the high-performance GPU. When the HUD’s GPU looks integrated (Intel other than Arc, or AMD `gcn-5`), the `detector` line adds a hint. Fix it once by setting the browser to _High performance_ in Windows Settings → System → Display → Graphics (or enabling `chrome://flags/#force-high-performance-gpu`) and restarting it.
+
+### Known limitations
+
+Measured with the web app on our own clips, filmed on a phone and a webcam in a few places. The default `ball-416` has been retrained since, so its numbers may differ now (details in [training/README.md](../training/README.md)).
+
+- **Dull, overcast light outdoors.** In flat light LED balls wash out to white with only a colored rim. On an overcast outdoor clip `ball-416` found 80% of the balls and named the right color for 57% of those; `ball-320` found 88% and named 76% right. On a held-out clip from the wall it was trained on, `ball-outdoor-416` found 99% and named 99% right, and `ball-outdoor-320` 98% and 98%. Other outdoor scenes are untested; expect weaker results there.
+- **Things that look like a ball.** On the outdoor clip `ball-416` boxed a bald head in a third of the sampled frames (`ball-320`: nearly all), and pale hands and a light patch of clothing have fooled earlier models. `ball-outdoor-416` does not on our clips, but boxes the end of a white downspout in every frame that shows it (the tracker did not start a track on it in our live run).
+- **Low, quick throws.** On a clip where the balls looked small (about 40 px wide in a 1080p frame) and the throws rose only about 300 px, the app found about half the peaks (26 of 50) with the default models and 94% with `ball-outdoor-416`, against 100% on three of our indoor clips. The tracker is slow to settle on the speed of a ball just thrown, so a short flight can end before there is enough of it to fit.
+- **Small balls.** The smallest balls we tested (about 35 px wide in 1080p) were found 91% of the time, the lowest of the indoor clips; we have too few clips to say whether the size is the cause.
+- **Not tested:** real five-ball juggling, flashing LEDs, and most makes of ball.
+
+The color search has its own entry under [Troubleshooting](#troubleshooting).
 
 ## Troubleshooting
 
@@ -56,16 +82,16 @@ The detector (settings drawer) runs a YOLO model in your browser on WebGPU, fall
 
 ## Android app
 
-The native app does what the web app does, with controls made for touch. It has been tested on one phone, a Galaxy Z Fold 7, mostly on its cover screen. To install it, see the [README](../README.md#android-app).
+The native app does what the web app does, with controls made for touch. It has been tested on one phone, a Galaxy Z Fold 7, mostly on its cover screen. To install it, see the [README](../README.md#installing).
 
 ### Setting up
 
 The app starts with a short tutorial, spoken as well as shown (**Skip** ends it). A thin white line marks the button to tap next:
 
 1. **Prop up the phone** in landscape, with the front camera aimed at where you will juggle, and allow the camera. Tap **Ready**.
-2. **Throw a few times.** Between rounds nothing is scored; each throw leaves a dot at its peak, which fades.
+2. **Start with 3 balls and throw a few times.** Between rounds nothing is scored; each throw leaves a dot at its peak, which fades.
 3. **Tap Suggest** once there are at least 4 dots. The two targets go where your throws peaked; dashed circles show where beforehand.
-4. **Adjust them** if you like: tap **Edit targets**, then drag a circle to move both, drag its edge or pinch to resize them, or drag elsewhere on the picture to shift them together. Tap **Done**.
+4. **Adjust them** if you like: tap **Edit targets**, then drag a circle to move both, drag its edge or pinch to resize them (the gap between them stays the same), or drag elsewhere on the picture to shift them together. Tap **Done**.
 5. **Tap Start** and step back while it counts down.
 
 Holding still on the picture for about a second between rounds puts the targets back at their default place. To start over completely, use **Reset app** at the end of the settings: it clears the targets and settings and shows the tutorial again, and keeps your saved rounds.
@@ -81,9 +107,9 @@ Holding still on the picture for about a second between rounds puts the targets 
 
 ### After a round
 
-The points count up as the dots appear, beside your longest streak without a stop and the multiplier it reached. The dashboard has three tabs:
+The top shows the pattern you set, or the number of balls. The points count up as the dots appear, beside your longest streak without a stop and the multiplier it reached. The dashboard has three tabs:
 
-- **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). Tap a dot or path for its details.
+- **Picture:** each scored peak on a still from the round, lighter early and darker late, or the path of every counted throw (**Trails**). It is cropped to your throws and the targets, and all of it fits on the screen. Tap a dot or path for its details.
 - **Numbers:** score, accuracy, left and right, spread and tempo, and how the round compares with earlier ones.
 - **Charts:** height, sideways offset and tempo over the round. Pinch to zoom the time, drag to move, double tap to reset.
 
@@ -102,20 +128,20 @@ Tap **History** on the main screen. The newest 1000 rounds are kept on the phone
 
 The settings button opens a panel; tap outside it to close it. Besides the round settings above:
 
-| Setting                       | What it does                                                                               | At first   |
-| ----------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
-| Tempo, Match my throws        | Beat mode only: the metronome's BPM (40 to 420), or set from your last throws              |            |
-| Pattern                       | A name or siteswap saved with your rounds. A siteswap for 3 to 5 balls also sets **Balls** | empty      |
-| Text size                     | The clock, score and countdown: Normal, Large or Huge                                      | Normal     |
-| Countdown                     | 3, 5 or 10 seconds before a round                                                          | 5 s        |
-| Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                        | on         |
-| Double tap starts a round     | Double tap the picture instead of **Start**                                                | off        |
-| Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                      | on         |
-| Milestone messages and sounds | "10 throws", "2x points" and on-tempo runs                                                 | on         |
-| Sound on a miss               | A sound for each scored miss                                                               | off        |
-| Trails behind the balls       | Off, Ball color, Beads or Neon                                                             | Ball color |
-| Mirror the picture            | Shows the picture as a mirror does                                                         | on         |
-| Buzz on hit and miss          | A short vibration for each                                                                 | on         |
+| Setting                       | What it does                                                                                                                              | At first   |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Tempo, Match my throws        | Beat mode only: the metronome's BPM (40 to 420), or set from your last throws                                                             |            |
+| Pattern                       | A name or siteswap saved with your rounds. A siteswap for 3 to 5 balls also sets **Balls**. Shown under the ball count on the main screen | empty      |
+| Text size                     | The clock, score and countdown: Normal, Large or Huge                                                                                     | Normal     |
+| Countdown                     | 3, 5 or 10 seconds before a round                                                                                                         | 5 s        |
+| Spoken cues                   | Speaks the countdown, "Go", "Time" and the tutorial                                                                                       | on         |
+| Double tap starts a round     | Double tap the picture instead of **Start**                                                                                               | off        |
+| Auto-correct targets          | Once early in each round, moves the targets to where you are throwing                                                                     | on         |
+| Milestone messages and sounds | "10 throws", "2x points" and on-tempo runs                                                                                                | on         |
+| Sound on a miss               | A sound for each scored miss                                                                                                              | off        |
+| Trails behind the balls       | Off, Ball color, Beads or Neon                                                                                                            | Ball color |
+| Mirror the picture            | Shows the picture as a mirror does                                                                                                        | on         |
+| Buzz on hit and miss          | A short vibration for each                                                                                                                | on         |
 
 Under **Advanced**:
 
@@ -128,11 +154,22 @@ Under **Advanced**:
 
 - **"The camera is off for J-Trak":** tap **Allow the camera**, or **Open settings**, then Permissions, then Camera.
 - **"another app is using the camera"** or **"the phone has the camera switched off":** close the other app, or turn camera access back on in the phone's quick settings.
-- **Balls are missed:** check for the yellow gauge (next section), and that **Balls** is right. The detector knows LED balls that are lit; unlit ones are not found reliably.
+- **Balls are missed:** go through [Best setup for tracking](#best-setup-for-tracking), and check for the yellow gauge (next section), and that **Balls** is right. The detector knows ordinary and LED balls in red, green, blue, purple, white and light blue. LED balls need to be switched on; unlit ones are not found reliably.
+
+### Sending in a video
+
+If the app misses throws or mixes up balls, a video of it helps to improve the detection. The app sends nothing by itself: it saves a file, and you send it.
+
+1. In Settings, **Help improve tracking**, switch on **Record the camera in rounds** and play a round of about a minute (about 120 MB, without sound). The page takes files up to 500 MB, about four minutes.
+2. Open **Help improve tracking** again, press **Choose** beside the round, watch what you are about to send, and choose the number and kind of balls and the light (the file cannot be saved without them). You can send 3 to 7 balls: for more than 5, leave **Balls** in the app at 5 and pick the real number here.
+3. Read and tick both terms, then **Save the file** and **Open the page**, and add the file there.
+4. Keep the ID in the file's name: with it you can delete the video on the same page, https://submit.jtrak.app.
+
+Recordings stay on your phone until you press **Delete** beside them, so switch recording off when you are done.
 
 ### Privacy
 
-The app has no network permission, so no video, picture or round can leave the phone through it. A file leaves the app only when you export the history.
+The app has no network permission, so no video, picture or round can leave the phone through it. A file leaves the app only when you export the history or save a recorded round to send in.
 
 ## Android app: heat in long rounds
 

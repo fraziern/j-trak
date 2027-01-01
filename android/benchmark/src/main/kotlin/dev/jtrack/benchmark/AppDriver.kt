@@ -26,8 +26,7 @@ internal fun MacrobenchmarkScope.openWithCamera() {
 /** Edit targets on and off makes the default targets, so a round can start with nobody juggling. */
 internal fun MacrobenchmarkScope.makeTargets() {
     find(By.desc("Edit targets")).click()
-    device.waitForIdle()
-    find(By.desc("Edit targets")).click()
+    find(By.desc("Done, edit targets")).click()
 }
 
 /** The countdown and [sec] seconds of an untimed or longer round, then Stop. */

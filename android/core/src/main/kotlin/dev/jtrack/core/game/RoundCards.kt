@@ -86,3 +86,6 @@ fun roundCardText(r: RoundRecord): RoundCardText {
         tempo = r.analysis?.bpm?.let { "${jsRound(it)}${r.metronome?.let { m -> "/${m.bpm}" }.orEmpty()} BPM" },
     )
 }
+
+/** What was juggled in the round: the name of its pattern, else its ball count; null when neither was kept. */
+fun juggledText(r: RoundRecord): String? = r.pattern ?: r.balls?.let { if (it == 1) "1 ball" else "$it balls" }

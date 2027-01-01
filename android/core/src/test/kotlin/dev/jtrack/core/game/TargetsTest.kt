@@ -253,7 +253,7 @@ class TargetsTest {
     }
 
     @Test
-    fun draggingTheEdgeOfACircleResizesBothAboutTheGrabbedCenterAndDoesNotMoveThem() {
+    fun draggingTheEdgeOfACircleResizesBothAndKeepsTheGapBetweenThem() {
         val e = make().editor
         val c = e.circles!!.right
         assertTrue(e.onEdge(c.xPx + c.radiusPx - 2, c.yPx, tol))
@@ -261,7 +261,7 @@ class TargetsTest {
         e.pointerDown(c.xPx + c.radiusPx - 2, c.yPx, tol)
         e.pointerMove(c.xPx + 60, c.yPx + 80) // 100 px from the center: a quarter of the box
         assertEquals(0.25, e.radiusFrac, 1e-9)
-        assertEquals(c.xPx, e.circles!!.right.xPx, 1e-9)
+        assertEquals(c.xPx + 60, e.circles!!.right.xPx, 1e-9)
         assertEquals(c.yPx, e.circles!!.right.yPx, 1e-9)
         assertEquals(100.0, e.circles!!.left.radiusPx, 1e-9)
         assertTrue(e.pointerUp())
@@ -272,6 +272,7 @@ class TargetsTest {
         val e = make().editor
         val c = e.circles!!.right
         val old = e.radiusFrac
+        val before = e.circles
         e.pointerDown(c.xPx + c.radiusPx, c.yPx, tol)
         e.pointerMove(c.xPx + 5000, c.yPx)
         assertEquals(0.25, e.radiusFrac, 0.0)
@@ -279,6 +280,7 @@ class TargetsTest {
         assertEquals(0.02, e.radiusFrac, 0.0)
         e.cancel()
         assertEquals(old, e.radiusFrac, 0.0)
+        assertEquals(before, e.circles)
     }
 
     @Test
@@ -404,6 +406,32 @@ class TargetsTest {
         assertEquals(0.8, e.radiusFrac, 0.0)
         assertEquals(0.6, clampRadiusFrac(0.6, 0.1, 0.8), 0.0)
         assertEquals(MAX_RADIUS_FRAC, clampRadiusFrac(0.6, 0.1), 0.0)
+    }
+
+    private fun gapPx(e: TargetEditor): Double {
+        val (left, right) = e.circles!!
+        return right.xPx - right.radiusPx - (left.xPx + left.radiusPx)
+    }
+
+    @Test
+    fun aSmallerOrLargerRadiusKeepsTheGapBetweenTheEdgesAndComesBackWithoutDrift() {
+        val e = make().editor
+        e.setTarget(Place(0.6, 0.2)) // centers 120 px out, radius 40: a gap of 160
+        for (r in listOf(0.08, 0.05, 0.02, 0.12, 0.2, 0.1)) {
+            e.setRadiusFrac(r)
+            assertEquals(160.0, gapPx(e), 1e-9)
+        }
+        assertEquals(0.6, e.target!!.xFrac, 1e-9)
+    }
+
+    @Test
+    fun growingStopsTheCentersAtTheFrameEdgeAndShrinkingAgainRestoresTheGap() {
+        val e = make(PatternBox(0.0, 50.0, 400.0, 450.0)).editor // center line 200
+        e.setTarget(Place(0.9, 0.2)) // center 180 px out, 20 px from the limit
+        e.setRadiusFrac(0.2)
+        assertEquals(0.0, e.circles!!.left.xPx, 1e-9)
+        e.setRadiusFrac(0.05)
+        assertEquals(280.0, gapPx(e), 1e-9) // as placed: 2 * (180 - 40)
     }
 
     @Test

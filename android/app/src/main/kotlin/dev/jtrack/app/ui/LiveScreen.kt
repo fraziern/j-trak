@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,6 +96,7 @@ import androidx.compose.ui.unit.toSize
 import dev.jtrack.app.CameraAccess
 import dev.jtrack.app.capture.shutterStep
 import dev.jtrack.app.capture.shutterText
+import dev.jtrack.app.contribute.offersContributing
 import dev.jtrack.app.pipeline.ControlsView
 import dev.jtrack.app.pipeline.EditMode
 import dev.jtrack.app.pipeline.GameView
@@ -113,6 +115,7 @@ import dev.jtrack.app.settings.PREVIEW_CHOICES_PER_SEC
 import dev.jtrack.app.settings.THREAD_CHOICES
 import dev.jtrack.app.settings.TextSize
 import dev.jtrack.app.ui.about.AboutScreen
+import dev.jtrack.app.ui.contribute.ContributeScreen
 import dev.jtrack.app.ui.dashboard.RoundDashboard
 import dev.jtrack.app.ui.history.HistoryScreen
 import dev.jtrack.core.detect.ballColorNames
@@ -282,6 +285,7 @@ fun LiveScreen(
     var sheetOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
+    var contributeOpen by rememberSaveable { mutableStateOf(false) }
     val historyNote by pipeline.historyNote.collectOnMain()
 
     // The setup wizard shows while the setup is unfinished, from the first frame; a round, or Skip, ends it.
@@ -427,7 +431,7 @@ fun LiveScreen(
         }
         shown?.let {
             if (sheetOpen) {
-                SettingsPanel(pipeline, it, resetApp, { aboutOpen = true }) { sheetOpen = false }
+                SettingsPanel(pipeline, it, resetApp, { aboutOpen = true }, { contributeOpen = true }) { sheetOpen = false }
             }
         }
         if (camera.access != CameraAccess.GRANTED) {
@@ -435,6 +439,23 @@ fun LiveScreen(
             CameraAccessCard(camera.access, camera.ask, camera.openAppSettings, openHistory, place)
         }
         if (aboutOpen) AboutScreen(textScale, { aboutOpen = false }, Modifier.fillMaxSize())
+        if (contributeOpen) {
+            // Kept here too, as the history's below: the picture's copy of the settings stops while the camera restarts.
+            val options = remember { pipeline.game.options() }
+            var recording by remember { mutableStateOf(options.prefs.recordCamera) }
+            ContributeScreen(
+                pipeline.contributions,
+                textScale,
+                options.ballCount,
+                recording,
+                {
+                    recording = it
+                    pipeline.recordCamera(it)
+                },
+                { contributeOpen = false },
+                Modifier.fillMaxSize(),
+            )
+        }
         if (historyOpen) {
             // Kept here too: without the camera there is no picture whose copy of the settings would change.
             var charts by remember {
@@ -836,6 +857,7 @@ private fun SettingsPanel(
     g: ControlsView,
     resetApp: () -> Unit,
     openAbout: () -> Unit,
+    openContribute: () -> Unit,
     close: () -> Unit,
 ) {
     val game = pipeline.game
@@ -931,8 +953,7 @@ private fun SettingsPanel(
         )
         // For development: the camera restarts so its session has the recorder (or not).
         SwitchRow("Record the camera in rounds", o.prefs.recordCamera, enabled = idle) {
-            game.changeOptions { c -> c.copy(prefs = c.prefs.copy(recordCamera = it)) }
-            pipeline.restartCamera()
+            pipeline.recordCamera(it)
         }
         if (o.prefs.recordCamera) {
             Text(
@@ -940,6 +961,17 @@ private fun SettingsPanel(
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (offersContributing()) {
+            OutlinedButton(
+                onClick = {
+                    close()
+                    openContribute()
+                },
+                enabled = idle,
+                colors = actionColors(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = ROW_MIN),
+            ) { Text("Help improve tracking") }
         }
         OutlinedButton(
             onClick = {

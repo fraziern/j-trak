@@ -101,8 +101,24 @@ data class Place(
 )
 
 /**
- * A drag moves the circles, or (grabbed at the edge) resizes them about the grabbed center, or (with Shift, anywhere)
- * shifts both together by moving the box they hang on.
+ * Where the target's center goes (`xFrac`) when its radius changes from the one in [placed]: the gap between the two
+ * circles' inner edges stays the same. Circles that overlap keep their centers until they are small enough to just
+ * touch. The centers go no farther out than [maxXFrac], unless they were placed there.
+ */
+fun xFracForRadius(
+    placed: Target,
+    radiusFrac: Double,
+    maxXFrac: Double = Double.POSITIVE_INFINITY,
+): Double {
+    // xFrac is in half box widths and the radius in whole ones, hence the factor 2.
+    val gapFrac = placed.xFrac - 2 * placed.radiusFrac
+    if (gapFrac < 0) return min(placed.xFrac, 2 * radiusFrac)
+    return min(gapFrac + 2 * radiusFrac, max(maxXFrac, placed.xFrac))
+}
+
+/**
+ * A drag moves the circles, or (grabbed at the edge) resizes them by the distance from where the grabbed center was,
+ * or (with Shift, anywhere) shifts both together by moving the box they hang on.
  */
 private sealed interface TargetDrag {
     val start: Target
@@ -141,6 +157,9 @@ class TargetEditor(
     private val maxRadiusFrac: Double = MAX_RADIUS_FRAC,
 ) {
     private var targetValue: Target? = null
+
+    /** The target as it was last placed (not resized): its gap is the one a new radius keeps. */
+    private var placed: Target? = null
     private var drag: TargetDrag? = null
     private var frameWidthPx = 0.0
     private var frameHeightPx = 0.0
@@ -154,10 +173,15 @@ class TargetEditor(
         get() {
             if (targetValue == null) {
                 val box = getBox() ?: return null
-                targetValue = defaultTarget(box, radiusFrac)
+                placeTarget(defaultTarget(box, radiusFrac))
             }
             return targetValue
         }
+
+    private fun placeTarget(t: Target) {
+        targetValue = t
+        placed = t
+    }
 
     /** Both circles now, or null while there is no box. */
     val circles: TargetPair?
@@ -259,7 +283,7 @@ class TargetEditor(
                 val minDxPx = radiusFrac * widthPx
                 val dxPx = min(max(abs(x - d.grabDx - cx), minDxPx), min(cx, max(0.0, frameWidthPx - cx)))
                 val yPx = clamp(y - d.grabDy, 0.0, frameHeightPx)
-                targetValue = Target(dxPx / (widthPx / 2), (yPx - box.y1) / heightPx, radiusFrac)
+                placeTarget(Target(dxPx / (widthPx / 2), (yPx - box.y1) / heightPx, radiusFrac))
             }
         }
     }
@@ -329,8 +353,9 @@ class TargetEditor(
             moveBox?.invoke(d.startBox)
         } else if (d != null) {
             // A move keeps a radius set meanwhile (the slider); a resize puts its own change back.
-            if (d is TargetDrag.Resize) radiusFrac = d.start.radiusFrac
-            targetValue = d.start.copy(radiusFrac = radiusFrac)
+            val keptRadiusFrac = if (d is TargetDrag.Resize) d.start.radiusFrac else radiusFrac
+            placeTarget(d.start)
+            setRadiusFrac(keptRadiusFrac)
         }
         drag = null
     }
@@ -341,35 +366,43 @@ class TargetEditor(
     /** Sets the target's place directly (for a saved setup); the radius stays the slider's. */
     fun setTarget(place: Place) {
         if (!place.xFrac.isFinite() || !place.yFrac.isFinite()) return
-        targetValue = Target(max(place.xFrac, 2 * radiusFrac), place.yFrac, radiusFrac)
+        placeTarget(Target(max(place.xFrac, 2 * radiusFrac), place.yFrac, radiusFrac))
         drag = null
     }
 
-    /** Sets the radius (box widths), kept in the slider's range; fine before there is a box. */
+    /**
+     * Sets the radius (box widths), kept in the slider's range; fine before there is a box. The gap between the circles
+     * stays as it was placed, so the centers move apart or together.
+     */
     fun setRadiusFrac(newRadiusFrac: Double) {
         if (!newRadiusFrac.isFinite()) return
         radiusFrac = clamp(newRadiusFrac, MIN_RADIUS_FRAC, maxRadiusFrac)
+        var maxXFrac = Double.POSITIVE_INFINITY
         val box = getBox()
         if (box != null && frameWidthPx > 0) {
             // The circles stay in the frame, so they can only grow as far as their centers can be pushed apart.
             val cx = centerXPx(box)
             val roomPx = min(cx, max(0.0, frameWidthPx - cx))
             radiusFrac = clamp(radiusFrac, MIN_RADIUS_FRAC, max(MIN_RADIUS_FRAC, roomPx / (box.x2 - box.x1)))
+            maxXFrac = roomPx / ((box.x2 - box.x1) / 2)
         }
-        // A circle that grows into its mirror pushes it (and itself) away from the center line.
-        targetValue = targetValue?.let { it.copy(xFrac = max(it.xFrac, 2 * radiusFrac), radiusFrac = radiusFrac) }
+        val from = placed ?: return
+        // The circles never overlap, even where the frame leaves no room for the gap.
+        val xFrac = max(xFracForRadius(from, radiusFrac, maxXFrac), 2 * radiusFrac)
+        targetValue = targetValue?.copy(xFrac = xFrac, radiusFrac = radiusFrac)
     }
 
     /** Puts the target back in the top corners of the box, keeping the radius. */
     fun reset() {
         val box = getBox() ?: return
-        targetValue = defaultTarget(box, radiusFrac)
+        placeTarget(defaultTarget(box, radiusFrac))
         drag = null
     }
 
     /** Forgets the target and its radius, as if none was ever made (the app's reset; the web has no such button). */
     fun clear() {
         targetValue = null
+        placed = null
         radiusFrac = DEFAULT_RADIUS_FRAC
         drag = null
     }

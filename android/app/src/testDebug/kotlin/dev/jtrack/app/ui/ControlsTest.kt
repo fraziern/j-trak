@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,7 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -41,6 +44,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.settings.TextSize
@@ -184,6 +189,39 @@ class ControlsTest {
         assertTrue(historyOpened)
     }
 
+    private fun setPattern(text: String) {
+        game.setPattern(text)
+        controls = game.snapshot().controls()
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun thePatternShowsUnderTheBallCount() {
+        showBars()
+        val plain = compose.onNodeWithContentDescription("Balls: 3. Tap to change.").getUnclippedBoundsInRoot()
+        setPattern("552")
+        val name = "Balls: 4. Tap to change. Pattern: 552."
+        val taller = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
+        assertTrue("room for a second line: $plain, $taller", taller.bottom - taller.top >= plain.bottom - plain.top + 12.dp)
+        assertLaidOut(ALL + name)
+        draw("cover-pattern")
+        press("Balls: 4")
+        compose.onNodeWithContentDescription("Balls: 5. Tap to change.").assertExists() // 552 is for 4 balls
+        setPattern("Mills Mess with a long name")
+        assertLaidOut(ALL + "Balls: 5. Tap to change. Pattern: ${game.options().pattern}.")
+        draw("cover-pattern-long")
+    }
+
+    @Test
+    @Config(qualifiers = NARROWEST_WIDE_PANEL)
+    fun thePatternFitsUnderThePicture() {
+        showPanel()
+        setPattern("552")
+        assertLaidOut(ALL + "Balls: 4. Tap to change. Pattern: 552.")
+        draw("inner-pattern")
+    }
+
     @Test
     @Config(qualifiers = COVER)
     fun theTutorialKnowsWhereItsButtonsAre() {
@@ -322,6 +360,32 @@ class ControlsTest {
             ) { for (n in BALL_COUNTS) Icon(ControlIcons.balls(n), null, Modifier.size(80.dp), Color.White) }
         }
         draw("balls")
+    }
+
+    /** Android 14 and newer enlarge small text more than large text, so sizes do not scale in step. */
+    @Test
+    fun aMilestoneKeepsItsLastWordAtLargeSystemFonts() {
+        running()
+        controls = controls.copy(popup = ArcadePopup(ArcadeKind.GROOVE, "", 60))
+        var widthDp by mutableStateOf(0)
+        var scale by mutableStateOf(1f)
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                Box(Modifier.width(widthDp.dp).fillMaxHeight()) { RoundStats(controls, 48f) }
+            }
+        }
+        for (w in listOf(200, 300, 400)) {
+            for (fontScale in listOf(1f, 1.3f, 1.5f, 2f)) {
+                widthDp = w
+                scale = fontScale
+                compose.waitForIdle()
+                val layouts = mutableListOf<TextLayoutResult>()
+                val node = compose.onNodeWithText("60 on tempo", useUnmergedTree = true).fetchSemanticsNode()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+                val shown = "60 on tempo".take(layouts.single().getLineEnd(0, visibleEnd = true))
+                assertEquals("$w dp wide, font scale $fontScale", "60 on tempo", shown)
+            }
+        }
     }
 
     @Test

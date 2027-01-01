@@ -90,4 +90,13 @@ class RoundCardsTest {
         val metronome = MetronomeRecord(120, 15, 3, 2)
         assertEquals("123/120 BPM", roundCardText(analyzed.copy(metronome = metronome)).tempo)
     }
+
+    @Test
+    fun whatWasJuggledIsThePatternElseTheBallCount() {
+        val r = parseExport(java.io.File("../golden/history-export.json").readText()).first().record
+        assertEquals("552", juggledText(r.copy(balls = 4, pattern = "552")))
+        assertEquals("4 balls", juggledText(r.copy(balls = 4, pattern = null)))
+        assertEquals("1 ball", juggledText(r.copy(balls = 1, pattern = null)))
+        assertEquals(null, juggledText(r.copy(balls = null, pattern = null)))
+    }
 }

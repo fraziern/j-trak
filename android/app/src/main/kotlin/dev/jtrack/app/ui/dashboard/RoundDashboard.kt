@@ -3,6 +3,7 @@ package dev.jtrack.app.ui.dashboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -42,8 +44,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jtrack.app.pipeline.ShownRound
@@ -54,6 +58,7 @@ import dev.jtrack.core.game.RoundDetail
 import dev.jtrack.core.game.RoundSteadiness
 import dev.jtrack.core.game.dotSchedule
 import dev.jtrack.core.game.formatClock
+import dev.jtrack.core.game.juggledText
 import dev.jtrack.core.game.metricsBlocks
 import dev.jtrack.core.game.nonstopClock
 import dev.jtrack.core.game.streakLabel
@@ -64,7 +69,17 @@ import kotlinx.coroutines.launch
 private val TOUCH_MIN_DP = 48.dp
 private val PANEL = Color(0xF0101014)
 private val MUTED = Color(0xFFB8B8C4)
+
+/** From this width (times the text size) the details of a dot fit beside the Peaks and Trails switch. */
+private val WIDE_CARD_DP = 700.dp
+
+/** The least height of the picture. */
+private val MIN_PICTURE_DP = 120.dp
 private const val PAGES = 3
+
+/** A pattern name with more characters than this is a long one. */
+private const val LONG_NAME = 8
+private val JUGGLED_MAX_DP = 160.dp
 private const val LEGEND_STOPS = 5
 private const val MIN_TEXT = 0.9f
 private const val POINTS_SP = 38
@@ -74,7 +89,7 @@ private const val POINTS_MAX_SCALE = 1.3f
 
 /**
  * The round dashboard (Android SPEC N7): swipeable cards, one for the peaks or trails on the still, one for the
- * numbers, one for the time series. [onClose] closes it. [title] is "Round over" after a round, or the date of a past
+ * numbers, one for the time series. The pattern, or the ball count, heads it. [onClose] closes it. [title] is "Round over" after a round, or the date of a past
  * round opened from the history.
  */
 @Composable
@@ -102,8 +117,18 @@ fun RoundDashboard(
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
-                    Text("${record.hits}/${record.throws} hits", color = MUTED, fontSize = 14.sp * textScale)
+                    val juggled = juggledText(record)
+                    if (juggled != null) Juggled(juggled, textScale)
+                    val hits = "${record.hits}/${record.throws} hits"
+                    if (juggled == null) {
+                        Text(title, color = Color.White, fontSize = 22.sp * textScale, fontWeight = FontWeight.Bold)
+                        Text(hits, color = MUTED, fontSize = 14.sp * textScale)
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(title, color = MUTED, fontSize = 14.sp * textScale)
+                            Text(hits, color = MUTED, fontSize = 14.sp * textScale)
+                        }
+                    }
                     interruption?.let { Text("Ended early: $it", color = Color.Yellow, fontSize = 14.sp * textScale) }
                 }
                 PointsAndStreak(textScale, record.steadiness) { Points(record.points, detail, { dotsMs }, textScale) }
@@ -143,6 +168,24 @@ fun RoundDashboard(
             }
         }
     }
+}
+
+/** What was juggled, in large text; a long pattern name is smaller, on up to two lines. */
+@Composable
+private fun Juggled(
+    text: String,
+    textScale: Float,
+) {
+    val long = text.length > LONG_NAME
+    Text(
+        text,
+        color = Color.White,
+        fontSize = (if (long) 18 else 30).sp * minOf(textScale, POINTS_MAX_SCALE),
+        fontWeight = FontWeight.Bold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = JUGGLED_MAX_DP * minOf(textScale, POINTS_MAX_SCALE)),
+    )
 }
 
 /** The [points] with the longest nonstop time beside them, or under them, smaller, with text too large for that. */
@@ -204,48 +247,74 @@ private fun PeaksCard(
 ) {
     var view by remember { mutableStateOf(ScatterView.PEAKS) }
     var picked by remember { mutableStateOf<Picked?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            for ((v, label) in listOf(ScatterView.PEAKS to "Peaks", ScatterView.TRAILS to "Trails")) {
-                FilterChip(
-                    selected = view == v,
-                    onClick = {
-                        view = v
-                        picked = null
-                    },
-                    enabled = v == ScatterView.PEAKS || detail.arcs.isNotEmpty(),
-                    label = { Text(label, fontSize = 15.sp * textScale) },
-                    modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
-                )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The details go beside the switch where there is room, to leave the height to the picture.
+        val wide = maxWidth >= WIDE_CARD_DP * textScale
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                for ((v, label) in listOf(ScatterView.PEAKS to "Peaks", ScatterView.TRAILS to "Trails")) {
+                    FilterChip(
+                        selected = view == v,
+                        onClick = {
+                            view = v
+                            picked = null
+                        },
+                        enabled = v == ScatterView.PEAKS || detail.arcs.isNotEmpty(),
+                        label = { Text(label, fontSize = 15.sp * textScale) },
+                        modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
+                    )
+                }
+                Legend(detail, view, textScale)
+                if (wide) PickedLine(picked, view, detail.mirrored, textScale, Modifier.weight(1f), TextAlign.End)
             }
-            Legend(detail, view, textScale)
+            val empty = if (view == ScatterView.PEAKS) detail.throws.isEmpty() else detail.arcs.isEmpty()
+            if (empty) {
+                Text(if (view == ScatterView.PEAKS) "No scored throws this round." else "No trails this round.", color = MUTED)
+            }
+            BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                // It scrolls only in a window too low for a picture worth looking at.
+                val space = DpSize(maxWidth, maxOf(maxHeight, MIN_PICTURE_DP))
+                Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                    PeaksPlot(
+                        detail,
+                        view,
+                        picked,
+                        { picked = it },
+                        space,
+                        Modifier.semantics {
+                            contentDescription =
+                                if (view == ScatterView.PEAKS) {
+                                    "Throw peaks on the picture, lighter early in the round and darker later"
+                                } else {
+                                    "The path of every counted throw on the picture, one color for each direction it travels"
+                                }
+                        },
+                        onDotsMs,
+                    )
+                }
+            }
+            if (!wide) PickedLine(picked, view, detail.mirrored, textScale)
         }
-        val empty = if (view == ScatterView.PEAKS) detail.throws.isEmpty() else detail.arcs.isEmpty()
-        if (empty) {
-            Text(if (view == ScatterView.PEAKS) "No scored throws this round." else "No trails this round.", color = MUTED)
-        }
-        PeaksPlot(
-            detail,
-            view,
-            picked,
-            { picked = it },
-            Modifier.semantics {
-                contentDescription =
-                    if (view == ScatterView.PEAKS) {
-                        "Throw peaks on the picture, lighter early in the round and darker later"
-                    } else {
-                        "The path of every counted throw on the picture, one color for each direction it travels"
-                    }
-            },
-            onDotsMs,
-        )
-        Text(
-            picked?.let { pickedText(it, detail.mirrored) } ?: "Tap a ${if (view == ScatterView.PEAKS) "dot" else "path"} for its details",
-            color = if (picked == null) MUTED else Color.White,
-            fontSize = 14.sp * textScale,
-            modifier = Modifier.heightIn(min = TOUCH_MIN_DP),
-        )
     }
+}
+
+/** The details of the [picked] dot or path, or how to get them. */
+@Composable
+private fun PickedLine(
+    picked: Picked?,
+    view: ScatterView,
+    mirrored: Boolean,
+    textScale: Float,
+    modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.Start,
+) {
+    Text(
+        picked?.let { pickedText(it, mirrored) } ?: "Tap a ${if (view == ScatterView.PEAKS) "dot" else "path"} for its details",
+        color = if (picked == null) MUTED else Color.White,
+        fontSize = 14.sp * textScale,
+        textAlign = align,
+        modifier = modifier,
+    )
 }
 
 /** The time ramp for the peaks, the two direction colors for the trails. */

@@ -16,7 +16,7 @@ enum class WizardStep(
         "Aim the phone at where you will juggle",
         "Prop up the phone. Aim the camera at where you will juggle.",
     ),
-    THROW("Throw a few times", "Throw a few times. Nothing is scored yet."),
+    THROW("Start with 3 balls: throw a few times", "Start with 3 balls. Throw a few times. Nothing is scored yet."),
     SUGGEST("Tap Suggest to put the targets here", "Tap Suggest. The targets go where your throws peaked."),
     ADJUST(
         "Tap Edit targets to fit them",

@@ -74,7 +74,25 @@ export function scalePair(pair: TargetPair, scale: number): TargetPair {
 }
 
 /**
- * A drag moves the circles, or (grabbed at the edge) resizes them about the grabbed center, or
+ * Where the target's center goes (`xFrac`) when its radius changes from the one in `placed`: the gap
+ * between the two circles' inner edges stays the same. Circles that overlap keep their centers until
+ * they are small enough to just touch, so shrinking never slides them on top of each other. The
+ * centers go no farther out than `maxXFrac`, unless they were placed there.
+ */
+export function xFracForRadius(
+  placed: Target,
+  radiusFrac: number,
+  maxXFrac = Number.POSITIVE_INFINITY,
+): number {
+  // xFrac is in half box widths and the radius in whole ones, hence the factor 2.
+  const gapFrac = placed.xFrac - 2 * placed.radiusFrac;
+  if (gapFrac < 0) return Math.min(placed.xFrac, 2 * radiusFrac);
+  return Math.min(gapFrac + 2 * radiusFrac, Math.max(maxXFrac, placed.xFrac));
+}
+
+/**
+ * A drag moves the circles, or (grabbed at the edge) resizes them by the distance from where the
+ * grabbed center was, or
  * (with Shift, anywhere) shifts both together by moving the box they hang on.
  */
 type Drag =
@@ -89,6 +107,8 @@ type Drag =
  */
 export class TargetEditor {
   private targetValue: Target | null = null;
+  /** The target as it was last placed (not resized): its gap is the one a new radius keeps. */
+  private placed: Target | null = null;
   /** The radius, kept apart from the target so it can be set before there is a box or mid-drag. */
   private radiusFracValue = defaultRadiusFrac;
   private drag: Drag | null = null;
@@ -109,9 +129,14 @@ export class TargetEditor {
     if (this.targetValue === null) {
       const box = this.getBox();
       if (box === null) return null;
-      this.targetValue = defaultTarget(box, this.radiusFracValue);
+      this.placeTarget(defaultTarget(box, this.radiusFracValue));
     }
     return this.targetValue;
+  }
+
+  private placeTarget(target: Target): void {
+    this.targetValue = target;
+    this.placed = target;
   }
 
   /** Both circles now, or null while there is no box. */
@@ -199,11 +224,11 @@ export class TargetEditor {
     // circles may not leave the frame.
     const dxPx = Math.min(Math.abs(x - drag.grabDx - cx), cx, Math.max(0, this.frameWidthPx - cx));
     const yPx = clamp(y - drag.grabDy, 0, this.frameHeightPx);
-    this.targetValue = {
+    this.placeTarget({
       xFrac: dxPx / (widthPx / 2),
       yFrac: (yPx - box.y1) / heightPx,
       radiusFrac: this.radiusFracValue,
-    };
+    });
   }
 
   /** Moves the box the drag started with by (dx, dy), keeping it and both circle centers in the frame. */
@@ -272,8 +297,10 @@ export class TargetEditor {
     if (this.drag?.mode === 'shift') this.moveBox?.(this.drag.startBox);
     else if (this.drag !== null) {
       // A move keeps a radius set meanwhile (the slider); a resize puts its own change back.
-      if (this.drag.mode === 'resize') this.radiusFracValue = this.drag.start.radiusFrac;
-      this.targetValue = { ...this.drag.start, radiusFrac: this.radiusFracValue };
+      const radiusFrac =
+        this.drag.mode === 'resize' ? this.drag.start.radiusFrac : this.radiusFracValue;
+      this.placeTarget(this.drag.start);
+      this.setRadiusFrac(radiusFrac);
     }
     this.drag = null;
   }
@@ -287,7 +314,11 @@ export class TargetEditor {
   /** Sets the target's place directly (for a saved setup); the radius stays the slider's. */
   setTarget(place: { xFrac: number; yFrac: number }): void {
     if (!Number.isFinite(place.xFrac) || !Number.isFinite(place.yFrac)) return;
-    this.targetValue = { xFrac: place.xFrac, yFrac: place.yFrac, radiusFrac: this.radiusFracValue };
+    this.placeTarget({
+      xFrac: place.xFrac,
+      yFrac: place.yFrac,
+      radiusFrac: this.radiusFracValue,
+    });
     this.drag = null;
   }
 
@@ -296,20 +327,35 @@ export class TargetEditor {
     return this.radiusFracValue;
   }
 
-  /** Sets the radius (box widths), kept in the slider's range; fine before there is a box. */
+  /**
+   * Sets the radius (box widths), kept in the slider's range; fine before there is a box. The gap
+   * between the circles stays as it was placed, so the centers move apart or together.
+   */
   setRadiusFrac(radiusFrac: number): void {
     if (!Number.isFinite(radiusFrac)) return;
     this.radiusFracValue = clamp(radiusFrac, minRadiusFrac, maxRadiusFrac);
-    if (this.targetValue !== null) {
-      this.targetValue = { ...this.targetValue, radiusFrac: this.radiusFracValue };
+    if (this.targetValue !== null && this.placed !== null) {
+      this.targetValue = {
+        ...this.targetValue,
+        xFrac: xFracForRadius(this.placed, this.radiusFracValue, this.maxXFrac()),
+        radiusFrac: this.radiusFracValue,
+      };
     }
+  }
+
+  /** The `xFrac` that puts a circle center on the nearer side edge of the frame. */
+  private maxXFrac(): number {
+    const box = this.getBox();
+    if (box === null || !(this.frameWidthPx > 0)) return Number.POSITIVE_INFINITY;
+    const cx = centerXPx(box);
+    return Math.max(0, Math.min(cx, this.frameWidthPx - cx)) / ((box.x2 - box.x1) / 2);
   }
 
   /** Puts the target back in the top corners of the box, keeping the radius. */
   reset(): void {
     const box = this.getBox();
     if (box === null) return;
-    this.targetValue = defaultTarget(box, this.radiusFracValue);
+    this.placeTarget(defaultTarget(box, this.radiusFracValue));
     this.drag = null;
   }
 }

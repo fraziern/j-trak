@@ -139,9 +139,12 @@ class FrameRecorder(
         drain = Thread({ drainLoop(codec, m) }, "recorder").also(Thread::start)
     }
 
-    /** Ends the file (after the camera stopped targeting [surface]) and readies the encoder for the next one. */
-    fun stop() {
-        if (!recording) return
+    /**
+     * Ends the file (after the camera stopped targeting [surface]) and readies the encoder for the next one. False when
+     * the file could not be finished (a full phone, or no frames): such an MP4 has no index, so nothing can play it.
+     */
+    fun stop(): Boolean {
+        if (!recording) return false
         recording = false
         runCatching { codec.signalEndOfInputStream() }
         drain?.let { d ->
@@ -154,12 +157,13 @@ class FrameRecorder(
             }
         }
         drain = null
-        runCatching { muxer?.stop() }.onFailure { Log.w(TAG, "recording not finished", it) }
+        val finished = runCatching { checkNotNull(muxer).stop() }.onFailure { Log.w(TAG, "recording not finished", it) }.isSuccess
         runCatching { muxer?.release() }
         muxer = null
         runCatching { codec.stop() }
         codec.release()
         codec = prepared()
+        return finished
     }
 
     /** Frees the encoder and the surface (the camera run is over). */

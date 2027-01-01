@@ -205,7 +205,7 @@ describe('TargetEditor', () => {
     expect(editor.circles?.right.radiusPx).toBeCloseTo(20); // cancel keeps the new radius
   });
 
-  it('dragging the edge of a circle resizes both about the grabbed center, and does not move them', () => {
+  it('dragging the edge of a circle resizes both and keeps the gap between them', () => {
     const { editor } = make();
     const before = editor.circles;
     const c = before?.right;
@@ -215,10 +215,46 @@ describe('TargetEditor', () => {
     editor.pointerDown(c.xPx + c.radiusPx - 2, c.yPx, 4);
     editor.pointerMove(c.xPx + 60, c.yPx + 80); // 100 px from the center: a quarter of the box
     expect(editor.radiusFrac).toBeCloseTo(0.25);
-    expect(editor.circles?.right.xPx).toBeCloseTo(c.xPx);
+    expect(editor.circles?.right.xPx).toBeCloseTo(c.xPx + 60); // 60 px more radius
     expect(editor.circles?.right.yPx).toBeCloseTo(c.yPx);
     expect(editor.circles?.left.radiusPx).toBeCloseTo(100);
     expect(editor.pointerUp()).toBe(true);
+  });
+
+  const gapPx = (editor: TargetEditor): number => {
+    const c = editor.circles;
+    if (c === null) throw new Error('no circles');
+    return c.right.xPx - c.right.radiusPx - (c.left.xPx + c.left.radiusPx);
+  };
+
+  it('a smaller or larger radius keeps the gap between the edges, and comes back without drift', () => {
+    const { editor } = make();
+    editor.setTarget({ xFrac: 0.6, yFrac: 0.2 }); // centers 120 px out, radius 40: a gap of 160
+    for (const r of [0.08, 0.05, 0.02, 0.12, 0.2, 0.1]) {
+      editor.setRadiusFrac(r);
+      expect(gapPx(editor)).toBeCloseTo(160);
+    }
+    expect(editor.target?.xFrac).toBeCloseTo(0.6);
+  });
+
+  it('growing stops the centers at the frame edge, and shrinking again restores the gap', () => {
+    const { editor } = make({ x1: 0, y1: 50, x2: 400, y2: 450 }); // center line 200
+    editor.setTarget({ xFrac: 0.9, yFrac: 0.2 }); // center 180 px out, 20 px from the limit
+    editor.setRadiusFrac(0.2);
+    expect(editor.circles?.left.xPx).toBeCloseTo(0);
+    editor.setRadiusFrac(0.05);
+    expect(gapPx(editor)).toBeCloseTo(280); // as placed: 2 * (180 - 40)
+  });
+
+  it('overlapping circles keep their centers until they touch, then stay touching', () => {
+    const { editor } = make();
+    editor.setTarget({ xFrac: 0.1, yFrac: 0.2 }); // centers 20 px out, radius 40
+    editor.setRadiusFrac(0.07);
+    expect(editor.target?.xFrac).toBeCloseTo(0.1);
+    editor.setRadiusFrac(0.15);
+    expect(editor.target?.xFrac).toBeCloseTo(0.1);
+    editor.setRadiusFrac(0.03);
+    expect(gapPx(editor)).toBeCloseTo(0);
   });
 
   it('a resize is kept in the slider range and Escape puts the old radius back', () => {
@@ -226,6 +262,7 @@ describe('TargetEditor', () => {
     const c = editor.circles?.right;
     if (c === undefined) throw new Error('no circles');
     const old = editor.radiusFrac;
+    const before = editor.circles;
     editor.pointerDown(c.xPx + c.radiusPx, c.yPx, 4);
     editor.pointerMove(c.xPx + 5000, c.yPx);
     expect(editor.radiusFrac).toBe(0.25);
@@ -233,6 +270,7 @@ describe('TargetEditor', () => {
     expect(editor.radiusFrac).toBe(0.02);
     editor.cancel();
     expect(editor.radiusFrac).toBe(old);
+    expect(editor.circles).toEqual(before);
   });
 
   it('a tiny circle still has a body to grab', () => {
