@@ -47,6 +47,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         // For the instrumented tests on an x86_64 emulator only: -PjtrakEmulatorAbi=x86_64 (docs/android.md)
         providers.gradleProperty("jtrakEmulatorAbi").orNull?.let { ndk.abiFilters += it }
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The About screen links the source at the commit the APK was built from (AGPL, DEPLOYMENT.md section 8).
         buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "HEAD")}\"")
@@ -72,7 +73,13 @@ android {
     buildTypes {
         debug {
             // A test build beside the installed app, which keeps its history: -PjtrakIdSuffix=.contribute (docs/android.md)
-            applicationIdSuffix = providers.gradleProperty("jtrakIdSuffix").orNull
+            val suffix = providers.gradleProperty("jtrakIdSuffix").orNull
+            applicationIdSuffix = suffix
+            // Its own name too, "Contribute J-Trak": the word that differs is first, as launchers cut off the end.
+            if (suffix != null) {
+                val word = suffix.removePrefix(".").replaceFirstChar { it.uppercase() }
+                manifestPlaceholders["appLabel"] = "$word J-Trak"
+            }
         }
         release {
             isMinifyEnabled = true
