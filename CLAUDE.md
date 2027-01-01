@@ -4,7 +4,7 @@ Guidance for Claude Code working in this repo. The product and technical source 
 
 ## Project
 
-Browser app that tracks LED juggling balls from a camera (lights on, ML-based, hybrid detector + tracker) and scores throw peaks against two symmetrical virtual targets.
+Browser app that tracks  juggling balls from a camera (ML-based, hybrid detector + tracker) and scores throw peaks against two symmetrical virtual targets.
 
 ## Commands
 
