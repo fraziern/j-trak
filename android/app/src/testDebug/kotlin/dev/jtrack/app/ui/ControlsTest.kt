@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,7 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -41,6 +44,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.jtrack.app.pipeline.LiveGame
 import dev.jtrack.app.settings.TextSize
@@ -322,6 +327,32 @@ class ControlsTest {
             ) { for (n in BALL_COUNTS) Icon(ControlIcons.balls(n), null, Modifier.size(80.dp), Color.White) }
         }
         draw("balls")
+    }
+
+    /** Android 14 and newer enlarge small text more than large text, so sizes do not scale in step. */
+    @Test
+    fun aMilestoneKeepsItsLastWordAtLargeSystemFonts() {
+        running()
+        controls = controls.copy(popup = ArcadePopup(ArcadeKind.GROOVE, "", 60))
+        var widthDp by mutableStateOf(0)
+        var scale by mutableStateOf(1f)
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                Box(Modifier.width(widthDp.dp).fillMaxHeight()) { RoundStats(controls, 48f) }
+            }
+        }
+        for (w in listOf(200, 300, 400)) {
+            for (fontScale in listOf(1f, 1.3f, 1.5f, 2f)) {
+                widthDp = w
+                scale = fontScale
+                compose.waitForIdle()
+                val layouts = mutableListOf<TextLayoutResult>()
+                val node = compose.onNodeWithText("60 on tempo", useUnmergedTree = true).fetchSemanticsNode()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+                val shown = "60 on tempo".take(layouts.single().getLineEnd(0, visibleEnd = true))
+                assertEquals("$w dp wide, font scale $fontScale", "60 on tempo", shown)
+            }
+        }
     }
 
     @Test
