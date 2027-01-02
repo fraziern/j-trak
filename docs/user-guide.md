@@ -94,6 +94,8 @@ The app starts with a short tutorial, spoken as well as shown (**Skip** ends it)
 4. **Adjust them** if you like: tap **Edit targets**, then drag a circle to move both, drag its edge or pinch to resize them (the gap between them stays the same), or drag elsewhere on the picture to shift them together. Tap **Done**.
 5. **Tap Start** and step back while it counts down.
 
+You can also place the targets from where you juggle. With **Edit targets** on, hold a ball in each hand where you want your throws to peak, in the upper half of the picture, and keep still for a second. A tone sounds and the targets move there, both level with the higher ball. With three or more balls up, the targets only change height, to the highest ball. To try again, move the balls and hold still. Lower your hands before you tap **Done**; the targets stay.
+
 Holding still on the picture for about a second between rounds puts the targets back at their default place. To start over completely, use **Reset app** at the end of the settings: it clears the targets and settings and shows the tutorial again, and keeps your saved rounds.
 
 ### Playing a round

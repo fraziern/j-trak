@@ -32,6 +32,9 @@ CLAUDE.local.md
 # Screenshots of the app (they show the camera feed): never commit
 Screenshot*.png
 
+# Kotlin compiler session files
+android/.kotlin/
+
 # Android fps test app build output and debug key (android/spikes)
 android/spikes/android-fps/build/
 android/spikes/android-detect/build/

@@ -449,6 +449,15 @@ class TargetsTest {
     }
 
     @Test
+    fun centerOnNearASideDoesNotLimitTheSizeForGood() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(20.0, 60.0, 100.0)) // leaves room for a box of only 80 px
+        assertTrue(e.centerOn(180.0, 460.0, 100.0))
+        e.setRadiusFrac(MAX_RADIUS_FRAC)
+        assertEquals(MAX_RADIUS_FRAC * w / 2, e.circles!!.right.radiusPx, 1e-9)
+    }
+
+    @Test
     fun centerOnShrinksCirclesThatWouldOverlap() {
         val e = makeMovable()
         assertTrue(e.centerOn(300.0, 350.0, 100.0))

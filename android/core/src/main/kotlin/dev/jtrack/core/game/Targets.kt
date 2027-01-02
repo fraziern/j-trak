@@ -323,13 +323,13 @@ class TargetEditor(
         yPx: Double,
     ): Boolean {
         val box = getBox()
-        val t = target
-        if (moveBox == null || box == null || t == null || !(frameWidthPx > 0)) return false
+        if (moveBox == null || box == null || !(frameWidthPx > 0)) return false
         val cx = (xPx1 + xPx2) / 2
         val dxPx = abs(xPx1 - xPx2) / 2
-        // The box's center line is the targets'. It must fit in the frame around it, or the frame would cut off one side.
+        // The box's center line is the targets'. The box must fit in the frame around it, or the frame would cut off
+        // one side. A box that was made narrow near a side gets wide again, since it limits how large a circle can be.
         val oldWidthPx = box.x2 - box.x1
-        val widthPx = min(oldWidthPx, 2 * min(cx, frameWidthPx - cx))
+        val widthPx = min(max(oldWidthPx, frameWidthPx / 2), 2 * min(cx, frameWidthPx - cx))
         if (widthPx < MIN_BOX_SIDE_PX) return false
         val radiusPx = min(radiusFrac * oldWidthPx, dxPx)
         moveBox.invoke(PatternBox(cx - widthPx / 2, box.y1, cx + widthPx / 2, box.y2))

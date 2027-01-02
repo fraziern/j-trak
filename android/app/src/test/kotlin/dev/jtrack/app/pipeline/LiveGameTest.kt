@@ -379,7 +379,8 @@ class LiveGameTest {
         assertEquals(0, placedSounds)
         game.pinchEnd()
         holdUp(4.0, 5.5, 400.0 to 150.0, 700.0 to 150.0)
-        assertEquals(400.0, game.snapshot().targets!!.left.xPx, 0.01)
+        val targets = game.snapshot().targets!!
+        assertEquals(400.0, targets.left.xPx, 0.01)
         assertEquals(2, saves()) // the pinch and the hold
     }
 

@@ -19,6 +19,7 @@ The web app's [SPEC.md](../web/SPEC.md) describes the design this app was ported
 > | N10 | Done (2027-01-01): version 0.9.0 is released as a [GitHub download](https://github.com/fraziern/j-trak/releases/tag/v0.9.0). The application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. The code review is done and the Baseline Profile recorded again (2026-12-31). It did not wait for N11 (A-D12). Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Deferred to later web app work (user, 2027-01-01; A-D12). Not needed for the first release. |
 > | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
+> | N13 | Built (2027-01-02); the live test on the Fold is open. |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`backlit1-s0` now).
 >
@@ -124,7 +125,7 @@ Designed for a phone propped two meters away, on a foldable, with wet or chalky 
 
 - **Controls where thumbs are.** On the cover screen a black bar on each side of the picture holds the controls, as in a camera app: Settings, History, Balls and Round length on the left; the modes, Edit targets, **Start/Stop** (at least 72 dp) and Suggest on the right. Everything tappable is at least 48 dp with 8 dp gaps. No edge-hover reveals. The web drawer becomes a **settings panel over the left of the screen** (a bottom sheet until 2026-12-24) with grouped sections and steppers beside sliders (precise by finger). *Built with steppers only;* the settings so far have a few fixed choices, so no slider is needed yet.
 - **A setup wizard for a propped phone.** One tap per step: "Prop up the phone", "Throw a few times", "Now set the targets" (Suggest targets), "Move or resize the targets" (Edit targets), "Start". From Suggest targets on, the player presses the real buttons on the rail, which the tutorial marks, and its hint has none of its own (since 2026-12-26 a one-line hint and marks on the picture; section N6). Large text, spoken and visual cues (TextToSpeech, off-able), a configurable countdown, distinct start and end sounds, no keyboard anywhere.
-- **Gestures replace keys and Shift.** Only the circles are edited; the pattern box stays hidden (Suggest targets places it). While editing, a drag on a circle moves it and a drag on its edge resizes it, with 24 dp of reach around the edge; a **drag anywhere else moves both targets** (replaces Shift-drag); pinch resizes both circles (a resize keeps the gap between the circles' edges, not their centers, as on the web; user, 2027-01-01); long-press resets; a tap on the video never starts a round (the Start button, or a deliberate double tap, switchable).
+- **Gestures replace keys and Shift.** Only the circles are edited; the pattern box stays hidden (Suggest targets places it). While editing, a drag on a circle moves it and a drag on its edge resizes it, with 24 dp of reach around the edge; a **drag anywhere else moves both targets** (replaces Shift-drag); pinch resizes both circles (a resize keeps the gap between the circles' edges, not their centers, as on the web; user, 2027-01-01); long-press resets; **balls held up still place the targets** (N13); a tap on the video never starts a round (the Start button, or a deliberate double tap, switchable).
 - **System gestures.** Controls stay clear of the Android back-gesture edges (`systemGestureExclusionRects` where a drag must reach an edge). **Immersive mode** hides the system bars: no browser bar taking a third of the cover screen.
 - **Foldable aware** (`WindowSizeClass` and Jetpack WindowManager `FoldingFeature`): *cover screen* = the video between the two bars; *inner screen* = video over the full width with the controls under it (a side panel until 2026-12-24); **tabletop posture** (half-open on a table, ideal for propping) = video on the top half, controls and stats on the bottom half. Folding or unfolding between rounds or mid-round keeps the camera, tracker, setup and round running.
 - **Landscape only, screen always on** (`FLAG_KEEP_SCREEN_ON`), display cutout and system insets respected. Android 16 and newer ignore an orientation lock on large screens such as the inner one; the app opts out with a manifest property that works only up to `targetSdk` 36. From API 37 (required by Google Play in August 2027) only games are exempt, so the app declares itself one (A-D10, N10). If that category ever has to change, the app needs a portrait layout or a "rotate your phone" message first.
@@ -395,6 +396,22 @@ From the best-practices review (2026-12-19):
 **Seen in live rounds (2026-12-28, six of 30 s):** tighter throws and fewer stops scored higher, and in the newest round picking up the balls made no peaks that hid the stop. One stop in the middle of a 30 s round about halves the points; the user found it fine. Not tried yet: 4x in play, and small against large targets.
 
 *Done when:* the user has accepted or changed these numbers after live rounds. Done 2026-12-28.
+
+### N13 Place the targets by holding up balls (S)
+*Requested 2027-01-02 (user):* the juggler stands about 2 m from the phone, so with **Edit targets** on, balls held up where the throws should peak place the targets, without a walk back.
+
+- **Trigger** *(user)*: the balls are held still for 1 s, and the targets go there once. Lowering the hands leaves them there.
+- **Up** *(user)*: in the upper half of the picture. Balls lower down do not matter.
+- **Two balls up** *(user)*: the targets center on them sideways, both at the height of the higher ball.
+- **More than two up** *(user)*: both targets go to the height of the highest ball; their size, gap and sideways place stay.
+- **Size:** the radius in pixels stays, unless the circles would overlap; then they shrink until they touch.
+- **Two balls in one hand** (closer than 2.5 ball widths) do nothing.
+- **Again:** after a ball moves by more than its own width, or fewer than two are up for 0.3 s.
+- **Touch comes first:** nothing is placed during a drag or a pinch.
+- **Feedback:** a short tone, "Targets set" or "Target height set" on the picture, and the same words spoken with spoken cues on.
+
+`HoldWatch` (`core/detect`) finds the hold in the detector's boxes, `TargetEditor.centerOn` places the circles and `LiveGame` connects them. *Known limit:* a third ball that the detector cannot see, such as one covered by a hand, is not counted, so the targets center on the two it sees.
+*Done when:* the live test on the Fold passes (LIVE-TESTS.md).
 
 ## 7. Non-goals (for now)
 

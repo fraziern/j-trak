@@ -70,7 +70,8 @@ class HoldWatch {
         val up = detections.map { spotOf(tSec, it) }.filter { it.firstYPx < frameHeightPx / 2 }
         match(tSec, up)
         val still = tSec - sinceSec >= HOLD_SEC - SLACK_SEC
-        if (reported || spots.size < 2 || !still || inOneHand()) return null
+        if (reported || !still) return null
+        if (spots.size < 2 || inOneHand()) return null
         reported = true
         return spots.map { it.mean() }
     }
