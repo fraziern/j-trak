@@ -66,11 +66,16 @@ class LiveGameTest {
                 override fun miss() {
                     missSounds++
                 }
+
+                override fun placed() {
+                    placedSounds++
+                }
             }
     }
 
     private val popupSounds = mutableListOf<ArcadeKind>()
     private var missSounds = 0
+    private var placedSounds = 0
 
     /** One ball thrown from hand to hand, once a second, with its peaks at x 440 and 840 (y 200), seen in every frame. */
     private fun juggle(
@@ -297,6 +302,105 @@ class LiveGameTest {
         assertTrue(view.marks.isNotEmpty())
         assertTrue(view.feedback.any { it.entry.hit && !it.entry.showScore })
         assertEquals(0, view.summary.scored)
+    }
+
+    /** Balls held still at [places] (x to y) from [fromSec] to [toSec]. */
+    private fun holdUp(
+        fromSec: Double,
+        toSec: Double,
+        vararg places: Pair<Double, Double>,
+    ) {
+        for (frame in (fromSec * FPS).toInt() until (toSec * FPS).toInt()) {
+            val sec = frame.toDouble() / FPS
+            frameAt(sec)
+            val balls = places.map { (x, y) -> Detection(Box(x - 15, y - 15, x + 15, y + 15), score = 0.9, classId = 0) }
+            game.onDetections((sec * 1e9).toLong() + 1, balls)
+        }
+    }
+
+    private fun editTargets(): () -> Int {
+        countHitTones()
+        frameAt(0.0)
+        game.setEditMode(EditMode.TARGETS)
+        var saves = 0
+        game.onSetupChanged = { saves++ }
+        return { saves }
+    }
+
+    @Test
+    fun twoBallsHeldUpPlaceTheTargetsOnceAtTheHigherBall() {
+        val saves = editTargets()
+        holdUp(0.1, 3.0, 400.0 to 180.0, 700.0 to 150.0, 600.0 to 600.0) // the third is low, and does not matter
+        val targets = game.snapshot().targets!!
+        assertEquals(400.0, targets.left.xPx, 0.01)
+        assertEquals(700.0, targets.right.xPx, 0.01)
+        assertEquals(150.0, targets.left.yPx, 0.01)
+        assertEquals("Targets set", game.snapshot().message)
+        assertEquals(1, saves())
+        assertEquals(1, placedSounds)
+        holdUp(3.0, 5.0, 400.0 to 600.0, 700.0 to 600.0) // the hands go down
+        assertEquals(targets, game.snapshot().targets)
+    }
+
+    @Test
+    fun moreBallsHeldUpOnlyMoveTheTargetsToTheHighestBall() {
+        val saves = editTargets()
+        val before = game.snapshot().targets!!
+        holdUp(0.1, 2.0, 300.0 to 180.0, 600.0 to 120.0, 640.0 to 160.0)
+        val after = game.snapshot().targets!!
+        assertEquals(before.left.xPx, after.left.xPx, 0.01)
+        assertEquals(before.right.xPx, after.right.xPx, 0.01)
+        assertEquals(before.right.radiusPx, after.right.radiusPx, 0.01)
+        assertEquals(120.0, after.left.yPx, 0.01)
+        assertEquals("Target height set", game.snapshot().message)
+        assertEquals(1, saves())
+    }
+
+    @Test
+    fun ballsHeldUpPlaceNothingUnlessTheTargetsAreEdited() {
+        val saves = editTargets()
+        game.setEditMode(EditMode.OFF)
+        val before = game.snapshot().targets
+        holdUp(0.1, 3.0, 400.0 to 150.0, 700.0 to 150.0)
+        assertEquals(before, game.snapshot().targets)
+        assertEquals(0, saves())
+    }
+
+    @Test
+    fun aFingerOnThePictureComesBeforeBallsHeldUp() {
+        val saves = editTargets()
+        val before = game.snapshot().targets
+        game.pointerDown(640.0, 600.0, 10.0)
+        holdUp(0.1, 2.0, 400.0 to 150.0, 700.0 to 150.0)
+        game.pointerUp()
+        game.pinchBegin()
+        holdUp(2.0, 4.0, 400.0 to 150.0, 700.0 to 150.0)
+        assertEquals(before, game.snapshot().targets)
+        assertEquals(0, placedSounds)
+        game.pinchEnd()
+        holdUp(4.0, 5.5, 400.0 to 150.0, 700.0 to 150.0)
+        assertEquals(400.0, game.snapshot().targets!!.left.xPx, 0.01)
+        assertEquals(2, saves()) // the pinch and the hold
+    }
+
+    @Test
+    fun jugglingWhileTheTargetsAreEditedDoesNotMoveThem() {
+        val saves = editTargets()
+        val before = game.snapshot().targets
+        for (frame in 1 until 8 * FPS) {
+            val sec = frame.toDouble() / FPS
+            frameAt(sec)
+            val balls =
+                listOf(0.0, 1.0 / 3, 2.0 / 3).map { phase ->
+                    val u = (sec + phase) % 1.0
+                    val x = 440 + 400 * u
+                    val y = 200 + 1200 * (u - 0.5) * (u - 0.5)
+                    Detection(Box(x - 15, y - 15, x + 15, y + 15), score = 0.9, classId = 0)
+                }
+            game.onDetections((sec * 1e9).toLong() + 1, balls)
+        }
+        assertEquals(before, game.snapshot().targets)
+        assertEquals(0, saves())
     }
 
     private val savedSetup =

@@ -2,6 +2,8 @@ package dev.jtrack.app.pipeline
 
 import dev.jtrack.app.settings.AppPrefs
 import dev.jtrack.core.detect.Detection
+import dev.jtrack.core.detect.HeldBall
+import dev.jtrack.core.detect.HoldWatch
 import dev.jtrack.core.detect.MotionWatch
 import dev.jtrack.core.game.ActiveFeedback
 import dev.jtrack.core.game.ActivePopup
@@ -137,6 +139,9 @@ interface GameSounds {
 
     /** A missed throw: the sound pack's miss sound. */
     fun miss()
+
+    /** Balls held up have placed the targets. */
+    fun placed()
 }
 
 /** Short buzzes for the player's hands (a phone propped 2 m away is felt, not seen, when held). */
@@ -287,6 +292,7 @@ class LiveGame(
     /** Apart from [marks], which Suggest targets and Match my throws use. */
     private val roundMarks = ApexMarks()
     private val motion = MotionWatch()
+    private val hold = HoldWatch()
     private var firstTsNs = Long.MIN_VALUE
     private var frameSec = 0.0
     private var frameWidthPx = 0.0
@@ -394,6 +400,7 @@ class LiveGame(
             frameSec = 0.0
             tracking.reset()
             motion.reset()
+            hold.reset()
             scorer.reset()
             scorer.resetPeakCounts()
             scorer.begin(false)
@@ -435,6 +442,7 @@ class LiveGame(
                 frameHeightPx = uprightHeightPx.toDouble()
                 boxEditor.setFrame(frameWidthPx, frameHeightPx)
                 targetEditor.setFrame(frameWidthPx, frameHeightPx)
+                hold.reset()
             }
             val t = timeOf(sensorTimestampNs)
             frameSec = t
@@ -533,7 +541,42 @@ class LiveGame(
             val t = timeOf(sensorTimestampNs)
             motion.onDetections(t, detections)
             tracking.detections(t, detections)
+            watchHeldBalls(t, detections)
         }
+    }
+
+    /** While the targets are edited, balls held up still place them; a finger on the picture comes first. */
+    private fun watchHeldBalls(
+        tSec: Double,
+        detections: List<Detection>,
+    ) {
+        if (editMode != EditMode.TARGETS) return
+        if (targetEditor.dragging || pinchStartRadiusFrac != null) {
+            hold.reset()
+            return
+        }
+        hold.onDetections(tSec, detections, frameHeightPx)?.let(::placeTargetsAt)
+    }
+
+    /**
+     * Two held balls: the targets go to them, level with the higher one. With more, which hand holds which is not clear,
+     * so the targets only go to the height of the highest ball.
+     */
+    private fun placeTargetsAt(balls: List<HeldBall>) {
+        val yPx = balls.minOf { it.yPx }
+        val text =
+            if (balls.size == 2) {
+                if (!targetEditor.centerOn(balls[0].xPx, balls[1].xPx, yPx)) return
+                "Targets set"
+            } else {
+                val fromYPx = targetEditor.circles?.right?.yPx ?: return
+                targetEditor.shift(0.0, yPx - fromYPx) ?: return
+                "Target height set"
+            }
+        say(text)
+        speak(text)
+        sounds?.placed()
+        onSetupChanged?.invoke()
     }
 
     /**
@@ -560,6 +603,7 @@ class LiveGame(
         synchronized(lock) {
             if (mode != EditMode.OFF) cancelRound()
             cancelDrags()
+            hold.reset()
             editMode = mode
             if (mode == EditMode.TARGETS && boxEditor.box == null && frameWidthPx > 0) {
                 val w = frameWidthPx
