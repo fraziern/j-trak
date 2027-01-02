@@ -19,7 +19,7 @@ The web app's [SPEC.md](../web/SPEC.md) describes the design this app was ported
 > | N10 | Done (2027-01-01): version 0.9.0 is released as a [GitHub download](https://github.com/fraziern/j-trak/releases/tag/v0.9.0). The application ID, icon, release signing, the About screen and the user docs are built; the live test passed on the Fold (2026-12-27), the signed build included; the dev extras work in debug builds only. The code review is done and the Baseline Profile recorded again (2026-12-31). It did not wait for N11 (A-D12). Developer verification can wait until 2027 (DEPLOYMENT.md section 4). |
 > | N11 | Deferred to later web app work (user, 2027-01-01; A-D12). Not needed for the first release. |
 > | N12 | Done and reviewed (2026-12-28): accepted by the user after six live 30 s rounds. The web app keeps its own points for now. |
-> | N13 | Built (2027-01-02); the live test on the Fold is open. |
+> | N13 | Done and reviewed; the live test on the Fold passed (user, 2027-01-02). |
 >
 > Beyond the milestones, tracking on the phone has had its own work (N6 notes from 2026-12-20 on): peaks from the detector's boxes, the rise seed, recorded rounds, and `ball-416` retrained on phone footage (`backlit1-s0` now).
 >
@@ -411,7 +411,7 @@ From the best-practices review (2026-12-19):
 - **Feedback:** a short tone, "Targets set" or "Target height set" on the picture, and the same words spoken with spoken cues on.
 
 `HoldWatch` (`core/detect`) finds the hold in the detector's boxes (a held ball strays little from its mean place, which tells it from juggled balls passing through; no false hold in 64 recorded rounds or clips, 2027-01-02), `TargetEditor.centerOn` places the circles and `LiveGame` connects them. *Known limit:* a third ball that the detector cannot see, such as one covered by a hand, is not counted, so the targets center on the two it sees.
-*Done when:* the live test on the Fold passes (LIVE-TESTS.md).
+*Done when:* the live test on the Fold passes (LIVE-TESTS.md). Done 2027-01-02.
 
 ## 7. Non-goals (for now)
 
