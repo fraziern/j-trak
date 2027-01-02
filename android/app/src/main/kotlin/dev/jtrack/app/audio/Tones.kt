@@ -64,6 +64,8 @@ class Tones(
 
     override fun start() = play(startTone)
 
+    override fun placed() = play(finalTickTone)
+
     private fun sine(
         hz: Double,
         sec: Double,

@@ -519,3 +519,22 @@ Use the same balls, pattern and phone place throughout.
 8. **History.** [ ] The Points chart has only the new rounds (if it is missing, switch it on in the history's chart settings).
 
 **Result:** (2026-12-27, the first trial's 0 to 100 score) A round with 17 stops got 0; the scoring was changed twice, see SPEC N12. (2026-12-28) Six 30 s rounds with one or more stops: "everything felt good" (user). 4x was not reached, and the targets were all 10 to 15 cm in radius.
+
+---
+
+## N13: place the targets by holding up balls (branch `claude/kind-knuth-ec9epk`, passed 2027-01-02)
+
+Open **Holdup J-Trak**, a test build with its own settings and history. Skip its tutorial. Allow 5 minutes, with three lit balls.
+
+1. **Two balls.** Tap **Edit targets** and step back. Hold a ball in each hand, level, in the upper half of the picture, and keep still. [x] After about a second a tone sounds, "Targets set" shows, and the circles are centered on the balls.
+2. **Hands down.** Lower your hands. [x] The targets stay.
+3. **Again.** Hold the balls up somewhere else. [x] The targets move there, once.
+4. **One hand higher.** [x] Both targets are level with the higher ball, and centered between your hands.
+5. **Near a side.** Stand near the left or right edge of the picture and hold up two balls. [x] The circles are still on the balls.
+6. **Three balls.** Hold up two in one hand and one in the other. [x] The targets only change height, to the highest ball, and "Target height set" shows. If they moved sideways, the camera saw only two balls: note how you held them.
+7. **Third ball low.** Hold two up with the third on the floor or a table in view, in the lower half. [x] It works as with two balls.
+8. **Juggle with Edit targets on.** [x] The targets do not move.
+9. **Done.** Tap **Done**, then hold up two balls. [x] Nothing happens. Close and open the app. [x] The targets are where you left them.
+10. **Feel.** Is a second the right time, and can you hold still enough? Notes:
+
+**Result:** passed on the Fold (2027-01-02, user: "everything passed"). Found on the way: a long press reset the targets too fast (0.8 s) while they were being adjusted, so it takes 4 s now.

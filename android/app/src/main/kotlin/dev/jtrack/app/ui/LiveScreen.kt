@@ -838,7 +838,7 @@ internal fun Hud(
 }
 
 internal val TOUCH_MIN = 48.dp
-private const val LONG_PRESS_MS = 800L
+private const val LONG_PRESS_MS = 4_000L
 private const val TAP_MS = 250L
 private const val DOUBLE_TAP_MS = 350L
 private const val NS_PER_MS = 1_000_000L

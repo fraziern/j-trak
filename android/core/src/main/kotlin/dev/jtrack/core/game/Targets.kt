@@ -312,6 +312,32 @@ class TargetEditor(
         return Shifted(after.x1 - box.x1, toYPx - fromYPx)
     }
 
+    /**
+     * Puts the circles' centers at [xPx1] and [xPx2], both at the height [yPx] (the player held up balls there, SPEC
+     * N13). The circles keep their radius in pixels, or shrink until they just touch. Returns false if they cannot be
+     * placed.
+     */
+    fun centerOn(
+        xPx1: Double,
+        xPx2: Double,
+        yPx: Double,
+    ): Boolean {
+        val box = getBox()
+        if (moveBox == null || box == null || !(frameWidthPx > 0)) return false
+        val cx = (xPx1 + xPx2) / 2
+        val dxPx = abs(xPx1 - xPx2) / 2
+        // The box's center line is the targets'. The box must fit in the frame around it, or the frame would cut off
+        // one side. A box that was made narrow near a side gets wide again, since it limits how large a circle can be.
+        val oldWidthPx = box.x2 - box.x1
+        val widthPx = min(max(oldWidthPx, frameWidthPx / 2), 2 * min(cx, frameWidthPx - cx))
+        if (widthPx < MIN_BOX_SIDE_PX) return false
+        val radiusPx = min(radiusFrac * oldWidthPx, dxPx)
+        moveBox.invoke(PatternBox(cx - widthPx / 2, box.y1, cx + widthPx / 2, box.y2))
+        setRadiusFrac(radiusPx / widthPx)
+        setTarget(Place(dxPx / (widthPx / 2), (clamp(yPx, 0.0, frameHeightPx) - box.y1) / (box.y2 - box.y1)))
+        return true
+    }
+
     private fun moveBoxClamped(
         b: PatternBox,
         t: Target,

@@ -408,6 +408,69 @@ class TargetsTest {
         assertEquals(MAX_RADIUS_FRAC, clampRadiusFrac(0.6, 0.1), 0.0)
     }
 
+    private fun assertCircles(
+        e: TargetEditor,
+        leftXPx: Double,
+        rightXPx: Double,
+        yPx: Double,
+        radiusPx: Double,
+    ) {
+        val (left, right) = e.circles!!
+        assertEquals(leftXPx, left.xPx, 1e-9)
+        assertEquals(rightXPx, right.xPx, 1e-9)
+        assertEquals(yPx, left.yPx, 1e-9)
+        assertEquals(yPx, right.yPx, 1e-9)
+        assertEquals(radiusPx, right.radiusPx, 1e-9)
+    }
+
+    /** An editor that moves its own box, in the app's way. */
+    private fun makeMovable(): TargetEditor {
+        val boxes = PatternBoxEditor()
+        boxes.setFrame(w, h)
+        boxes.setBox(box)
+        return TargetEditor({ boxes.box }, { boxes.setBox(it) }).also { it.setFrame(w, h) }
+    }
+
+    @Test
+    fun centerOnPutsTheCirclesAtTwoPlacesAndKeepsTheirSize() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(470.0, 190.0, 30.0)) // in any order, and above the box
+        assertCircles(e, 190.0, 470.0, 30.0, radiusPx = 40.0)
+        assertFalse(make().editor.centerOn(190.0, 470.0, 30.0)) // its box cannot move
+    }
+
+    @Test
+    fun centerOnReachesPlacesNearTheSideOfTheFrame() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(20.0, 180.0, 100.0))
+        assertCircles(e, 20.0, 180.0, 100.0, radiusPx = 40.0)
+        assertTrue(e.centerOn(500.0, 620.0, 100.0))
+        assertCircles(e, 500.0, 620.0, 100.0, radiusPx = 40.0)
+    }
+
+    @Test
+    fun centerOnNearASideDoesNotLimitTheSizeForGood() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(20.0, 60.0, 100.0)) // leaves room for a box of only 80 px
+        assertTrue(e.centerOn(180.0, 460.0, 100.0))
+        e.setRadiusFrac(MAX_RADIUS_FRAC)
+        assertEquals(MAX_RADIUS_FRAC * w / 2, e.circles!!.right.radiusPx, 1e-9)
+    }
+
+    @Test
+    fun centerOnKeepsTheCentersInTheFrame() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(190.0, 470.0, -20.0))
+        assertCircles(e, 190.0, 470.0, 0.0, radiusPx = 40.0)
+    }
+
+    @Test
+    fun centerOnShrinksCirclesThatWouldOverlap() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(300.0, 350.0, 100.0))
+        assertCircles(e, 300.0, 350.0, 100.0, radiusPx = 25.0)
+    }
+
     private fun gapPx(e: TargetEditor): Double {
         val (left, right) = e.circles!!
         return right.xPx - right.radiusPx - (left.xPx + left.radiusPx)
