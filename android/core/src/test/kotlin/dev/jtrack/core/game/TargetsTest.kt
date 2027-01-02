@@ -458,6 +458,13 @@ class TargetsTest {
     }
 
     @Test
+    fun centerOnKeepsTheCentersInTheFrame() {
+        val e = makeMovable()
+        assertTrue(e.centerOn(190.0, 470.0, -20.0))
+        assertCircles(e, 190.0, 470.0, 0.0, radiusPx = 40.0)
+    }
+
+    @Test
     fun centerOnShrinksCirclesThatWouldOverlap() {
         val e = makeMovable()
         assertTrue(e.centerOn(300.0, 350.0, 100.0))

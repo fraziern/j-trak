@@ -385,6 +385,16 @@ class LiveGameTest {
     }
 
     @Test
+    fun aPinchThatWasCutOffDoesNotBlockBallsHeldUp() {
+        editTargets()
+        game.pinchBegin()
+        game.setEditMode(EditMode.OFF)
+        game.setEditMode(EditMode.TARGETS)
+        holdUp(0.1, 2.0, 400.0 to 150.0, 700.0 to 150.0)
+        assertEquals(1, placedSounds)
+    }
+
+    @Test
     fun jugglingWhileTheTargetsAreEditedDoesNotMoveThem() {
         val saves = editTargets()
         val before = game.snapshot().targets

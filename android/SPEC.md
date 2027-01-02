@@ -406,7 +406,7 @@ From the best-practices review (2026-12-19):
 - **More than two up** *(user)*: both targets go to the height of the highest ball; their size, gap and sideways place stay.
 - **Size:** the radius in pixels stays, unless the circles would overlap; then they shrink until they touch.
 - **Two balls in one hand** (closer than 2.5 ball widths) do nothing.
-- **Again:** after a ball moves by more than its own width, or fewer than two are up for 0.3 s.
+- **Again:** after a ball moves by more than its own width and is held still there, or fewer than two are up for 0.3 s. One ball more or less after the targets were placed changes nothing.
 - **Touch comes first:** nothing is placed during a drag or a pinch.
 - **Feedback:** a short tone, "Targets set" or "Target height set" on the picture, and the same words spoken with spoken cues on.
 

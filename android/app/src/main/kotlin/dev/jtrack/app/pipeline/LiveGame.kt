@@ -603,6 +603,7 @@ class LiveGame(
         synchronized(lock) {
             if (mode != EditMode.OFF) cancelRound()
             cancelDrags()
+            pinchEnd() // a pinch that was cut off must not keep held balls from placing the targets
             hold.reset()
             editMode = mode
             if (mode == EditMode.TARGETS && boxEditor.box == null && frameWidthPx > 0) {

@@ -87,6 +87,46 @@ class HoldWatchTest {
     }
 
     @Test
+    fun twoBallsInOneHandSeenOneAtATimeCountAsTwo() {
+        val holds = feed(0..50) { i -> if (i % 2 == 0) listOf(left, right) else listOf(left, third) }
+        assertEquals(3, holds.values.single().size)
+    }
+
+    @Test
+    fun aBallSeenElsewhereForOneFrameDoesNotRepeatTheReport() {
+        assertEquals(setOf(20), feed(0..100) { i -> if (i == 31) listOf(left, third) else listOf(left, right) }.keys)
+    }
+
+    @Test
+    fun aBallOfThreeThatMovesMakesANewHold() {
+        assertEquals(1, feed(0..30) { listOf(left, right, third) }.size)
+        assertEquals(0, feed(31..40) { listOf(right, third) }.size) // blurred on its way
+        val moved = feed(41..80) { listOf(ball(400.0, 100.0), right, third) }.values.single()
+        assertEquals(HeldBall(400.0, 100.0), moved[0])
+    }
+
+    @Test
+    fun loweringOneOfThreeBallsPlacesNothing() {
+        assertEquals(1, feed(0..30) { listOf(left, right, third) }.size)
+        assertEquals(0, feed(31..100) { listOf(left, right) }.size)
+    }
+
+    @Test
+    fun falseBoxesDoNotStartTheHoldAgain() {
+        val falseBox = ball(600.0, 100.0)
+        val holds = feed(0..100) { i -> listOf(left, right) + if (i % 20 == 18) listOf(falseBox) else emptyList() }
+        assertEquals(setOf(25), holds.keys) // once the false box of 18 is forgotten
+        assertEquals(2, holds.values.single().size)
+    }
+
+    @Test
+    fun aSlowDriftIsOneHoldUntilItLeavesTheBallsWidth() {
+        val holds = feed(0..60) { i -> listOf(ball(400.0 + i / 2.0, 200.0), right) }
+        assertEquals(setOf(20), holds.keys)
+        assertEquals(0, feed(61..100) { listOf(ball(430.0, 200.0), right) }.size)
+    }
+
+    @Test
     fun twoBallsInOneHandMarkNothing() {
         assertEquals(0, feed(0..50) { listOf(right, third) }.size)
     }
