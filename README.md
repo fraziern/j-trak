@@ -4,7 +4,7 @@ J-Trak is an Android app for precision juggling practice. It watches you through
 
 ![A four-ball round: each throw flashes one of two circles above the juggler while the points add up](docs/images/roundstart.gif)
 
-I'm working on four and five balls, and my throws kept wandering. So I made this app to help me see it and fix it. Maybe it'll help you too. It's free and open source.
+I'm working on four and five balls, and my throws kept wandering. So I made this app to help me see it and fix it. Maybe it'll help you too. It's free and open source. There's a quick tour at [jtrak.app](https://jtrak.app).
 
 ## Why target practice
 
