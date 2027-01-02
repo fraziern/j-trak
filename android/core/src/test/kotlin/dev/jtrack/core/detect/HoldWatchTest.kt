@@ -3,6 +3,9 @@ package dev.jtrack.core.detect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.random.Random
 
 private const val HEIGHT_PX = 720.0
 
@@ -117,6 +120,87 @@ class HoldWatchTest {
         val holds = feed(0..100) { i -> listOf(left, right) + if (i % 20 == 18) listOf(falseBox) else emptyList() }
         assertEquals(setOf(25), holds.keys) // once the false box of 18 is forgotten
         assertEquals(2, holds.values.single().size)
+    }
+
+    @Test
+    fun aBoxThatIsHardlyEverThereDoesNotBlockTheHold() {
+        val rare = ball(600.0, 100.0)
+        val holds = feed(0..100) { i -> listOf(left, right) + if (i % 6 == 0) listOf(rare) else emptyList() }
+        assertEquals(2, holds.values.single().size)
+    }
+
+    @Test
+    fun aBallThatIsMissedAndFoundAgainDoesNotRepeatTheReport() {
+        val holds = feed(0..120) { i -> if (i in 31..40) listOf(left, right) else listOf(left, right, third) }
+        assertEquals(setOf(20), holds.keys)
+    }
+
+    @Test
+    fun oneHandGoingDownAfterAnotherBallCameUpPlacesNothing() {
+        val late = ball(600.0, 150.0)
+        val holds =
+            feed(0..140) { i ->
+                when {
+                    i < 31 -> listOf(left, right)
+                    i < 60 -> listOf(left, right, late)
+                    else -> listOf(right, late)
+                }
+            }
+        assertEquals(setOf(20), holds.keys)
+    }
+
+    @Test
+    fun shakyHandsStillHold() {
+        val random = Random(1)
+        val holds =
+            feed(0..60) {
+                listOf(400.0 to 200.0, 800.0 to 220.0).map { (x, y) ->
+                    ball(x + random.nextDouble(-10.0, 10.0), y + random.nextDouble(-10.0, 10.0))
+                }
+            }
+        assertEquals(1, holds.size)
+    }
+
+    /** One pattern: [balls] in a cascade, each [flightSec] in the air, peaking [peakPx] above the middle. */
+    private fun juggleHolds(
+        balls: Int,
+        rate: Int,
+        flightSec: Double,
+        peakPx: Double,
+        handsPx: Double,
+    ): Int {
+        val gPxPerS2 = 5600.0
+        val beatSec = (flightSec + 0.25) / balls
+        val watch = HoldWatch()
+        return (0 until 15 * rate).count { i ->
+            val t = i.toDouble() / rate
+            val last = (t / beatSec).toInt()
+            val up =
+                (max(0, last - 2 * balls)..last).mapNotNull { k ->
+                    val s = t - k * beatSec
+                    val side = if (k % 2 == 0) -1 else 1
+                    val x = 640 + side * handsPx * (0.35 - s / flightSec)
+                    val y = HEIGHT_PX / 2 - peakPx + gPxPerS2 * (s - flightSec / 2).pow(2) / 2
+                    if (s <= flightSec) ball(x, y) else null
+                }
+            watch.onDetections(t, up, HEIGHT_PX) != null
+        }
+    }
+
+    @Test
+    fun jugglingIsNotAHold() {
+        for (balls in 3..5) {
+            for (rate in listOf(13, 20, 30)) {
+                for (flight in listOf(0.5, 0.6, 0.75, 0.9, 1.1)) {
+                    for (peakPx in listOf(40.0, 120.0, 240.0)) {
+                        for (handsPx in listOf(80.0, 200.0, 320.0)) {
+                            val holds = juggleHolds(balls, rate, flight, peakPx, handsPx)
+                            assertEquals("$balls balls, $rate/s, $flight s, $peakPx px, $handsPx px", 0, holds)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test

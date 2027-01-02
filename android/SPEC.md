@@ -410,7 +410,7 @@ From the best-practices review (2026-12-19):
 - **Touch comes first:** nothing is placed during a drag or a pinch.
 - **Feedback:** a short tone, "Targets set" or "Target height set" on the picture, and the same words spoken with spoken cues on.
 
-`HoldWatch` (`core/detect`) finds the hold in the detector's boxes, `TargetEditor.centerOn` places the circles and `LiveGame` connects them. *Known limit:* a third ball that the detector cannot see, such as one covered by a hand, is not counted, so the targets center on the two it sees.
+`HoldWatch` (`core/detect`) finds the hold in the detector's boxes (a held ball strays little from its mean place, which tells it from juggled balls passing through; no false hold in 64 recorded rounds or clips, 2027-01-02), `TargetEditor.centerOn` places the circles and `LiveGame` connects them. *Known limit:* a third ball that the detector cannot see, such as one covered by a hand, is not counted, so the targets center on the two it sees.
 *Done when:* the live test on the Fold passes (LIVE-TESTS.md).
 
 ## 7. Non-goals (for now)
